@@ -187,6 +187,14 @@ pub fn set_host_identity(private: [u8; 32]) {
     *HOST_IDENTITY.lock().unwrap_or_else(|e| e.into_inner()) = Some(private);
 }
 
+/// The public key (hex) of the identity set with [`set_host_identity`], if any.
+pub fn host_public_key() -> Option<String> {
+    let k = (*HOST_IDENTITY.lock().unwrap_or_else(|e| e.into_inner()))?;
+    public_of(&k)
+        .ok()
+        .map(|p| p.iter().map(|b| format!("{b:02x}")).collect())
+}
+
 fn public_of(private: &[u8; 32]) -> Result<[u8; 32], String> {
     // snow exposes no scalar multiplication, so derive the public key the Noise way: in a
     // one-message X handshake the initiator's static public key reaches the responder.

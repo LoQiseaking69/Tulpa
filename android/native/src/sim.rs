@@ -883,3 +883,38 @@ pub fn remove(h: u64) {
         s.shutdown();
     }
 }
+
+/// Problems and named elements of an MJCF/URDF file, from the core's robotics language server:
+/// `{problems: [..], joints|actuators|sensors|bodies|sites: [{name, detail, line}]}`.
+pub fn model_check(path: &str) -> J {
+    let m = tulpa::lsp_robot::parse_model(std::path::Path::new(path));
+    let items = |v: &[tulpa::lsp_robot::Item]| {
+        v.iter()
+            .map(|i| json!({"name": i.name, "detail": i.detail, "line": i.line}))
+            .collect::<Vec<_>>()
+    };
+    json!({
+        "problems": m.problems,
+        "joints": items(&m.joints), "actuators": items(&m.actuators), "sensors": items(&m.sensors),
+        "bodies": items(&m.bodies), "sites": items(&m.sites),
+    })
+}
+
+/// One co-simulation request against a loaded model, without TCP: `{"result"}` or `{"error"}`.
+pub fn call(h: u64, method: &str, params: &str) -> J {
+    let Some(s) = get(h) else {
+        return json!({"error": "no model loaded"});
+    };
+    let p: J = if params.trim().is_empty() {
+        J::Null
+    } else {
+        match serde_json::from_str(params) {
+            Ok(v) => v,
+            Err(e) => return json!({"error": format!("bad params: {e}")}),
+        }
+    };
+    match s.handle(method, &p) {
+        Ok(r) => json!({"result": r}),
+        Err(e) => json!({"error": e}),
+    }
+}

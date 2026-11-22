@@ -211,3 +211,60 @@ print(s.supports("jacobian"), round(hinge.pos().in("deg"), 1), motor.saturations
     // identical to the native backend and to .RAV IDE's co-simulator
     assert_eq!(out.trim(), "true 40.4 65 0.0857");
 }
+
+#[test]
+fn in_process_calls_and_model_check_for_the_robotics_workspace() {
+    let p = app().join("models/cartpole.xml");
+    let sim = Sim::load(p.to_str().unwrap()).unwrap();
+    let h = tulpa_android::sim::insert(sim);
+    let call = |m: &str, params: &str| tulpa_android::sim::call(h, m, params);
+    let caps = call("capabilities", "");
+    assert!(
+        caps["result"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c == "options"),
+        "{caps}"
+    );
+    let o = call("option", "");
+    let dt = o["result"]["timestep"].as_f64().unwrap();
+    assert!(dt > 0.0, "{o}");
+    assert!(call("set_option", r#"{"timestep": 0.001}"#)
+        .get("error")
+        .is_none());
+    assert_eq!(call("option", "")["result"]["timestep"], 0.001);
+    let snap = call("state", "")["result"].clone();
+    call("set", r#"{"field": "qpos", "values": [0.2, 0.1]}"#);
+    assert_eq!(call("get", r#"{"field": "qpos"}"#)["result"][0], 0.2);
+    call("restore", &serde_json::json!({ "state": snap }).to_string());
+    assert_eq!(call("get", r#"{"field": "qpos"}"#)["result"][0], 0.0);
+    assert!(call("nope", "")["error"]
+        .as_str()
+        .unwrap()
+        .contains("unknown method"));
+    assert!(call("get", "{bad")["error"]
+        .as_str()
+        .unwrap()
+        .contains("bad params"));
+    tulpa_android::sim::remove(h);
+    assert_eq!(call("info", "")["error"], "no model loaded");
+
+    let chk = tulpa_android::sim::model_check(p.to_str().unwrap());
+    assert!(chk["problems"].as_array().unwrap().is_empty(), "{chk}");
+    assert!(chk["joints"].as_array().unwrap().len() >= 2, "{chk}");
+    assert!(chk["actuators"][0]["line"].as_u64().unwrap() > 0, "{chk}");
+    let bad = std::env::temp_dir().join("tf-bad-model.xml");
+    std::fs::write(&bad, r#"<mujoco><worldbody><body><joint name="j" type="hinge" range="1 0"/><geom size=".1"/></body></worldbody>
+<actuator><motor joint="ghost" ctrllimited="true"/></actuator></mujoco>"#).unwrap();
+    let chk = tulpa_android::sim::model_check(bad.to_str().unwrap());
+    assert!(chk["problems"].as_array().unwrap().len() >= 2, "{chk}");
+}
+
+#[test]
+fn link_identity_from_the_host() {
+    tulpa::link_sec::set_host_identity([7u8; 32]);
+    let k = tulpa::link_sec::host_public_key().unwrap();
+    assert_eq!(k.len(), 64);
+    assert_eq!(k, tulpa::link_sec::host_public_key().unwrap());
+}
