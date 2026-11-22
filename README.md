@@ -564,6 +564,7 @@ Its source is in [`website/`](website/README.md). The guides below are rendered 
 - [Robot simulation with MuJoCo](docs/robotics.md): `std/mujoco`, the native and co-simulation backends.
 - [Processes and subprocesses](docs/processes.md): `proc::`, `std/proc`, the process policy.
 - [Packages and the registry](docs/packages.md): `tulpa pkg`, `tulpa registry`, publishing and security.
+- [Reinforcement learning](docs/rl.md): `std/rl`, `std/gym`, backends, experiments and deployment.
 
 ## Project layout
 
@@ -660,6 +661,10 @@ differential-tested against the interpreter.
   SHA-256 + Ed25519 publisher signatures, channels, rollback, verify, audit) and
   `tulpa registry serve` (signed publishing, ownership, reviews, issues, advisories, docs,
   capability-checked security scan). See docs/packages.md.
+- Reinforcement learning: SAC, TD3, DQN and PPO (`std/rl`) on vectorised MuJoCo environments
+  with reward terms, domain randomisation, sim-to-real noise/latency and curricula
+  (`std/gym`); experiments, checkpoints, deployment, ONNX export; JAX/PyTorch training
+  backends. See docs/rl.md.
 
 ### Planned
 - CAN-FD and ISO-TP (UDS diagnostics) on top of the CAN layer.

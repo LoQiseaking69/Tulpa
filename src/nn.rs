@@ -1717,6 +1717,35 @@ pub const NN: &[(&str, NativeFn)] = &[
         let dim = a.get(1).and_then(|v| v.as_i64()).unwrap_or(1) as usize;
         Ok(wrap(cat(&ts, dim)?))
     }),
+    // python_backend() -> path of the JAX/PyTorch training worker used by rl.Remote
+    ("python_backend", |_, _| {
+        const SRC: &str = include_str!("../stdlib/rl_backend.py");
+        let dir = std::env::temp_dir().join(format!("tulpa-rl-{}", env!("CARGO_PKG_VERSION")));
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let p = dir.join("rl_backend.py");
+        if std::fs::read_to_string(&p).ok().as_deref() != Some(SRC) {
+            std::fs::write(&p, SRC).map_err(|e| e.to_string())?;
+        }
+        Ok(Value::str(p.display().to_string()))
+    }),
+    // export_onnx(mlp, path, {obs_mean, obs_std, cols, squash, act_low, act_high}) -> bytes written
+    ("export_onnx", |_, a: Vec<Value>| {
+        let Some(Value::Native(rc)) = a.first() else {
+            return Err("nn::export_onnx(mlp, path, opts)".into());
+        };
+        let path = match a.get(1) {
+            Some(Value::Str(s)) => s.to_string(),
+            _ => return Err("nn::export_onnx: path must be a string".into()),
+        };
+        let b = rc
+            .try_borrow()
+            .map_err(|_| "nn::export_onnx: MLP is in use")?;
+        let m = b
+            .as_any()
+            .and_then(|x| x.downcast_ref::<Mlp>())
+            .ok_or("nn::export_onnx: expected an nn::MLP")?;
+        export_onnx(m, &path, a.get(2))
+    }),
     ("stack", |_, a: Vec<Value>| {
         let ts = params_or_values(a.first().ok_or("nn::stack(rows)")?)?;
         Ok(wrap(cat(&ts, 0)?))
@@ -1861,4 +1890,245 @@ fn params_or_values(v: &Value) -> Result<Vec<T>, String> {
         return Err("nn: expected a list".into());
     };
     l.borrow().iter().map(|x| operand(x, None)).collect()
+}
+
+// ---------------------------------------------------------------- ONNX export
+//
+// `nn::export_onnx(mlp, path, opts)` writes an ONNX model (IR 8, opset 13) computing
+//   action = scale * out_act?(slice(MLP((obs - mean) / std), 0..cols)) + offset
+// with every step optional, so deployed policies (PPO/TD3 means, SAC tanh-squashed means) run
+// in ONNX Runtime, TensorRT, ROS 2 nodes, mobile runtimes, etc. The protobuf is encoded by hand
+// (field numbers from onnx.proto) to avoid a dependency.
+
+mod onnx {
+    fn varint(out: &mut Vec<u8>, mut v: u64) {
+        loop {
+            let b = (v & 0x7f) as u8;
+            v >>= 7;
+            if v == 0 {
+                out.push(b);
+                return;
+            }
+            out.push(b | 0x80);
+        }
+    }
+    fn key(out: &mut Vec<u8>, field: u32, wire: u8) {
+        varint(out, ((field as u64) << 3) | wire as u64);
+    }
+    pub fn int(out: &mut Vec<u8>, field: u32, v: i64) {
+        key(out, field, 0);
+        varint(out, v as u64);
+    }
+    pub fn bytes(out: &mut Vec<u8>, field: u32, b: &[u8]) {
+        key(out, field, 2);
+        varint(out, b.len() as u64);
+        out.extend_from_slice(b);
+    }
+    pub fn msg(out: &mut Vec<u8>, field: u32, m: Vec<u8>) {
+        bytes(out, field, &m);
+    }
+
+    pub fn tensor_f32(name: &str, dims: &[i64], data: &[f64]) -> Vec<u8> {
+        let mut t = Vec::new();
+        for d in dims {
+            int(&mut t, 1, *d);
+        }
+        int(&mut t, 2, 1); // FLOAT
+        bytes(&mut t, 8, name.as_bytes());
+        let raw: Vec<u8> = data
+            .iter()
+            .flat_map(|x| (*x as f32).to_le_bytes())
+            .collect();
+        bytes(&mut t, 9, &raw);
+        t
+    }
+    pub fn tensor_i64(name: &str, data: &[i64]) -> Vec<u8> {
+        let mut t = Vec::new();
+        int(&mut t, 1, data.len() as i64);
+        int(&mut t, 2, 7); // INT64
+        bytes(&mut t, 8, name.as_bytes());
+        let raw: Vec<u8> = data.iter().flat_map(|x| x.to_le_bytes()).collect();
+        bytes(&mut t, 9, &raw);
+        t
+    }
+    pub fn node(op: &str, inputs: &[&str], output: &str, name: &str) -> Vec<u8> {
+        let mut n = Vec::new();
+        for i in inputs {
+            bytes(&mut n, 1, i.as_bytes());
+        }
+        bytes(&mut n, 2, output.as_bytes());
+        bytes(&mut n, 3, name.as_bytes());
+        bytes(&mut n, 4, op.as_bytes());
+        n
+    }
+    /// ValueInfo for a float tensor [batch, n].
+    pub fn value_info(name: &str, n: i64) -> Vec<u8> {
+        let mut d0 = Vec::new();
+        bytes(&mut d0, 2, b"batch");
+        let mut d1 = Vec::new();
+        int(&mut d1, 1, n);
+        let mut shape = Vec::new();
+        msg(&mut shape, 1, d0);
+        msg(&mut shape, 1, d1);
+        let mut tt = Vec::new();
+        int(&mut tt, 1, 1);
+        msg(&mut tt, 2, shape);
+        let mut ty = Vec::new();
+        msg(&mut ty, 1, tt);
+        let mut vi = Vec::new();
+        bytes(&mut vi, 1, name.as_bytes());
+        msg(&mut vi, 2, ty);
+        vi
+    }
+}
+
+fn act_op(a: Act) -> Option<&'static str> {
+    match a {
+        Act::Tanh => Some("Tanh"),
+        Act::Relu => Some("Relu"),
+        Act::Sigmoid => Some("Sigmoid"),
+        Act::Linear => None,
+        Act::Elu => Some("Softplus"),
+    }
+}
+
+fn opt_floats(o: Option<&Value>, k: &str) -> Result<Option<Vec<f64>>, String> {
+    let Some(Value::Dict(d)) = o else {
+        return Ok(None);
+    };
+    let Some(v) = d.borrow().get(&Value::str(k))? else {
+        return Ok(None);
+    };
+    match v {
+        Value::Nil => Ok(None),
+        Value::List(l) => l
+            .borrow()
+            .iter()
+            .map(|x| {
+                x.as_f64()
+                    .ok_or(format!("export_onnx: {k} must be numbers"))
+            })
+            .collect::<Result<_, _>>()
+            .map(Some),
+        _ => Err(format!("export_onnx: {k} must be a list of numbers")),
+    }
+}
+
+fn export_onnx(m: &Mlp, path: &str, o: Option<&Value>) -> Result<Value, String> {
+    let get = |k: &str| -> Option<Value> {
+        match o {
+            Some(Value::Dict(d)) => d.borrow().get(&Value::str(k)).ok().flatten(),
+            _ => None,
+        }
+    };
+    let n_in = m.layers.first().ok_or("export_onnx: empty MLP")?.w.rows;
+    let n_out = m.layers.last().unwrap().w.cols;
+    let mut nodes = Vec::new();
+    let mut inits = Vec::new();
+    let mut cur = "obs".to_string();
+    let mut k = 0;
+    let mut fresh = |p: &str| {
+        k += 1;
+        format!("{p}_{k}")
+    };
+    if let (Some(mean), Some(std)) = (opt_floats(o, "obs_mean")?, opt_floats(o, "obs_std")?) {
+        if mean.len() != n_in || std.len() != n_in {
+            return Err(format!("export_onnx: obs_mean/obs_std need {n_in} values"));
+        }
+        inits.push(onnx::tensor_f32("obs_mean", &[1, n_in as i64], &mean));
+        inits.push(onnx::tensor_f32(
+            "obs_std",
+            &[1, n_in as i64],
+            &std.iter().map(|s| s.max(1e-8)).collect::<Vec<_>>(),
+        ));
+        let a = fresh("centered");
+        nodes.push(onnx::node("Sub", &["obs", "obs_mean"], &a, "normalize_sub"));
+        let b = fresh("normalized");
+        nodes.push(onnx::node("Div", &[&a, "obs_std"], &b, "normalize_div"));
+        cur = b;
+    }
+    let nl = m.layers.len();
+    for (i, l) in m.layers.iter().enumerate() {
+        let (w, b) = (format!("W{i}"), format!("b{i}"));
+        inits.push(onnx::tensor_f32(
+            &w,
+            &[l.w.rows as i64, l.w.cols as i64],
+            &l.w.data.borrow(),
+        ));
+        inits.push(onnx::tensor_f32(&b, &[l.b.cols as i64], &l.b.data.borrow()));
+        let y = fresh("gemm");
+        nodes.push(onnx::node(
+            "Gemm",
+            &[&cur, &w, &b],
+            &y,
+            &format!("layer{i}"),
+        ));
+        cur = y;
+        let act = if i + 1 < nl { m.act } else { m.out_act };
+        if let Some(op) = act_op(act) {
+            let z = fresh("act");
+            nodes.push(onnx::node(op, &[&cur], &z, &format!("act{i}")));
+            cur = z;
+        }
+    }
+    let mut width = n_out;
+    if let Some(c) = get("cols").and_then(|v| v.as_i64()) {
+        if c < 1 || c as usize > n_out {
+            return Err(format!("export_onnx: cols must be 1..{n_out}"));
+        }
+        inits.push(onnx::tensor_i64("slice_starts", &[0]));
+        inits.push(onnx::tensor_i64("slice_ends", &[c]));
+        inits.push(onnx::tensor_i64("slice_axes", &[1]));
+        let s = fresh("slice");
+        nodes.push(onnx::node(
+            "Slice",
+            &[&cur, "slice_starts", "slice_ends", "slice_axes"],
+            &s,
+            "take_mean",
+        ));
+        cur = s;
+        width = c as usize;
+    }
+    if get("squash").is_some_and(|v| v.truthy()) {
+        let t = fresh("squash");
+        nodes.push(onnx::node("Tanh", &[&cur], &t, "squash"));
+        cur = t;
+    }
+    if let (Some(lo), Some(hi)) = (opt_floats(o, "act_low")?, opt_floats(o, "act_high")?) {
+        if lo.len() != width || hi.len() != width {
+            return Err(format!("export_onnx: act_low/act_high need {width} values"));
+        }
+        let scale: Vec<f64> = lo.iter().zip(&hi).map(|(l, h)| (h - l) / 2.0).collect();
+        let off: Vec<f64> = lo.iter().zip(&hi).map(|(l, h)| (h + l) / 2.0).collect();
+        inits.push(onnx::tensor_f32("act_scale", &[1, width as i64], &scale));
+        inits.push(onnx::tensor_f32("act_offset", &[1, width as i64], &off));
+        let a = fresh("scaled");
+        nodes.push(onnx::node("Mul", &[&cur, "act_scale"], &a, "scale"));
+        let b = fresh("shifted");
+        nodes.push(onnx::node("Add", &[&a, "act_offset"], &b, "offset"));
+        cur = b;
+    }
+    // the final value becomes the graph output through an Identity node
+    nodes.push(onnx::node("Identity", &[&cur], "action", "output"));
+    let mut graph = Vec::new();
+    for n in nodes {
+        onnx::msg(&mut graph, 1, n);
+    }
+    onnx::bytes(&mut graph, 2, b"tulpa_policy");
+    for t in inits {
+        onnx::msg(&mut graph, 5, t);
+    }
+    onnx::msg(&mut graph, 11, onnx::value_info("obs", n_in as i64));
+    onnx::msg(&mut graph, 12, onnx::value_info("action", width as i64));
+    let mut model = Vec::new();
+    onnx::int(&mut model, 1, 8);
+    onnx::bytes(&mut model, 2, b"tulpa");
+    onnx::bytes(&mut model, 3, env!("CARGO_PKG_VERSION").as_bytes());
+    onnx::msg(&mut model, 7, graph);
+    let mut opset = Vec::new();
+    onnx::bytes(&mut opset, 1, b"");
+    onnx::int(&mut opset, 2, 13);
+    onnx::msg(&mut model, 8, opset);
+    std::fs::write(path, &model).map_err(|e| format!("export_onnx: {path}: {e}"))?;
+    Ok(Value::Int(model.len() as i64))
 }

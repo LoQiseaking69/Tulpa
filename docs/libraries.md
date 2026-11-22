@@ -8,7 +8,7 @@ learning controllers, wire protocols, hardware models and board design. .RAV IDE
 
 | Module | Kind | What it's for |
 |---|---|---|
-| `nn::` | native | Tensors with reverse-mode autodiff, MLPs, Adam/SGD, running scalers, Gaussian policies |
+| `nn::` | native | Tensors with reverse-mode autodiff, MLPs, Adam/SGD, running scalers, Gaussian policies, ONNX export |
 | `pack::` | native | Python-`struct`-style binary packing, `f32` arrays, CRC-16/32, COBS |
 | `json::` | native | JSON encode/decode, files |
 | `tlm::` | native | Telemetry for .RAV IDE's live plots, events and artifact links |
@@ -16,10 +16,11 @@ learning controllers, wire protocols, hardware models and board design. .RAV IDE
 | `mujoco::` | native (`--features mujoco`) | MuJoCo through its C API: MJCF/URDF, parallel environments, snapshots, Jacobians, contacts ([guide](robotics.md)) |
 | `proc::` | native | Processes: run, start, pipelines, timeouts, signals, resource limits, process policy ([guide](processes.md)) |
 | `std/mujoco` | Tulpa | Typed, unit-aware robot simulation over the native or co-simulation backend ([guide](robotics.md)) |
+| `std/gym` | Tulpa | RL environments: MuJoCo (vectorised), reward terms, domain randomisation, curricula, analytic tasks ([guide](rl.md)) |
 | `std/proc` | Tulpa | Supervisors with restart policies, worker pools, JSON-lines workers ([guide](processes.md)) |
 | `std/rtl` | Tulpa | Cycle-accurate RTL simulation with VCD waveforms |
 | `std/eda` | Tulpa | Schematic capture as code: ERC, power budgets in units, netlist/BOM export |
-| `std/rl` | Tulpa | Gaussian actor-critic, GAE, PPO on top of `nn::` |
+| `std/rl` | Tulpa | PPO, SAC, TD3, DQN, replay, training loop, experiments, deployment, ONNX export, JAX/PyTorch backends ([guide](rl.md)) |
 | `std/lipm` | Tulpa | Linear inverted pendulum, ZMP, capture point, support polygons |
 | `std/topics` | Tulpa | ROS-style typed publish/subscribe built on signals |
 | `std/frame` | Tulpa | COBS + CRC-16 packet framing for UART/BLE/sockets |

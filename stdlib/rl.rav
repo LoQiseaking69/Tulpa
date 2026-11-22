@@ -134,10 +134,17 @@ struct PPO {
     }
     fn update(self, last_obs) {
         let buf = self.buffer
-        let n = buf.size()
         let ga = buf.gae(self.value(last_obs), self.gamma, self.lam)
-        let adv = _normalize(ga[0])
-        let ret = ga[1]
+        let r = self.optimize(buf.obs, buf.actions, buf.logps, ga[0], ga[1])
+        buf.clear()
+        r
+    }
+    # One PPO optimisation pass over already-computed advantages and returns (used directly by
+    # rl.train for vectorised environments, where GAE is computed per environment stream).
+    fn optimize(self, obs, actions, logps, advantages, returns) {
+        let n = len(obs)
+        let adv = _normalize(advantages)
+        let ret = returns
         let pi_loss = 0.0
         let v_loss = 0.0
         let kl = 0.0
@@ -148,11 +155,11 @@ struct PPO {
             while start < n {
                 let stop = min(n, start + self.batch)
                 let sel = idx[start..stop]
-                let O = nn::tensor(sel.map(|i| buf.obs[i]))
-                let A = nn::tensor(sel.map(|i| buf.actions[i]))
+                let O = nn::tensor(sel.map(|i| obs[i]))
+                let A = nn::tensor(sel.map(|i| actions[i]))
                 let ADV = nn::tensor(sel.map(|i| [adv[i]]))
                 let RET = nn::tensor(sel.map(|i| [ret[i]]))
-                let OLD = nn::tensor(sel.map(|i| [buf.logps[i]]))
+                let OLD = nn::tensor(sel.map(|i| [logps[i]]))
                 let logp = self.policy.log_prob(O, A)
                 let ratio = (logp - OLD).exp()
                 let surr = tmin(ratio * ADV, ratio.clamp(1.0 - self.clip, 1.0 + self.clip) * ADV)
@@ -166,11 +173,17 @@ struct PPO {
                 start = stop
             }
         }
-        buf.clear()
         self.updates += 1
         {update: self.updates, samples: n, pi_loss: pi_loss / batches, v_loss: v_loss / batches,
          approx_kl: kl / batches, log_std: self.policy.log_std.flat().sum() / self.act_dim}
     }
+    fn kind(self) { "on-policy" }
+    fn algo(self) { "ppo" }
+    fn config(self) { {"algo": "ppo", "obs_dim": self.obs_dim, "act_dim": self.act_dim, "hidden": self.hidden, "lr": self.lr, "gamma": self.gamma, "lam": self.lam, "clip": self.clip, "horizon": self.horizon} }
+    fn policy_net(self) { self.policy.net }
+    # Deterministic action for deployment (policy mean, clipped to [-1, 1]).
+    fn policy_action(self, obs) { self.act(obs, true).action.map(|x| clamp(x, -1.0, 1.0)) }
+    fn export_onnx(self, path, opts = {}) { nn::export_onnx(self.policy.net, path, opts) }
     fn save(self, prefix) {
         nn::save(prefix + ".policy.nn", self.policy.params())
         nn::save(prefix + ".critic.nn", self.critic.params())
@@ -179,4 +192,649 @@ struct PPO {
         nn::load(prefix + ".policy.nn", self.policy.params())
         nn::load(prefix + ".critic.nn", self.critic.params())
     }
+}
+
+# ======================================================================== off-policy learning
+#
+#   import "std/rl"
+#   import "std/gym"
+#   let env = gym.VecEnv(make: |k| gym.PendulumEnv(), n: 4)
+#   let agent = rl.SAC(obs_dim: env.obs_dim, act_dim: env.act_dim)
+#   let result = rl.train(agent, env, steps: 20000, experiment: rl.Experiment(name: "pendulum-sac"))
+#
+# All agents share one protocol, used by rl.train / rl.evaluate:
+#   explore(obs) -> action (training), act(obs, deterministic) -> action, observe(obs, action,
+#   reward, next_obs, terminal), ready() -> bool, update() -> metrics, save(prefix), load(prefix),
+#   export_onnx(path), config() -> dict. Continuous actions live in [-1, 1] (environments map
+#   them onto actuator ranges); DQN actions are ints.
+
+const LOG_2PI = 1.8378770664093453
+
+# Uniform experience replay (ring buffer).
+struct ReplayBuffer {
+    capacity: int = 100000
+    obs = []
+    actions = []
+    rewards = []
+    next_obs = []
+    terminals = []
+    pos: int = 0
+    fn size(self) { len(self.obs) }
+    fn add(self, o, a, r, o2, done) {
+        let row = [o, a, r, o2, if done { 1.0 } else { 0.0 }]
+        if len(self.obs) < self.capacity {
+            self.obs.push(o); self.actions.push(a); self.rewards.push(r); self.next_obs.push(o2); self.terminals.push(row[4])
+        } else {
+            self.obs[self.pos] = o; self.actions[self.pos] = a; self.rewards[self.pos] = r
+            self.next_obs[self.pos] = o2; self.terminals[self.pos] = row[4]
+        }
+        self.pos = (self.pos + 1) % self.capacity
+    }
+    # {obs, actions, rewards, next_obs, terminals} as tensors (rewards/terminals are n x 1)
+    fn sample(self, n) {
+        let m = len(self.obs)
+        let idx = range(0, n).map(|k| min(m - 1, int(nn::uniform() * m)))
+        {obs: nn::tensor(idx.map(|i| self.obs[i])),
+         actions: idx.map(|i| self.actions[i]),
+         rewards: nn::tensor(idx.map(|i| [self.rewards[i]])),
+         next_obs: nn::tensor(idx.map(|i| self.next_obs[i])),
+         terminals: nn::tensor(idx.map(|i| [self.terminals[i]]))}
+    }
+}
+
+fn _mlp(sizes, act = "relu", out = "linear") { nn::MLP(sizes, act, 0.0, out) }
+fn _sa(o, a) { nn::cat([o, a], 1) }
+fn _huber(d) {
+    let ad = d.abs()
+    let q = ad.clamp(0.0, 1.0)
+    (q.square() * 0.5 + ad - q).mean()
+}
+
+# ---------------------------------------------------------------- SAC
+
+# Soft Actor-Critic (Haarnoja et al. 2018): tanh-squashed Gaussian actor, twin Q critics with
+# Polyak-averaged targets, automatic entropy temperature.
+struct SAC {
+    obs_dim: int
+    act_dim: int
+    hidden = [256, 256]
+    lr: float = 3e-4
+    gamma: float = 0.99
+    tau: float = 0.005
+    batch: int = 256
+    buffer_size: int = 1000000
+    warmup: int = 1000
+    init_alpha: float = 0.2
+    auto_alpha: bool = true
+    actor = nil
+    q1 = nil
+    q2 = nil
+    q1t = nil
+    q2t = nil
+    log_alpha = nil
+    opt_actor = nil
+    opt_q = nil
+    opt_alpha = nil
+    buffer = nil
+    updates: int = 0
+    fn init(self) {
+        self.actor = _mlp([self.obs_dim] + self.hidden + [2 * self.act_dim])
+        let qs = [self.obs_dim + self.act_dim] + self.hidden + [1]
+        self.q1 = _mlp(qs); self.q2 = _mlp(qs)
+        self.q1t = _mlp(qs); self.q2t = _mlp(qs)
+        self.q1t.copy_from(self.q1); self.q2t.copy_from(self.q2)
+        self.log_alpha = nn::param([[log(self.init_alpha)]])
+        self.opt_actor = nn::Adam(self.actor.params(), self.lr)
+        self.opt_q = nn::Adam(self.q1.params() + self.q2.params(), self.lr)
+        self.opt_alpha = nn::Adam([self.log_alpha], self.lr)
+        self.buffer = ReplayBuffer(capacity: self.buffer_size)
+    }
+    fn algo(self) { "sac" }
+    fn kind(self) { "off-policy" }
+    fn alpha(self) { exp(self.log_alpha.item()) }
+    # -> [action tensor in (-1, 1), log-prob (n x 1)] ; deterministic gives tanh(mean)
+    fn _pi(self, O, deterministic = false) {
+        let out = self.actor.forward(O)
+        let mu = out.cols_slice(0, self.act_dim)
+        if deterministic { return [mu.tanh(), nil] }
+        let log_std = out.cols_slice(self.act_dim, 2 * self.act_dim).clamp(-20.0, 2.0)
+        let eps = nn::randn(O.rows(), self.act_dim)
+        let u = mu + log_std.exp() * eps
+        let a = u.tanh()
+        let logp = (eps.square() * -0.5 - log_std - LOG_2PI * 0.5).sum(1) - (1.0 - a.square() + 1e-6).log().sum(1)
+        [a, logp]
+    }
+    fn act(self, obs, deterministic = false) { self._pi(nn::tensor([obs]), deterministic)[0].flat() }
+    fn explore(self, obs) {
+        if self.buffer.size() < self.warmup { return range(0, self.act_dim).map(|k| nn::uniform() * 2.0 - 1.0) }
+        self.act(obs, false)
+    }
+    fn observe(self, o, a, r, o2, terminal) { self.buffer.add(o, a, r, o2, terminal) }
+    fn ready(self) { self.buffer.size() >= max(self.batch, self.warmup) }
+    fn update(self) {
+        let b = self.buffer.sample(self.batch)
+        let A = nn::tensor(b.actions)
+        let alpha = self.alpha()
+        # critic target: r + γ(1 - d)(min Q'(s', a') - α log π(a'|s'))
+        let nxt = self._pi(b.next_obs)
+        let x2 = _sa(b.next_obs, nxt[0].detach())
+        let qt = tmin(self.q1t.forward(x2), self.q2t.forward(x2)) - nxt[1].detach() * alpha
+        let y = (b.rewards + (1.0 - b.terminals) * qt * self.gamma).detach()
+        let x = _sa(b.obs, A)
+        let lq = nn::mse(self.q1.forward(x), y) + nn::mse(self.q2.forward(x), y)
+        self.opt_q.zero_grad(); lq.backward(); self.opt_q.step()
+        # actor: minimise α log π - min Q
+        let cur = self._pi(b.obs)
+        let xa = _sa(b.obs, cur[0])
+        let qa = tmin(self.q1.forward(xa), self.q2.forward(xa))
+        let la = (cur[1] * alpha - qa).mean()
+        self.opt_actor.zero_grad(); la.backward(); self.opt_actor.step()
+        let lalpha = 0.0
+        let ent = cur[1].detach().mean().item()
+        if self.auto_alpha {
+            let l = self.log_alpha * (-(ent - self.act_dim))     # target entropy = -act_dim
+            self.opt_alpha.zero_grad(); l.backward(); self.opt_alpha.step()
+            lalpha = l.item()
+        }
+        self.q1t.copy_from(self.q1, self.tau); self.q2t.copy_from(self.q2, self.tau)
+        self.updates += 1
+        {updates: self.updates, q_loss: lq.item(), pi_loss: la.item(), alpha: alpha, entropy: -ent, alpha_loss: lalpha}
+    }
+    fn nets(self) { {"actor": self.actor, "q1": self.q1, "q2": self.q2, "q1t": self.q1t, "q2t": self.q2t} }
+    fn save(self, prefix) {
+        for k in keys(self.nets()) { self.nets()[k].save(f"{prefix}.{k}.nn") }
+        nn::save(prefix + ".alpha.nn", [self.log_alpha])
+    }
+    fn load(self, prefix) {
+        for k in keys(self.nets()) { self.nets()[k].load(f"{prefix}.{k}.nn") }
+        nn::load(prefix + ".alpha.nn", [self.log_alpha])
+    }
+    fn config(self) { {"algo": "sac", "obs_dim": self.obs_dim, "act_dim": self.act_dim, "hidden": self.hidden, "lr": self.lr, "gamma": self.gamma, "tau": self.tau, "batch": self.batch, "warmup": self.warmup} }
+    fn policy_net(self) { self.actor }
+    # The deployed policy is tanh(mean): first act_dim outputs, squashed.
+    fn export_onnx(self, path, opts = {}) {
+        let o = dict(opts); o["cols"] = self.act_dim; o["squash"] = true
+        nn::export_onnx(self.actor, path, o)
+    }
+}
+
+# ---------------------------------------------------------------- TD3
+
+# Twin Delayed DDPG (Fujimoto et al. 2018): deterministic actor, twin critics, target policy
+# smoothing, delayed actor updates.
+struct TD3 {
+    obs_dim: int
+    act_dim: int
+    hidden = [256, 256]
+    lr: float = 3e-4
+    gamma: float = 0.99
+    tau: float = 0.005
+    batch: int = 256
+    buffer_size: int = 1000000
+    warmup: int = 1000
+    explore_noise: float = 0.1
+    target_noise: float = 0.2
+    noise_clip: float = 0.5
+    policy_delay: int = 2
+    actor = nil
+    actor_t = nil
+    q1 = nil
+    q2 = nil
+    q1t = nil
+    q2t = nil
+    opt_actor = nil
+    opt_q = nil
+    buffer = nil
+    updates: int = 0
+    last_pi_loss: float = 0.0
+    fn init(self) {
+        let ps = [self.obs_dim] + self.hidden + [self.act_dim]
+        self.actor = _mlp(ps, "relu", "tanh"); self.actor_t = _mlp(ps, "relu", "tanh")
+        self.actor_t.copy_from(self.actor)
+        let qs = [self.obs_dim + self.act_dim] + self.hidden + [1]
+        self.q1 = _mlp(qs); self.q2 = _mlp(qs); self.q1t = _mlp(qs); self.q2t = _mlp(qs)
+        self.q1t.copy_from(self.q1); self.q2t.copy_from(self.q2)
+        self.opt_actor = nn::Adam(self.actor.params(), self.lr)
+        self.opt_q = nn::Adam(self.q1.params() + self.q2.params(), self.lr)
+        self.buffer = ReplayBuffer(capacity: self.buffer_size)
+    }
+    fn algo(self) { "td3" }
+    fn kind(self) { "off-policy" }
+    fn act(self, obs, deterministic = true) { self.actor.forward(nn::tensor([obs])).flat() }
+    fn explore(self, obs) {
+        if self.buffer.size() < self.warmup { return range(0, self.act_dim).map(|k| nn::uniform() * 2.0 - 1.0) }
+        self.act(obs).map(|x| clamp(x + nn::gauss(0.0, self.explore_noise), -1.0, 1.0))
+    }
+    fn observe(self, o, a, r, o2, terminal) { self.buffer.add(o, a, r, o2, terminal) }
+    fn ready(self) { self.buffer.size() >= max(self.batch, self.warmup) }
+    fn update(self) {
+        let b = self.buffer.sample(self.batch)
+        let A = nn::tensor(b.actions)
+        let noise = (nn::randn(self.batch, self.act_dim) * self.target_noise).clamp(-self.noise_clip, self.noise_clip)
+        let a2 = (self.actor_t.forward(b.next_obs) + noise).clamp(-1.0, 1.0).detach()
+        let x2 = _sa(b.next_obs, a2)
+        let y = (b.rewards + (1.0 - b.terminals) * tmin(self.q1t.forward(x2), self.q2t.forward(x2)) * self.gamma).detach()
+        let x = _sa(b.obs, A)
+        let lq = nn::mse(self.q1.forward(x), y) + nn::mse(self.q2.forward(x), y)
+        self.opt_q.zero_grad(); lq.backward(); self.opt_q.step()
+        self.updates += 1
+        if self.updates % self.policy_delay == 0 {
+            let la = self.q1.forward(_sa(b.obs, self.actor.forward(b.obs))).mean().neg()
+            self.opt_actor.zero_grad(); la.backward(); self.opt_actor.step()
+            self.last_pi_loss = la.item()
+            self.actor_t.copy_from(self.actor, self.tau)
+            self.q1t.copy_from(self.q1, self.tau); self.q2t.copy_from(self.q2, self.tau)
+        }
+        {updates: self.updates, q_loss: lq.item(), pi_loss: self.last_pi_loss}
+    }
+    fn nets(self) { {"actor": self.actor, "actor_t": self.actor_t, "q1": self.q1, "q2": self.q2, "q1t": self.q1t, "q2t": self.q2t} }
+    fn save(self, prefix) { for k in keys(self.nets()) { self.nets()[k].save(f"{prefix}.{k}.nn") } }
+    fn load(self, prefix) { for k in keys(self.nets()) { self.nets()[k].load(f"{prefix}.{k}.nn") } }
+    fn config(self) { {"algo": "td3", "obs_dim": self.obs_dim, "act_dim": self.act_dim, "hidden": self.hidden, "lr": self.lr, "gamma": self.gamma, "tau": self.tau, "batch": self.batch, "policy_delay": self.policy_delay} }
+    fn policy_net(self) { self.actor }
+    fn export_onnx(self, path, opts = {}) { nn::export_onnx(self.actor, path, opts) }
+}
+
+# ---------------------------------------------------------------- DQN
+
+# Deep Q-Network (Mnih et al. 2015) with target network, Huber loss, ε-greedy exploration and
+# optional Double DQN targets (van Hasselt et al. 2016).
+struct DQN {
+    obs_dim: int
+    n_actions: int
+    hidden = [128, 128]
+    lr: float = 1e-3
+    gamma: float = 0.99
+    batch: int = 64
+    buffer_size: int = 100000
+    warmup: int = 500
+    eps_start: float = 1.0
+    eps_end: float = 0.05
+    eps_decay_steps: int = 10000
+    target_every: int = 500
+    double: bool = true
+    q = nil
+    qt = nil
+    opt = nil
+    buffer = nil
+    steps: int = 0
+    updates: int = 0
+    fn init(self) {
+        let s = [self.obs_dim] + self.hidden + [self.n_actions]
+        self.q = _mlp(s); self.qt = _mlp(s)
+        self.qt.copy_from(self.q)
+        self.opt = nn::Adam(self.q.params(), self.lr)
+        self.buffer = ReplayBuffer(capacity: self.buffer_size)
+    }
+    fn algo(self) { "dqn" }
+    fn kind(self) { "off-policy" }
+    fn epsilon(self) { self.eps_end + (self.eps_start - self.eps_end) * max(0.0, 1.0 - self.steps / self.eps_decay_steps) }
+    fn act(self, obs, deterministic = true) { self.q.forward(nn::tensor([obs])).argmax() }
+    fn explore(self, obs) {
+        self.steps += 1
+        if nn::uniform() < self.epsilon() { return min(self.n_actions - 1, int(nn::uniform() * self.n_actions)) }
+        self.act(obs)
+    }
+    fn observe(self, o, a, r, o2, terminal) { self.buffer.add(o, a, r, o2, terminal) }
+    fn ready(self) { self.buffer.size() >= max(self.batch, self.warmup) }
+    fn update(self) {
+        let b = self.buffer.sample(self.batch)
+        let onehot = nn::tensor(b.actions.map(|a| range(0, self.n_actions).map(|k| if k == a { 1.0 } else { 0.0 })))
+        let qsa = (self.q.forward(b.obs) * onehot).sum(1)
+        let qn = self.qt.forward(b.next_obs).tolist()
+        let best = if self.double {
+            let qo = self.q.forward(b.next_obs).tolist()
+            range(0, self.batch).map(|i| qn[i][_argmax(qo[i])])
+        } else { qn.map(|row| max(row)) }
+        let y = (b.rewards + (1.0 - b.terminals) * nn::tensor(best.map(|v| [v])) * self.gamma).detach()
+        let loss = _huber(qsa - y)
+        self.opt.zero_grad(); loss.backward(); self.opt.step()
+        self.updates += 1
+        if self.updates % self.target_every == 0 { self.qt.copy_from(self.q) }
+        {updates: self.updates, q_loss: loss.item(), epsilon: self.epsilon()}
+    }
+    fn save(self, prefix) { self.q.save(prefix + ".q.nn"); self.qt.save(prefix + ".qt.nn") }
+    fn load(self, prefix) { self.q.load(prefix + ".q.nn"); self.qt.load(prefix + ".qt.nn") }
+    fn config(self) { {"algo": "dqn", "obs_dim": self.obs_dim, "n_actions": self.n_actions, "hidden": self.hidden, "lr": self.lr, "gamma": self.gamma, "batch": self.batch, "double": self.double} }
+    fn policy_net(self) { self.q }
+    # Exports Q-values (the deployed policy is their argmax).
+    fn export_onnx(self, path, opts = {}) { nn::export_onnx(self.q, path, opts) }
+}
+
+fn _argmax(row) {
+    let k = 0
+    for i in 1..len(row) { if row[i] > row[k] { k = i } }
+    k
+}
+
+# ======================================================================== experiments
+
+fn _mean(xs) { if len(xs) == 0 { 0.0 } else { sum(xs) / len(xs) } }
+fn _std(xs) {
+    if len(xs) < 2 { return 0.0 }
+    let m = _mean(xs)
+    sqrt(sum(xs.map(|x| (x - m) * (x - m))) / (len(xs) - 1))
+}
+
+# A run directory with its configuration, metrics log, checkpoints and exported policies:
+#   <root>/<name>/config.json  metrics.jsonl  checkpoints/step-N.*  policy.onnx  summary.json
+struct Experiment {
+    name: str = "run"
+    root: str = "runs"
+    config = {}
+    seed: int = 0
+    dir: str = ""
+    rows: int = 0
+    fn init(self) {
+        self.dir = f"{self.root}/{self.name}"
+        nn::seed(self.seed)
+        let meta = dict(self.config)
+        meta["seed"] = self.seed
+        meta["tulpa"] = "std/rl"
+        write_file(self.dir + "/config.json", json::encode(meta))
+        write_file(self.dir + "/metrics.jsonl", "")
+    }
+    fn log(self, row) {
+        append_file(self.dir + "/metrics.jsonl", json::encode(row) + "\n")
+        self.rows += 1
+        if tlm::enabled() {
+            for k in keys(row) { if type(row[k]) == "float" or type(row[k]) == "int" { tlm::plot(f"{self.name}/{k}", row[k]) } }
+        }
+    }
+    fn checkpoint(self, agent, step) {
+        let p = f"{self.dir}/checkpoints/step-{step}"
+        write_file(p + ".json", json::encode({"step": step, "config": agent.config()}))
+        agent.save(p)
+        p
+    }
+    fn metrics(self) {
+        read_file(self.dir + "/metrics.jsonl").split("\n").filter(|l| len(l) > 0).map(|l| json::decode(l))
+    }
+}
+
+# The deterministic (deployment) action of any agent.
+fn greedy(agent, obs) { if agent.kind() == "on-policy" { agent.policy_action(obs) } else { agent.act(obs, true) } }
+
+# Runs `episodes` complete episodes with the deterministic policy.
+# -> {mean_return, std_return, mean_length, returns, success_rate}
+fn evaluate(agent, env, episodes = 10, success = nil) {
+    let returns = []
+    let lengths = []
+    let successes = 0
+    let obs = env.reset_all()
+    let ret = [0.0; env.num_envs]
+    let len_ = [0; env.num_envs]
+    let guard = 0
+    while len(returns) < episodes and guard < 1000000 {
+        guard += 1
+        let r = env.step(obs.map(|o| greedy(agent, o)))
+        for i in 0..env.num_envs {
+            ret[i] += r.rewards[i]
+            len_[i] += 1
+            if r.dones[i] or r.truncated[i] {
+                if len(returns) < episodes {
+                    returns.push(ret[i]); lengths.push(len_[i])
+                    if success != nil and success(r.infos[i], ret[i]) { successes += 1 }
+                }
+                ret[i] = 0.0; len_[i] = 0
+            }
+        }
+        obs = r.obs
+    }
+    {mean_return: _mean(returns), std_return: _std(returns), mean_length: _mean(lengths),
+     returns: returns, success_rate: successes / max(1, len(returns))}
+}
+
+# Trains `agent` on the vectorised environment `env` for `steps` environment steps (summed over
+# environments). Options:
+#   experiment      rl.Experiment (metrics.jsonl, checkpoints, summary)
+#   eval_env        separate environment for periodic deterministic evaluation
+#   eval_every      steps between evaluations (default steps / 10)
+#   eval_episodes   episodes per evaluation
+#   checkpoint_every steps between checkpoints (0 = only at the end)
+#   updates_per_step gradient updates per environment step (off-policy)
+#   curriculum      gym.Curriculum, advanced from evaluation statistics
+#   log_every       steps between training-metric rows
+#   on_eval         fn(step, stats) called after each evaluation
+fn train(agent, env, steps = 10000, experiment = nil, eval_env = nil, eval_every = 0, eval_episodes = 5,
+         checkpoint_every = 0, updates_per_step = 1, curriculum = nil, log_every = 1000, on_eval = nil,
+         success = nil) {
+    let n = env.num_envs
+    let every = if eval_every > 0 { eval_every } else { max(n, steps / 10) }
+    let obs = env.reset_all()
+    let ep_ret = [0.0; n]
+    let ep_len = [0; n]
+    let done_returns = []
+    let last_metrics = {}
+    let evals = []
+    let t = 0
+    let next_eval = every
+    let next_log = log_every
+    let next_ckpt = if checkpoint_every > 0 { checkpoint_every } else { -1 }
+    let on_policy = agent.kind() == "on-policy"
+    # on-policy: one stream per environment
+    let streams = []
+    if on_policy { for i in 0..n { streams.push(Rollout(capacity: 1000000)) } }
+    while t < steps {
+        let actions = []
+        let extras = []
+        for i in 0..n {
+            if on_policy { let a = agent.act(obs[i]); actions.push(a.action.map(|x| clamp(x, -1.0, 1.0))); extras.push(a) }
+            else { actions.push(agent.explore(obs[i])) }
+        }
+        let r = env.step(actions)
+        for i in 0..n {
+            let next = if r.dones[i] or r.truncated[i] { r.infos[i].get("final_obs", r.obs[i]) } else { r.obs[i] }
+            if on_policy {
+                # a time-limit cut is bootstrapped by folding γV(s_T) into the last reward
+                let rew = r.rewards[i]
+                if r.truncated[i] and not r.dones[i] { rew += agent.gamma * agent.value(next) }
+                streams[i].add(obs[i], extras[i], rew, r.dones[i] or r.truncated[i])
+            } else {
+                agent.observe(obs[i], actions[i], r.rewards[i], next, r.dones[i])
+            }
+            ep_ret[i] += r.rewards[i]
+            ep_len[i] += 1
+            if r.dones[i] or r.truncated[i] {
+                done_returns.push(ep_ret[i])
+                ep_ret[i] = 0.0; ep_len[i] = 0
+            }
+        }
+        obs = r.obs
+        t += n
+        if on_policy {
+            if streams[0].size() * n >= agent.horizon {
+                let all_o = []
+                let all_a = []
+                let all_lp = []
+                let all_adv = []
+                let all_ret = []
+                for i in 0..n {
+                    let g = streams[i].gae(agent.value(obs[i]), agent.gamma, agent.lam)
+                    all_o = all_o + streams[i].obs; all_a = all_a + streams[i].actions; all_lp = all_lp + streams[i].logps
+                    all_adv = all_adv + g[0]; all_ret = all_ret + g[1]
+                    streams[i].clear()
+                }
+                last_metrics = agent.optimize(all_o, all_a, all_lp, all_adv, all_ret)
+            }
+        } elif agent.ready() {
+            for k in 0..updates_per_step * n { last_metrics = agent.update() }
+        }
+        if experiment != nil and t >= next_log {
+            next_log += log_every
+            let row = dict(last_metrics)
+            row["step"] = t
+            row["train_return"] = _mean(done_returns[max(0, len(done_returns) - 20)..len(done_returns)])
+            row["episodes"] = len(done_returns)
+            experiment.log(row)
+        }
+        if t >= next_eval {
+            next_eval += every
+            let stats = if eval_env != nil { evaluate(agent, eval_env, eval_episodes, success) }
+                        else { {mean_return: _mean(done_returns[max(0, len(done_returns) - 20)..len(done_returns)]), success_rate: 0.0} }
+            stats["step"] = t
+            stats["episodes"] = len(done_returns)
+            evals.push({step: t, mean_return: stats.mean_return, success_rate: stats.get("success_rate", 0.0)})
+            if experiment != nil { experiment.log({"step": t, "eval_return": stats.mean_return, "eval_success": stats.get("success_rate", 0.0)}) }
+            if curriculum != nil and curriculum.update({"mean_return": stats.mean_return, "success_rate": stats.get("success_rate", 0.0), "episodes": len(done_returns), "steps": t}) {
+                if experiment != nil { experiment.log({"step": t, "curriculum_stage": curriculum.index}) }
+            }
+            if on_eval != nil { on_eval(t, stats) }
+        }
+        if next_ckpt > 0 and t >= next_ckpt and experiment != nil {
+            next_ckpt += checkpoint_every
+            experiment.checkpoint(agent, t)
+        }
+    }
+    let summary = {algo: agent.config().get("algo", "?"), steps: t, episodes: len(done_returns),
+                   final_train_return: _mean(done_returns[max(0, len(done_returns) - 20)..len(done_returns)]),
+                   evaluations: evals, last_update: last_metrics}
+    if experiment != nil {
+        summary["checkpoint"] = experiment.checkpoint(agent, t)
+        write_file(experiment.dir + "/summary.json", json::encode(summary))
+    }
+    summary
+}
+
+# ======================================================================== deployment
+
+# A trained policy for deployment (sim-to-real): deterministic actions in the environment's
+# units, no training state. `rl.deploy(agent, act_space)` wraps a live agent;
+# `rl.load_policy(prefix)` restores one from an experiment checkpoint.
+struct Policy {
+    agent
+    act_space = nil
+    obs_scaler = nil
+    fn action(self, obs) {
+        let o = if self.obs_scaler != nil { self.obs_scaler.transform(obs).flat() } else { obs }
+        let a = greedy(self.agent, o)
+        if type(a) == "int" or self.act_space == nil { return a }
+        self.act_space.scale(a)
+    }
+}
+
+fn deploy(agent, act_space = nil, obs_scaler = nil) { Policy(agent: agent, act_space: act_space, obs_scaler: obs_scaler) }
+
+# Rebuilds the agent described by `<prefix>.json` (written by Experiment.checkpoint) and loads
+# its weights.
+fn load_policy(prefix, act_space = nil) {
+    let meta = json::decode(read_file(prefix + ".json"))
+    let c = meta.config
+    let agent = if c.algo == "sac" { SAC(obs_dim: c.obs_dim, act_dim: c.act_dim, hidden: c.hidden) }
+        else if c.algo == "td3" { TD3(obs_dim: c.obs_dim, act_dim: c.act_dim, hidden: c.hidden) }
+        else if c.algo == "dqn" { DQN(obs_dim: c.obs_dim, n_actions: c.n_actions, hidden: c.hidden) }
+        else { error(f"rl.load_policy: unknown algorithm '{c.algo}'") }
+    agent.load(prefix)
+    Policy(agent: agent, act_space: act_space)
+}
+
+# ======================================================================== pluggable backends
+#
+#   let agent = rl.make("sac", backend: "jax", obs_dim: 17, act_dim: 6, hidden: [256, 256])
+#
+# backend "nn" (default) trains in-process with Tulpa's nn:: autodiff. "jax" and "torch" run
+# the same algorithm in a Python worker (rl_backend.py, started with std/proc) on whatever
+# device that framework uses — CPU, CUDA, Metal, TPU — while replay, exploration, environments
+# and experiment logging stay in Tulpa. Every backend answers the same agent protocol, so
+# rl.train, rl.evaluate, checkpoints and ONNX export work unchanged.
+
+struct Remote {
+    algo: str
+    backend: str = "jax"
+    obs_dim: int = 0
+    act_dim: int = 0
+    n_actions: int = 0
+    hidden = [256, 256]
+    lr: float = 3e-4
+    gamma: float = 0.99
+    tau: float = 0.005
+    batch: int = 256
+    buffer_size: int = 1000000
+    warmup: int = 1000
+    explore_noise: float = 0.1
+    eps_start: float = 1.0
+    eps_end: float = 0.05
+    eps_decay_steps: int = 10000
+    target_every: int = 500
+    seed: int = 0
+    python: str = "python3"
+    worker = nil
+    buffer = nil
+    info = nil
+    steps: int = 0
+    fn init(self) {
+        self.worker = proc::start(self.python, [nn::python_backend(), self.backend], {"interactive": true})
+        self.buffer = ReplayBuffer(capacity: self.buffer_size)
+        self.info = self._call({"op": "init", "algo": self.algo, "config": self.config(), "seed": self.seed})
+    }
+    fn _call(self, req) {
+        self.worker.send(req)
+        let r = self.worker.recv(300[s])
+        if r == nil { error(f"rl.Remote({self.backend}): the worker stopped: {self.worker.read_stderr()}") }
+        if "error" in r { error(f"rl.Remote({self.backend}): {r.error}") }
+        r
+    }
+    fn kind(self) { "off-policy" }
+    fn config(self) {
+        let c = {"algo": self.algo, "obs_dim": self.obs_dim, "hidden": self.hidden, "lr": self.lr, "gamma": self.gamma,
+                 "tau": self.tau, "batch": self.batch, "target_every": self.target_every, "backend": self.backend}
+        if self.algo == "dqn" { c["n_actions"] = self.n_actions } else { c["act_dim"] = self.act_dim }
+        c
+    }
+    fn act(self, obs, deterministic = true) { self._call({"op": "act", "obs": obs, "deterministic": deterministic}).action }
+    fn explore(self, obs) {
+        self.steps += 1
+        if self.algo == "dqn" {
+            let eps = self.eps_end + (self.eps_start - self.eps_end) * max(0.0, 1.0 - self.steps / self.eps_decay_steps)
+            if nn::uniform() < eps { return min(self.n_actions - 1, int(nn::uniform() * self.n_actions)) }
+            return self.act(obs, true)
+        }
+        if self.buffer.size() < self.warmup { return range(0, self.act_dim).map(|k| nn::uniform() * 2.0 - 1.0) }
+        if self.algo == "td3" { return self.act(obs, true).map(|x| clamp(x + nn::gauss(0.0, self.explore_noise), -1.0, 1.0)) }
+        self.act(obs, false)
+    }
+    fn observe(self, o, a, r, o2, terminal) { self.buffer.add(o, a, r, o2, terminal) }
+    fn ready(self) { self.buffer.size() >= max(self.batch, self.warmup) }
+    fn update(self) {
+        let b = self.buffer.sample(self.batch)
+        self._call({"op": "update", "batch": {"obs": b.obs.tolist(), "actions": b.actions, "rewards": b.rewards.tolist(),
+                                             "next_obs": b.next_obs.tolist(), "terminals": b.terminals.tolist()}})
+    }
+    fn save(self, prefix) { self._call({"op": "save", "path": prefix + "." + self.backend + ".pkl"}) }
+    fn load(self, prefix) { self._call({"op": "load", "path": prefix + "." + self.backend + ".pkl"}) }
+    # The policy network rebuilt as an nn::MLP (same weights), e.g. for ONNX export.
+    fn policy_net(self) {
+        let layers = self._call({"op": "weights"}).layers
+        let sizes = [len(layers[0][0])] + layers.map(|l| len(l[1]))
+        let out = if self.algo == "td3" { "tanh" } else { "linear" }
+        let m = nn::MLP(sizes, "relu", 0.0, out)
+        let ps = m.params()        # [W0, b0, W1, b1, ...]
+        for i in 0..len(layers) { ps[2 * i].assign(layers[i][0]); ps[2 * i + 1].assign([layers[i][1]]) }
+        m
+    }
+    fn export_onnx(self, path, opts = {}) {
+        let o = dict(opts)
+        if self.algo == "sac" { o["cols"] = self.act_dim; o["squash"] = true }
+        nn::export_onnx(self.policy_net(), path, o)
+    }
+    fn close(self) { if self.worker != nil { self.worker.shutdown(2[s]); self.worker = nil } }
+}
+
+fn _or(x, d) { if x == nil { d } else { x } }
+
+# rl.make(algo, backend: "nn" | "jax" | "torch", ...hyperparameters)
+fn make(algo, backend = "nn", obs_dim = 0, act_dim = 0, n_actions = 0, hidden = nil, lr = nil, gamma = 0.99,
+        batch = nil, warmup = nil, seed = 0) {
+    if not (algo in ["ppo", "sac", "td3", "dqn"]) { error(f"rl.make: unknown algorithm '{algo}' (ppo, sac, td3, dqn)") }
+    if not (backend in ["nn", "jax", "torch"]) { error(f"rl.make: unknown backend '{backend}' (nn, jax, torch)") }
+    if backend != "nn" {
+        if algo == "ppo" { error("rl.make: PPO runs on the nn backend; the jax/torch workers implement sac, td3 and dqn") }
+        return Remote(algo: algo, backend: backend, obs_dim: obs_dim, act_dim: act_dim, n_actions: n_actions,
+                      hidden: _or(hidden, [256, 256]), lr: _or(lr, 3e-4), gamma: gamma, batch: _or(batch, 256), warmup: _or(warmup, 1000), seed: seed)
+    }
+    nn::seed(seed)
+    if algo == "ppo" { return PPO(obs_dim: obs_dim, act_dim: act_dim, hidden: _or(hidden, [64, 64]), lr: _or(lr, 3e-4), gamma: gamma) }
+    if algo == "sac" { return SAC(obs_dim: obs_dim, act_dim: act_dim, hidden: _or(hidden, [256, 256]), lr: _or(lr, 3e-4), gamma: gamma, batch: _or(batch, 256), warmup: _or(warmup, 1000)) }
+    if algo == "td3" { return TD3(obs_dim: obs_dim, act_dim: act_dim, hidden: _or(hidden, [256, 256]), lr: _or(lr, 3e-4), gamma: gamma, batch: _or(batch, 256), warmup: _or(warmup, 1000)) }
+    DQN(obs_dim: obs_dim, n_actions: n_actions, hidden: _or(hidden, [128, 128]), lr: _or(lr, 1e-3), gamma: gamma, batch: _or(batch, 64), warmup: _or(warmup, 500))
 }
