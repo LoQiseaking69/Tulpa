@@ -338,6 +338,8 @@ export function build() {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
   copyDir(path.join(SRC, 'assets'), path.join(OUT, 'assets'));
+  // the static community registry (read-only mirror of registry/; see docs/packages.md)
+  if (fs.existsSync(path.join(REPO, 'registry'))) copyDir(path.join(REPO, 'registry'), path.join(OUT, 'registry'));
   // phone screenshots captured by the Android CI emulator run
   copyDir(path.join(REPO, 'android/docs/screenshots'), path.join(OUT, 'assets/img/android'));
   writeOut('.nojekyll', '');

@@ -259,10 +259,7 @@ fn defined_names(toks: &[Token]) -> HashSet<String> {
             }
             Tok::Kw("import") => {
                 if let Some(Tok::Str(p)) = toks.get(i + 1).map(|t| &t.tok) {
-                    let stem = std::path::Path::new(p)
-                        .file_stem()
-                        .map(|s| s.to_string_lossy().to_string())
-                        .unwrap_or_default();
+                    let stem = crate::stdx_path::binding(p, std::path::Path::new(p));
                     d.insert(stem);
                 }
                 // `as alias` or `from "x" import a, b`

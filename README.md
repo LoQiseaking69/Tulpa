@@ -563,6 +563,7 @@ Its source is in [`website/`](website/README.md). The guides below are rendered 
 - [Proving safety](docs/safety.md): `tulpa prove` and what it guarantees.
 - [Robot simulation with MuJoCo](docs/robotics.md): `std/mujoco`, the native and co-simulation backends.
 - [Processes and subprocesses](docs/processes.md): `proc::`, `std/proc`, the process policy.
+- [Packages and the registry](docs/packages.md): `tulpa pkg`, `tulpa registry`, publishing and security.
 
 ## Project layout
 
@@ -579,6 +580,8 @@ src/prove.rs       static prover (tulpa prove)
 src/link.rs        Tulpa Link transport core (tlink::), wrapped by std/link
 src/link_sec.rs    Link security: Noise_XX sessions, keyring, replay window, rekeying
 src/tls.rs         TLS 1.3 client (rustls) for TCP channels (cosim::)
+src/pkg/           tulpa pkg / tulpa registry: semver, resolver, archives, signing, scan, HTTP
+registry/          the public static registry (published with the website)
 src/lower.rs       lowering passes before native codegen (match → if chains)
 src/bundle.rs      standalone executables that carry the runtime and the program
 src/dyncode.rs     T-code: the program image the firmware VM executes
@@ -653,6 +656,10 @@ differential-tested against the interpreter.
 - Tulpa Link security: Noise_XX authenticated end-to-end encryption on UDP by default
   (pinned keys, replay protection, rekeying, revocation, `tulpa link id/trust/revoke/rotate`),
   and TLS 1.3 (with mutual TLS) for co-simulation. Firmware nodes stay plaintext v1 for now.
+- Packages and the community registry: `tulpa pkg` (semver resolution, `tulpa.lock` with
+  SHA-256 + Ed25519 publisher signatures, channels, rollback, verify, audit) and
+  `tulpa registry serve` (signed publishing, ownership, reviews, issues, advisories, docs,
+  capability-checked security scan). See docs/packages.md.
 
 ### Planned
 - CAN-FD and ISO-TP (UDS diagnostics) on top of the CAN layer.
@@ -661,7 +668,6 @@ differential-tested against the interpreter.
 - Encryption for firmware Link nodes (the host side is done).
 - More reference drivers (BMP280, VL53L0X, INA219) and a board-support package for STM32.
 - Publishing the VS Code extension to the Marketplace and Open VSX.
-- A package registry for Tulpa modules.
 
 ## License
 

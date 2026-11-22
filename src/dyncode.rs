@@ -419,10 +419,7 @@ impl Ser {
             .block(&prog)
             .map_err(|e| format!("in {}: {e}", canon.display()));
         self.dirs.pop();
-        let stem = canon
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "module".into());
+        let stem = crate::stdx_path::binding(path, &canon);
         self.modules[i as usize] = Some(body?.a(self.sym(&stem)).b(self.sym(path)));
         Ok(i)
     }

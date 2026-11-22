@@ -391,10 +391,7 @@ fn collect(
         if names.is_empty() {
             aliases.push(match alias {
                 Some(a) => a.clone(),
-                None => file
-                    .file_stem()
-                    .map(|s| s.to_string_lossy().to_string())
-                    .unwrap_or_default(),
+                None => crate::stdx_path::binding(path, &file),
             });
         }
         let canon = file.canonicalize().unwrap_or(file.clone());

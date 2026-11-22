@@ -26,6 +26,7 @@ pub mod mujoco;
 pub mod native;
 pub mod nn;
 pub mod parser;
+pub mod pkg;
 pub mod proc;
 pub mod prove;
 pub mod stdx;

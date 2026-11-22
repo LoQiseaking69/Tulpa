@@ -1,0 +1,492 @@
+//! Package manifests (`tulpa.json`), archives (`.tpkg`), hashing and publisher signatures.
+//!
+//! * A `.tpkg` is a canonical JSON document `{format, manifest, files: {path: base64}}` with
+//!   paths sorted, so the same sources always produce the same bytes and the same SHA-256.
+//! * Integrity: SHA-256 of the archive bytes, recorded in the registry index and the lockfile.
+//! * Provenance: the publisher signs `tulpa-pkg/1 <name> <version> <sha256>` with Ed25519
+//!   (ring). The registry accepts a version only from a key that owns the package name; clients
+//!   verify the signature against the owner keys before extracting.
+
+use ring::rand::SystemRandom;
+use ring::signature::{Ed25519KeyPair, KeyPair, UnparsedPublicKey, ED25519};
+use serde_json::{json, Value as J};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use super::semver::{Req, Version};
+
+pub const MANIFEST: &str = "tulpa.json";
+pub const KINDS: &[&str] = &[
+    "library",
+    "robotics",
+    "sim-backend",
+    "language-extension",
+    "ide-plugin",
+    "std-extension",
+    "runtime-integration",
+    "tool",
+];
+pub const CAPABILITIES: &[&str] = &["proc", "net", "fs", "sim", "hw", "native"];
+pub const PLATFORMS: &[&str] = &["desktop", "android", "ios", "firmware"];
+const MAX_FILE: usize = 8 << 20;
+const MAX_PKG: usize = 64 << 20;
+
+// ---------------------------------------------------------------- hashing, base64
+
+pub fn sha256_hex(b: &[u8]) -> String {
+    crate::link_sec::hex(ring::digest::digest(&ring::digest::SHA256, b).as_ref())
+}
+
+const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+pub fn b64(data: &[u8]) -> String {
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for c in data.chunks(3) {
+        let n = (c[0] as u32) << 16
+            | (*c.get(1).unwrap_or(&0) as u32) << 8
+            | *c.get(2).unwrap_or(&0) as u32;
+        for i in 0..4 {
+            if i <= c.len() {
+                out.push(B64[(n >> (18 - 6 * i) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+pub fn unb64(s: &str) -> Result<Vec<u8>, String> {
+    let mut out = Vec::with_capacity(s.len() / 4 * 3);
+    let mut buf = 0u32;
+    let mut bits = 0;
+    for ch in s.bytes().filter(|c| !c.is_ascii_whitespace()) {
+        if ch == b'=' {
+            break;
+        }
+        let v = B64.iter().position(|&x| x == ch).ok_or("invalid base64")? as u32;
+        buf = buf << 6 | v;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buf >> bits) as u8);
+        }
+    }
+    Ok(out)
+}
+
+// ---------------------------------------------------------------- manifest
+
+#[derive(Clone, Debug)]
+pub struct Dep {
+    pub name: String,
+    pub req: Req,
+    pub registry: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Manifest {
+    pub raw: J,
+    pub name: String,
+    pub version: Version,
+    pub kind: String,
+    pub entry: String,
+    pub deps: Vec<Dep>,
+    pub tulpa: Req,
+    pub capabilities: Vec<String>,
+    pub platforms: Vec<String>,
+}
+
+pub fn valid_name(n: &str) -> bool {
+    !n.is_empty()
+        && n.len() <= 64
+        && n.bytes().next().is_some_and(|c| c.is_ascii_lowercase())
+        && n.bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-' || c == b'_')
+        && !matches!(n, "std" | "tulpa" | "core")
+}
+
+fn strs(j: &J, key: &str) -> Vec<String> {
+    j.get(key)
+        .and_then(J::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+impl Manifest {
+    pub fn parse(j: J) -> Result<Manifest, String> {
+        let s = |k: &str| j.get(k).and_then(J::as_str).map(str::to_string);
+        let name = s("name").ok_or("manifest: missing \"name\"")?;
+        if !valid_name(&name) {
+            return Err(format!("manifest: invalid package name '{name}' (lowercase letters, digits, '-', '_'; starts with a letter)"));
+        }
+        let version = Version::parse(&s("version").ok_or("manifest: missing \"version\"")?)?;
+        let kind = s("kind").unwrap_or_else(|| "library".into());
+        if !KINDS.contains(&kind.as_str()) {
+            return Err(format!(
+                "manifest: unknown kind '{kind}' ({})",
+                KINDS.join(", ")
+            ));
+        }
+        let mut deps = Vec::new();
+        if let Some(d) = j.get("dependencies").and_then(J::as_object) {
+            for (n, spec) in d {
+                if !valid_name(n) {
+                    return Err(format!("manifest: invalid dependency name '{n}'"));
+                }
+                let (req, registry) = match spec {
+                    J::String(r) => (Req::parse(r)?, None),
+                    J::Object(o) => (
+                        Req::parse(o.get("version").and_then(J::as_str).unwrap_or("*"))?,
+                        o.get("registry").and_then(J::as_str).map(str::to_string),
+                    ),
+                    _ => return Err(format!("manifest: dependency '{n}' must be a version string or {{version, registry}}")),
+                };
+                deps.push(Dep {
+                    name: n.clone(),
+                    req,
+                    registry,
+                });
+            }
+        }
+        let capabilities = strs(&j, "capabilities");
+        if let Some(c) = capabilities
+            .iter()
+            .find(|c| !CAPABILITIES.contains(&c.as_str()))
+        {
+            return Err(format!(
+                "manifest: unknown capability '{c}' ({})",
+                CAPABILITIES.join(", ")
+            ));
+        }
+        let platforms = strs(&j, "platforms");
+        if let Some(p) = platforms.iter().find(|p| !PLATFORMS.contains(&p.as_str())) {
+            return Err(format!(
+                "manifest: unknown platform '{p}' ({})",
+                PLATFORMS.join(", ")
+            ));
+        }
+        Ok(Manifest {
+            name,
+            version,
+            kind,
+            entry: s("entry").unwrap_or_else(|| "main.rav".into()),
+            deps,
+            tulpa: s("tulpa")
+                .map(|r| Req::parse(&r))
+                .transpose()?
+                .unwrap_or_else(Req::any),
+            capabilities,
+            platforms,
+            raw: j,
+        })
+    }
+
+    pub fn load(dir: &Path) -> Result<Manifest, String> {
+        let p = dir.join(MANIFEST);
+        let t =
+            std::fs::read_to_string(&p).map_err(|e| format!("cannot read {}: {e}", p.display()))?;
+        let j: J = serde_json::from_str(&t).map_err(|e| format!("{}: {e}", p.display()))?;
+        Manifest::parse(j)
+    }
+
+    /// Does this package run on this Tulpa? (`tulpa` requirement vs the running version)
+    pub fn compatible(&self) -> Result<(), String> {
+        let me = Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
+        if !self.tulpa.matches(&me, true) {
+            return Err(format!(
+                "{} {} needs Tulpa {}, this is {me}",
+                self.name, self.version, self.tulpa
+            ));
+        }
+        Ok(())
+    }
+}
+
+// ---------------------------------------------------------------- archive
+
+pub struct Archive {
+    pub manifest: Manifest,
+    pub files: BTreeMap<String, Vec<u8>>,
+}
+
+fn walk(
+    root: &Path,
+    dir: &Path,
+    out: &mut BTreeMap<String, Vec<u8>>,
+    total: &mut usize,
+) -> Result<(), String> {
+    let mut entries: Vec<_> = std::fs::read_dir(dir)
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .collect();
+    entries.sort_by_key(|e| e.file_name());
+    for e in entries {
+        let name = e.file_name().to_string_lossy().to_string();
+        if name.starts_with('.')
+            || matches!(
+                name.as_str(),
+                "tulpa_modules" | "target" | "tulpa.lock" | "tulpa.lock.prev"
+            )
+        {
+            continue;
+        }
+        let p = e.path();
+        let ft = e.file_type().map_err(|e| e.to_string())?;
+        if ft.is_symlink() {
+            return Err(format!(
+                "package contains a symlink: {} (not allowed)",
+                p.display()
+            ));
+        }
+        if ft.is_dir() {
+            walk(root, &p, out, total)?;
+        } else {
+            let data = std::fs::read(&p).map_err(|e| e.to_string())?;
+            if data.len() > MAX_FILE {
+                return Err(format!("{} is larger than 8 MiB", p.display()));
+            }
+            *total += data.len();
+            let rel = p
+                .strip_prefix(root)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            out.insert(rel, data);
+        }
+    }
+    Ok(())
+}
+
+/// Rejects absolute paths, `..`, and anything else that could escape the install directory.
+pub fn safe_rel(p: &str) -> bool {
+    !p.is_empty()
+        && !p.starts_with('/')
+        && !p.contains('\\')
+        && !p.contains(':')
+        && p.split('/').all(|c| !c.is_empty() && c != "." && c != "..")
+}
+
+impl Archive {
+    pub fn from_dir(dir: &Path) -> Result<Archive, String> {
+        let manifest = Manifest::load(dir)?;
+        let mut files = BTreeMap::new();
+        let mut total = 0;
+        walk(dir, dir, &mut files, &mut total)?;
+        if total > MAX_PKG {
+            return Err("package is larger than 64 MiB".into());
+        }
+        if !files.contains_key(&manifest.entry) {
+            return Err(format!(
+                "entry file '{}' not found in the package",
+                manifest.entry
+            ));
+        }
+        Ok(Archive { manifest, files })
+    }
+
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let files: serde_json::Map<String, J> = self
+            .files
+            .iter()
+            .map(|(k, v)| (k.clone(), J::String(b64(v))))
+            .collect();
+        // serde_json's Map is a BTreeMap here (no preserve_order), so keys come out sorted
+        serde_json::to_vec(&json!({"format": 1, "manifest": self.manifest.raw, "files": files}))
+            .unwrap()
+    }
+
+    pub fn from_bytes(b: &[u8]) -> Result<Archive, String> {
+        if b.len() > MAX_PKG * 2 {
+            return Err("archive too large".into());
+        }
+        let j: J =
+            serde_json::from_slice(b).map_err(|e| format!("corrupt package archive: {e}"))?;
+        if j.get("format").and_then(J::as_u64) != Some(1) {
+            return Err("unsupported package archive format".into());
+        }
+        let manifest = Manifest::parse(
+            j.get("manifest")
+                .cloned()
+                .ok_or("archive has no manifest")?,
+        )?;
+        let mut files = BTreeMap::new();
+        for (k, v) in j
+            .get("files")
+            .and_then(J::as_object)
+            .ok_or("archive has no files")?
+        {
+            if !safe_rel(k) {
+                return Err(format!("archive contains an unsafe path '{k}'"));
+            }
+            files.insert(k.clone(), unb64(v.as_str().ok_or("bad file entry")?)?);
+        }
+        Ok(Archive { manifest, files })
+    }
+
+    /// Writes the files under `dest` (which must not exist yet).
+    pub fn extract(&self, dest: &Path) -> Result<(), String> {
+        let tmp = dest.with_extension("partial");
+        let _ = std::fs::remove_dir_all(&tmp);
+        for (rel, data) in &self.files {
+            if !safe_rel(rel) {
+                return Err(format!("unsafe path '{rel}'"));
+            }
+            let p = tmp.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
+            std::fs::write(&p, data).map_err(|e| format!("cannot write {}: {e}", p.display()))?;
+        }
+        let _ = std::fs::remove_dir_all(dest);
+        std::fs::rename(&tmp, dest).map_err(|e| e.to_string())
+    }
+}
+
+// ---------------------------------------------------------------- publisher keys
+
+pub fn publisher_key_path() -> PathBuf {
+    std::env::var_os("TULPA_PUBLISHER_KEY")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            crate::link_sec::home()
+                .parent()
+                .map(|p| p.to_path_buf())
+                .unwrap_or_default()
+                .join("publisher.key")
+        })
+}
+
+pub struct Publisher {
+    pair: Ed25519KeyPair,
+}
+
+impl Publisher {
+    /// Loads the publisher key, generating it on first use (PKCS#8, mode 0600).
+    pub fn load_or_create(path: &Path) -> Result<Publisher, String> {
+        if !path.exists() {
+            let doc = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new())
+                .map_err(|_| "cannot generate a key")?;
+            if let Some(d) = path.parent() {
+                std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+            }
+            let mut o = std::fs::OpenOptions::new();
+            o.write(true).create_new(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                o.mode(0o600);
+            }
+            use std::io::Write;
+            match o.open(path) {
+                Ok(mut f) => f
+                    .write_all(format!("tulpa-publisher-key {}\n", b64(doc.as_ref())).as_bytes())
+                    .map_err(|e| e.to_string())?,
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(e) => return Err(format!("cannot create {}: {e}", path.display())),
+            }
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(path)
+                .map_err(|e| e.to_string())?
+                .permissions()
+                .mode();
+            if mode & 0o077 != 0 {
+                return Err(format!(
+                    "{} is readable by other users; run `chmod 600 {}`",
+                    path.display(),
+                    path.display()
+                ));
+            }
+        }
+        let t = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+        let k = t.split_whitespace().nth(1).ok_or("corrupt publisher key")?;
+        let pair = Ed25519KeyPair::from_pkcs8(&unb64(k)?).map_err(|_| "corrupt publisher key")?;
+        Ok(Publisher { pair })
+    }
+
+    pub fn public_hex(&self) -> String {
+        crate::link_sec::hex(self.pair.public_key().as_ref())
+    }
+
+    pub fn sign(&self, msg: &[u8]) -> String {
+        crate::link_sec::hex(self.pair.sign(msg).as_ref())
+    }
+}
+
+fn unhex(s: &str) -> Result<Vec<u8>, String> {
+    if !s.len().is_multiple_of(2) || !s.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return Err("invalid hex".into());
+    }
+    Ok((0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+        .collect())
+}
+
+pub fn verify(public_hex: &str, msg: &[u8], sig_hex: &str) -> bool {
+    match (unhex(public_hex), unhex(sig_hex)) {
+        (Ok(pk), Ok(sig)) if pk.len() == 32 => UnparsedPublicKey::new(&ED25519, pk)
+            .verify(msg, &sig)
+            .is_ok(),
+        _ => false,
+    }
+}
+
+/// The statement a publisher signs for a release.
+pub fn release_statement(name: &str, version: &str, sha256: &str) -> Vec<u8> {
+    format!("tulpa-pkg/1 {name} {version} {sha256}").into_bytes()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn base64_roundtrip() {
+        for n in 0..70 {
+            let d: Vec<u8> = (0..n as u8).map(|x| x.wrapping_mul(37)).collect();
+            assert_eq!(unb64(&b64(&d)).unwrap(), d);
+        }
+        assert_eq!(b64(b"Man"), "TWFu");
+        assert_eq!(b64(b"Ma"), "TWE=");
+    }
+
+    #[test]
+    fn unsafe_paths() {
+        for bad in [
+            "../x",
+            "/etc/passwd",
+            "a/../../b",
+            "a//b",
+            "C:/x",
+            "a\\b",
+            ".",
+            "",
+        ] {
+            assert!(!safe_rel(bad), "{bad}");
+        }
+        assert!(safe_rel("src/servo.rav") && safe_rel("README.md"));
+    }
+
+    #[test]
+    fn signatures() {
+        let d = std::env::temp_dir().join(format!("tpk_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let p = Publisher::load_or_create(&d.join("pub.key")).unwrap();
+        let st = release_statement("servo", "1.0.0", "ab");
+        let sig = p.sign(&st);
+        assert!(verify(&p.public_hex(), &st, &sig));
+        assert!(!verify(
+            &p.public_hex(),
+            &release_statement("servo", "1.0.1", "ab"),
+            &sig
+        ));
+        let q = Publisher::load_or_create(&d.join("other.key")).unwrap();
+        assert!(!verify(&q.public_hex(), &st, &sig));
+    }
+}

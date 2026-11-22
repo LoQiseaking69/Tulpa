@@ -22,6 +22,9 @@ USAGE:
                                                   prove, check, build and flash a `tulpa new` project
     tulpa link graph|echo <topic> [--domain N] [--for SECS]   inspect a live Tulpa Link network
     tulpa link bridge <serial-port> [--baud N] [--domain N]   join a board's UART link node to it
+    tulpa link id|trust|revoke|rotate                  Tulpa Link identity and trusted keys
+    tulpa pkg init|add|install|update|publish|search|...   packages (`tulpa pkg` for the list)
+    tulpa registry serve [--root DIR] [--port N]       run a community package registry
     tulpa graph <file>...                         print Mermaid diagrams of every state machine
     tulpa emit-llvm <file> [--target T] [-o out.ll]  LLVM IR for the program
     tulpa build <file> [--target T] [-o out]      native object + C header (needs clang)
@@ -1611,6 +1614,27 @@ fn real_main() -> ExitCode {
             prove_files(&files, &o, trials, strict, json)
         }
         Some("link") => link_tool(&rest[1..], &o),
+        Some(cmd @ ("pkg" | "registry")) => {
+            let r = if cmd == "pkg" {
+                tulpa::pkg::main(&rest[1..])
+            } else {
+                tulpa::pkg::registry_main(&rest[1..])
+            };
+            match r {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!(
+                        "{}",
+                        if e.starts_with("usage:") {
+                            e
+                        } else {
+                            format!("tulpa {cmd}: {e}")
+                        }
+                    );
+                    ExitCode::from(1)
+                }
+            }
+        }
         Some("deploy") => deploy(&rest[1..], &o),
         Some("bundle") => bundle(&rest[1..]),
         Some("graph") => graph_files(&rest[1..], &o),
