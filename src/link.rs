@@ -979,6 +979,13 @@ impl Node {
                     .get(&id)
                     .map(|p| p.name.clone())
                     .unwrap_or_default();
+                // the caller's authenticated key (security on), for authorising requests
+                let key = self
+                    .sec
+                    .as_ref()
+                    .and_then(|s| s.borrow().peer_key(id))
+                    .map(|k| Value::str(crate::link_sec::hex(&k)))
+                    .unwrap_or(Value::Nil);
                 self.events.push(event(
                     "request",
                     vec![
@@ -986,6 +993,7 @@ impl Node {
                         ("id", Value::Int(req as i64)),
                         ("from", Value::Int(id as i64)),
                         ("peer", Value::str(name)),
+                        ("key", key),
                         ("value", v),
                     ],
                 ));

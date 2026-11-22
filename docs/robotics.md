@@ -5,7 +5,7 @@ Tulpa drives [MuJoCo](https://mujoco.org) in two ways, behind one API:
 | Backend | Where MuJoCo runs | What you get | How to get it |
 |---|---|---|---|
 | `native` | In the Tulpa process, via MuJoCo's C API (`mujoco::`) | Everything below, including parallel environments | Build Tulpa with `--features mujoco` |
-| `cosim` | In a co-simulator over TCP (`cosim::`): .RAV IDE, Tulpa Field's on-device server, a remote machine, or a bridge to another engine | Stepping, observation, reset, state, forces; with a protocol-2 server (.RAV IDE 2.4+) also fields, snapshots, Jacobians, mass matrix, contacts, scene, physics options | Run under .RAV IDE (*Run in Simulator*), or set `TULPA_COSIM=host:port` |
+| `cosim` | In a co-simulator over TCP (`cosim::`): .RAV IDE, Tulpa Field's on-device server, a remote machine, or a bridge to another engine | Stepping, observation, reset, state, forces; with a protocol-2 server (.RAV IDE 2.4+, Tulpa Field) also fields, snapshots, Jacobians, mass matrix, contacts, scene, physics options | Run under .RAV IDE (*Run in Simulator*), or set `TULPA_COSIM=host:port` |
 
 Programs use `std/mujoco`, which picks the backend:
 
@@ -40,7 +40,7 @@ links that library. Because the shim is compiled against the installed headers, 
 struct layout is hard-coded in Tulpa, so any MuJoCo 3.x or 4.x release works. Search order:
 
 1. `$MUJOCO_DIR` (a release archive or install prefix with `include/` and `lib/`)
-2. `android/mujoco/<abi>` when cross-compiling for Android (Tulpa Field's CI builds these)
+2. `android/mujoco/<abi>` (Tulpa Field's builds from `android/ci/build-mujoco.sh`; `host` for desktop targets), so the core and Field's host tests link the same MuJoCo
 3. the `mujoco` Python package's directory (`include/` + `libmujoco.so.*`)
 
 Without the feature, `mujoco::available()` is `false` and `mujoco::load` says how to enable it.
@@ -48,7 +48,9 @@ Without the feature, `mujoco::available()` is `false` and `mujoco::load` says ho
 ## `std/mujoco` reference
 
 **Opening:** `mj.open(model, backend: "auto", envs: 1, addr: nil)` returns a `Sim`. `"auto"`
-uses native when this Tulpa has it, otherwise cosim when `TULPA_COSIM` is set.
+uses native when this Tulpa has it, otherwise cosim when `TULPA_COSIM` is set. A relative model
+path is tried from the working directory first, then from the folder of the program being run,
+so `mj.open("arm.xml")` finds a model kept next to the program however it's launched.
 
 **`Sim`**
 
@@ -90,15 +92,20 @@ adds:
 
 Every model has `envs` independent `mjData`s sharing one `mjModel`. Stepping distinct
 environments from different threads is safe, because MuJoCo only reads the model while
-stepping. This is the CPU path for parallel rollouts. GPU-batched simulation (MJX, MuJoCo Warp)
-is not part of this module.
+stepping. This is the CPU path for parallel rollouts. For GPU-batched simulation, `gym.MjxEnv` runs the
+model on MJX (see [`gym.MjxEnv` in rl.md](rl.md)).
 
 ## Co-simulation protocol 2
 
-.RAV IDE's server (`tulpa_bridge/cosim_server.py`) adds these methods to the original protocol:
+.RAV IDE's server (`tulpa_bridge/cosim_server.py`) and Tulpa Field's on-device co-simulator add
+these methods to the original protocol:
 `capabilities get set state restore option set_option jacobian mass_matrix inverse contacts
 scene time warnings`. `info` reports `"protocol": 2`. `std/mujoco` asks a server for
-`capabilities` and falls back to the protocol-1 subset when it gets no answer. Any engine can join
+`capabilities` and falls back to the protocol-1 subset when it gets no answer.
+
+Tulpa Field answers protocol 2 with the core's own `mujoco::` code running over the model it has
+loaded, so the results match the native backend exactly; the Field test suite runs
+`std/mujoco` programs against it and checks this. Any engine can join
 by implementing the protocol-1 methods, which is how Genesis or Gazebo bridges plug in.
 
 ## Editor support (LSP)
@@ -133,8 +140,8 @@ uses them for:
 | Platform | native | cosim |
 |---|---|---|
 | Linux, macOS, Windows | yes (`--features mujoco`) | yes |
-| Android (Tulpa Field) | opt-in `core-mujoco` feature of `android/native`, not yet verified on devices | yes: the on-device co-simulator |
-| iOS | no | yes, to a remote co-simulator |
+| Android (Tulpa Field) | yes: `core-mujoco`, on by default in `android/native`; tested on the host, not yet on devices | yes: the on-device co-simulator, protocol 2 |
+| iOS | opt-in `core-mujoco` feature of `ios/native`, not yet built for devices | yes: the on-device co-simulator, or a remote one |
 | Microcontrollers | no (`mujoco::` is host-only, like `nn::` and `cosim::`) | no |
 
 Pixel rendering stays with the IDEs: .RAV IDE renders with MuJoCo's renderer, and Tulpa Field

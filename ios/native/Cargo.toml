@@ -22,3 +22,9 @@ lto = "thin"
 codegen-units = 1
 strip = "debuginfo"
 panic = "unwind"
+
+[features]
+# Opt-in: the core's `mujoco::` module over the same MuJoCo as the on-device co-simulator (set
+# MUJOCO_DIR to the iOS build), giving the native std/mujoco backend and co-simulation protocol 2.
+# Not yet built for devices.
+core-mujoco = ["tulpa/mujoco"]

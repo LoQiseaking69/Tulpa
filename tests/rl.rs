@@ -324,3 +324,38 @@ print(len(single.sims), single.obs_dim)
         "{out}"
     );
 }
+
+#[cfg(feature = "mujoco")]
+#[test]
+fn mjx_env_matches_native_mujoco_and_trains() {
+    if !python_has("mujoco.mjx") {
+        eprintln!("mujoco-mjx not installed: skipped");
+        return;
+    }
+    let out = run(r#"
+import "std/gym"
+import "std/rl"
+nn::seed(2)
+let f = |e, i, a| -e.qpos(i)[0] * e.qpos(i)[0]
+let mjx = gym.MjxEnv(model: "examples/mujoco/pendulum.xml", envs: 3, frame_skip: 10, reset_noise: 0.0, max_steps: 8, reward: f)
+let nat = gym.MujocoEnv(model: "examples/mujoco/pendulum.xml", envs: 3, frame_skip: 10, reset_noise: 0.0, reset_key: -1, max_steps: 8, reward: f)
+mjx.reset_all()
+nat.reset_all()
+let worst = 0.0
+let finals = 0
+for t in 0..12 {
+    let acts = [[0.8], [-0.4], [0.1]]
+    let a = mjx.step(acts)
+    let b = nat.step(acts)
+    for i in 0..3 {
+        worst = max(worst, abs(a.obs[i][0] - b.obs[i][0]) + abs(a.rewards[i] - b.rewards[i]))
+        if a.truncated[i] { finals += 1 }
+    }
+}
+print(worst < 1e-4, finals, mjx.obs_dim, mjx.act_space.high)
+let s = rl.train(rl.SAC(obs_dim: 2, act_dim: 1, hidden: [8], batch: 16, warmup: 32), mjx, steps: 150)
+print(s.episodes >= 3)
+mjx.close()
+"#);
+    assert_eq!(out, "true 3 2 [2.0]\ntrue\n", "{out}");
+}

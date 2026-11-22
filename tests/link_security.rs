@@ -351,3 +351,54 @@ fn plaintext_cosim_beyond_loopback_is_refused() {
         "{e}"
     );
 }
+
+// ------------------------------------------------------------------ remote execution over Link
+
+#[cfg(unix)]
+#[test]
+fn remote_exec_runs_only_for_authorised_keys_and_programs() {
+    let d = dir("rexec");
+    let id = d.join("id.key");
+    let other = d.join("other.key");
+    let src = format!(
+        r#"import "std/link"
+import "std/proc" as sp
+let srv = link.node("lab-pc", security: "required", identity: "{id}")
+let cli = link.node("laptop", security: "required", identity: "{id}")
+let me = tlink::identity("{id}").key
+let stranger = tlink::identity("{other}").key
+let ex = sp.serve_exec(srv, allow: ["echo", "sh"], keys: [me])
+link.spin_for(200[ms])
+let lab = sp.Remote(node: cli, target: "lab-pc")
+print(lab.run("echo", ["hi", 7]).stdout.trim())
+let e = ""
+try {{ lab.run("cat", ["/etc/hostname"]) }} catch m {{ e = m }}
+print(e.contains("'cat' is not allowed"))
+try {{ lab.run("/tmp/elsewhere/echo", ["x"]) }} catch m {{ e = m }}
+print(e.contains("is not allowed"))
+try {{ lab.run("echo", ["x"], {{"env": {{"LD_PRELOAD": "/tmp/x.so"}}}}) }} catch m {{ e = m }}
+print(e.contains("can't set the environment"))
+let job = lab.start("sh", ["-c", "echo a; sleep 0.2; echo b"])
+let p = lab.poll(job)
+let out = p.stdout
+while p.running {{ link.spin_for(50[ms]); p = lab.poll(job); out += p.stdout }}
+print(p.code, repr(out))
+print(ex.log[0].key == me)
+# a server that only authorises another key refuses this caller
+let srv2 = link.node("lab-2", security: "required", identity: "{id}")
+sp.serve_exec(srv2, allow: ["echo"], keys: [stranger])
+link.spin_for(200[ms])
+try {{ sp.Remote(node: cli, target: "lab-2").run("echo", ["x"]) }} catch m {{ e = m }}
+print(e.contains("is not authorised"))
+try {{ sp.serve_exec(link.node("plain"), allow: ["echo"]) }} catch m {{ e = m }}
+print(e.contains("needs a secure node"))
+"#,
+        id = id.display(),
+        other = other.display()
+    );
+    let out = run(&src).unwrap();
+    assert_eq!(
+        out, "hi 7\ntrue\ntrue\ntrue\n0 \"a\\nb\\n\"\ntrue\ntrue\ntrue\n",
+        "{out}"
+    );
+}

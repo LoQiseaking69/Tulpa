@@ -6,6 +6,7 @@
 //! * Mutual TLS: `cert` + `key` (PEM) present a client certificate.
 //! * Defaults come from `TULPA_TLS_CA`, `TULPA_TLS_CERT`, `TULPA_TLS_KEY`.
 
+use rustls::pki_types::pem::{Error as PemError, PemObject};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName};
 use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
 use std::net::TcpStream;
@@ -36,7 +37,7 @@ pub type TlsStream = StreamOwned<ClientConnection, TcpStream>;
 
 fn read_certs(p: &PathBuf) -> Result<Vec<CertificateDer<'static>>, String> {
     let data = std::fs::read(p).map_err(|e| format!("tls: cannot read {}: {e}", p.display()))?;
-    let certs: Vec<_> = rustls_pemfile::certs(&mut &data[..])
+    let certs: Vec<_> = CertificateDer::pem_slice_iter(&data)
         .collect::<Result<_, _>>()
         .map_err(|e| format!("tls: {}: {e}", p.display()))?;
     if certs.is_empty() {
@@ -47,9 +48,10 @@ fn read_certs(p: &PathBuf) -> Result<Vec<CertificateDer<'static>>, String> {
 
 fn read_key(p: &PathBuf) -> Result<PrivateKeyDer<'static>, String> {
     let data = std::fs::read(p).map_err(|e| format!("tls: cannot read {}: {e}", p.display()))?;
-    rustls_pemfile::private_key(&mut &data[..])
-        .map_err(|e| format!("tls: {}: {e}", p.display()))?
-        .ok_or_else(|| format!("tls: {} contains no private key", p.display()))
+    PrivateKeyDer::from_pem_slice(&data).map_err(|e| match e {
+        PemError::NoItemsFound => format!("tls: {} contains no private key", p.display()),
+        e => format!("tls: {}: {e:?}", p.display()),
+    })
 }
 
 pub fn client_config(o: &TlsOpts) -> Result<Arc<ClientConfig>, String> {

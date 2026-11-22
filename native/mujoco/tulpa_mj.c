@@ -17,6 +17,7 @@ typedef struct {
   mjModel* m;
   mjData** d;
   int nenv;
+  int owns;  // 0 for tmj_wrap: the model/data belong to someone else
 } tmj_handle;
 
 const char* tmj_version(void) { return mj_versionString(); }
@@ -40,6 +41,7 @@ tmj_handle* tmj_load(const char* path, int nenv, char* err, int errlen) {
   tmj_handle* h = (tmj_handle*)calloc(1, sizeof(tmj_handle));
   h->m = m;
   h->nenv = nenv;
+  h->owns = 1;
   h->d = (mjData**)calloc((size_t)nenv, sizeof(mjData*));
   for (int i = 0; i < nenv; i++) {
     h->d[i] = mj_makeData(m);
@@ -57,11 +59,26 @@ tmj_handle* tmj_load(const char* path, int nenv, char* err, int errlen) {
   return h;
 }
 
+// A non-owning handle over an existing model/data pair (e.g. Tulpa Field's on-device simulator),
+// so the same field/state/dynamics code serves it. tmj_free releases only the handle.
+tmj_handle* tmj_wrap(mjModel* m, mjData* d) {
+  if (!m || !d) return NULL;
+  tmj_handle* h = (tmj_handle*)calloc(1, sizeof(tmj_handle));
+  h->m = m;
+  h->nenv = 1;
+  h->owns = 0;
+  h->d = (mjData**)calloc(1, sizeof(mjData*));
+  h->d[0] = d;
+  return h;
+}
+
 void tmj_free(tmj_handle* h) {
   if (!h) return;
-  for (int i = 0; i < h->nenv; i++) mj_deleteData(h->d[i]);
+  if (h->owns) {
+    for (int i = 0; i < h->nenv; i++) mj_deleteData(h->d[i]);
+    mj_deleteModel(h->m);
+  }
   free(h->d);
-  mj_deleteModel(h->m);
   free(h);
 }
 

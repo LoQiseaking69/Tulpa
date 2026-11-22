@@ -4,7 +4,9 @@
 //! Protocol (one JSON object per line over TCP, identical to .RAV IDE's `cosim_server.py`):
 //!   request `{"id", "method", "params"}` → `{"id", "result"}` | `{"id", "error"}`;
 //!   notification `{"method", "params"}` (no reply). Methods: info, reset, observe, step,
-//!   set_ctrl, set_state, apply_force.
+//!   set_ctrl, set_state, apply_force, and (protocol 2, answered by the core's `mujoco::`
+//!   implementation over this same model) capabilities, get, set, state, restore, option,
+//!   set_option, jacobian, mass_matrix, inverse, contacts, scene, time, warnings.
 
 use serde_json::{json, Map, Value as J};
 use std::collections::HashMap;
@@ -21,6 +23,8 @@ extern "C" {
     fn hs_load(path: *const c_char, err: *mut c_char, errsz: c_int) -> *mut c_void;
     fn hs_free(s: *mut c_void);
     fn hs_version() -> *const c_char;
+    fn hs_model(s: *mut c_void) -> *mut c_void;
+    fn hs_data(s: *mut c_void) -> *mut c_void;
     fn hs_count(s: *mut c_void, what: c_int) -> c_long;
     fn hs_name(s: *mut c_void, ty: c_int, id: c_int) -> *const c_char;
     fn hs_id(s: *mut c_void, ty: c_int, name: *const c_char) -> c_int;
@@ -256,6 +260,8 @@ impl Model {
             "actuators": actuators, "joints": joints, "sensors": sensors,
             "bodies": (0..nb).map(|b| self.name(O_BODY, b, "body")).collect::<Vec<_>>(),
             "keyframes": (0..self.n(NKEY)).map(|k| self.name(O_KEY, k, "key")).collect::<Vec<_>>(),
+            "protocol": if cfg!(feature = "core-mujoco") { 2 } else { 1 },
+            "envs": 1,
         })
     }
 
@@ -713,6 +719,14 @@ impl Sim {
                 let b = m.body(name)?;
                 m.set_xfrc(b, f, t);
                 Ok(J::Null)
+            }
+            #[cfg(feature = "core-mujoco")]
+            m if tulpa::mujoco::PROTOCOL2.contains(&m) => {
+                let g = self.lock();
+                // SAFETY: the pointers belong to `g`, which stays locked for the whole call.
+                unsafe {
+                    tulpa::mujoco::cosim_v2_raw(hs_model(g.s), hs_data(g.s), &g.path, m, params)
+                }
             }
             _ => Err(format!("unknown method '{method}'")),
         }

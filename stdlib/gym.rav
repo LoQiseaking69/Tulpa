@@ -221,7 +221,7 @@ struct MujocoEnv {
             let r = 0.0
             let info = {}
             if self.reward != nil {
-                if type(self.reward) == "function" { r = float(self.reward(self, i, actions[i])) }
+                if type(self.reward) == "fn" { r = float(self.reward(self, i, actions[i])) }
                 else { let rr = self.reward.eval(self, i, actions[i]); r = rr[0]; info.reward_terms = rr[1] }
             }
             let term = self.done != nil and self.done(self, i)
@@ -341,4 +341,83 @@ struct CartPoleEnv {
         let fell = abs(self.x) > 2.4 or abs(self.th) > 0.2095
         {"obs": self._obs(), "reward": 1.0, "done": fell, "truncated": not fell and self.t >= self.max_steps}
     }
+}
+
+# ---------------------------------------------------------------- MJX (batched, accelerator)
+
+# MuJoCo XLA environments: all `envs` copies are stepped in one jit-compiled, vmapped call in a
+# JAX worker (GPU/TPU when JAX has one, else CPU). Same task functions and vector protocol as
+# MujocoEnv; e.qpos(i) / e.qvel(i) read the batched state. Needs `pip install mujoco-mjx`.
+# Not supported here: per-environment domain randomisation, sensors and body queries (use
+# MujocoEnv for those), and models with features MJX doesn't implement.
+struct MjxEnv {
+    model: str
+    envs: int = 64
+    frame_skip: int = 5
+    max_steps: int = 1000
+    obs = nil
+    reward = nil
+    done = nil
+    reset_noise: float = 0.01
+    seed: int = 0
+    python: str = "python3"
+    worker = nil
+    st = nil
+    steps = []
+    num_envs: int = 0
+    obs_dim: int = 0
+    act_dim: int = 0
+    act_space = nil
+    device: str = ""
+    fn init(self) {
+        self.worker = proc::start(self.python, [nn::python_backend(), "jax"], {"interactive": true})
+        self.st = self._call({"op": "mjx_init", "model": self.model, "envs": self.envs, "frame_skip": self.frame_skip,
+                              "seed": self.seed, "reset_noise": self.reset_noise})
+        self.device = self.st.device
+        self.num_envs = self.envs
+        self.act_dim = self.st.nu
+        self.act_space = Box(low: self.st.ctrlrange.map(|r| r[0]), high: self.st.ctrlrange.map(|r| r[1]))
+        self.steps = [0; self.envs]
+        self.obs_dim = len(self._obs(0))
+    }
+    fn _call(self, req) {
+        self.worker.send(req)
+        let r = self.worker.recv(600[s])
+        if r == nil { error(f"MjxEnv: the JAX worker stopped: {self.worker.read_stderr()}") }
+        if "error" in r { error(f"MjxEnv: {r.error}") }
+        r
+    }
+    fn qpos(self, i) { self.st.qpos[i] }
+    fn qvel(self, i) { self.st.qvel[i] }
+    fn time(self, i) { self.st.time[i] }
+    fn _obs(self, i) { if self.obs != nil { self.obs(self, i) } else { self.qpos(i) + self.qvel(i) } }
+    fn reset_all(self) {
+        self.st = self._call({"op": "mjx_reset"})
+        self.steps = [0; self.envs]
+        range(0, self.envs).map(|i| self._obs(i))
+    }
+    fn step(self, actions) {
+        self.st = self._call({"op": "mjx_step", "ctrl": actions.map(|a| self.act_space.scale(a))})
+        let out = {"obs": [], "rewards": [], "dones": [], "truncated": [], "infos": []}
+        let ends = []
+        for i in 0..self.envs {
+            self.steps[i] += 1
+            let r = 0.0
+            let info = {}
+            if self.reward != nil {
+                if type(self.reward) == "fn" { r = float(self.reward(self, i, actions[i])) }
+                else { let rr = self.reward.eval(self, i, actions[i]); r = rr[0]; info.reward_terms = rr[1] }
+            }
+            let term = self.done != nil and self.done(self, i)
+            let trunc = not term and self.steps[i] >= self.max_steps
+            if term or trunc { info.final_obs = self._obs(i); ends.push(i) }
+            out.obs.push(self._obs(i)); out.rewards.push(r); out.dones.push(term); out.truncated.push(trunc); out.infos.push(info)
+        }
+        if len(ends) > 0 {
+            self.st = self._call({"op": "mjx_reset", "indices": ends})
+            for i in ends { self.steps[i] = 0; out.obs[i] = self._obs(i) }
+        }
+        out
+    }
+    fn close(self) { if self.worker != nil { self.worker.shutdown(2[s]); self.worker = nil } }
 }

@@ -17,6 +17,9 @@ type Res = Result<Value, String>;
 
 pub const NAMES: &[&str] = &["available", "version", "load", "backends"];
 
+#[cfg(feature = "mujoco")]
+pub use imp::{cosim_v2_raw, CAPABILITIES, PROTOCOL2};
+
 pub fn path(name: &str) -> Option<Value> {
     FNS.iter()
         .find(|(n, _)| *n == name)
@@ -37,11 +40,20 @@ const FNS: &[(&str, NativeFn)] = &[
         }
         Ok(Value::list(v))
     }),
-    ("load", |_, a: Vec<Value>| {
-        let path = match a.first() {
+    ("load", |i, a: Vec<Value>| {
+        let mut path = match a.first() {
             Some(Value::Str(s)) => s.to_string(),
             _ => return Err("mujoco::load(path, envs=1): path must be a string".into()),
         };
+        // relative paths: the working directory first, then the running program's directory
+        if !std::path::Path::new(&path).exists() {
+            if let Some(dir) = i.base_dirs.first() {
+                let alt = dir.join(&path);
+                if alt.exists() {
+                    path = alt.display().to_string();
+                }
+            }
+        }
         let envs = match a.get(1) {
             None | Some(Value::Nil) => 1,
             Some(v) => {
@@ -136,6 +148,7 @@ mod imp {
             errlen: c_int,
         ) -> *mut Handle;
         fn tmj_free(h: *mut Handle);
+        fn tmj_wrap(m: *mut std::ffi::c_void, d: *mut std::ffi::c_void) -> *mut Handle;
         fn tmj_save_xml(
             h: *mut Handle,
             path: *const c_char,
@@ -772,6 +785,159 @@ mod imp {
             "cone",
             "solver",
         ]
+    }
+
+    /// Data fields (per environment); everything else `get`/`set` reaches is a model parameter.
+    const DATA_FIELDS: &[&str] = &[
+        "qpos",
+        "qvel",
+        "qacc",
+        "ctrl",
+        "act",
+        "sensordata",
+        "qfrc_applied",
+        "xfrc_applied",
+        "qfrc_actuator",
+        "qfrc_bias",
+        "qfrc_passive",
+        "qfrc_constraint",
+        "qfrc_inverse",
+        "actuator_force",
+        "actuator_length",
+        "actuator_velocity",
+        "xpos",
+        "xquat",
+        "xmat",
+        "xipos",
+        "subtree_com",
+        "cvel",
+        "cacc",
+        "geom_xpos",
+        "geom_xmat",
+        "site_xpos",
+        "site_xmat",
+        "mocap_pos",
+        "mocap_quat",
+        "energy",
+    ];
+
+    /// Capability names of co-simulation protocol 2 (shared with std/mujoco and .RAV IDE).
+    pub const CAPABILITIES: &[&str] = &[
+        "step",
+        "observe",
+        "reset",
+        "set_state",
+        "apply_force",
+        "fields",
+        "snapshot",
+        "jacobian",
+        "mass_matrix",
+        "contacts",
+        "scene",
+        "options",
+        "inverse_dynamics",
+    ];
+
+    /// Protocol-2 methods answered by [`cosim_v2_raw`].
+    pub const PROTOCOL2: &[&str] = &[
+        "capabilities",
+        "get",
+        "set",
+        "state",
+        "restore",
+        "option",
+        "set_option",
+        "jacobian",
+        "mass_matrix",
+        "inverse",
+        "contacts",
+        "scene",
+        "time",
+        "warnings",
+    ];
+
+    /// Answers a co-simulation protocol-2 request against an existing `mjModel`/`mjData` owned by
+    /// the caller (Tulpa Field's on-device simulator). The caller must hold its own lock on the
+    /// model for the duration of the call.
+    ///
+    /// # Safety
+    /// `m` and `d` must be a valid `mjModel*` / `mjData*` pair that outlives the call.
+    pub unsafe fn cosim_v2_raw(
+        m: *mut std::ffi::c_void,
+        d: *mut std::ffi::c_void,
+        path: &str,
+        method: &str,
+        params: &serde_json::Value,
+    ) -> Result<serde_json::Value, String> {
+        use serde_json::Value as J;
+        if method == "capabilities" {
+            return Ok(J::from(CAPABILITIES.to_vec()));
+        }
+        let h = tmj_wrap(m, d);
+        if h.is_null() {
+            return Err("cosim: no model loaded".into());
+        }
+        let mut dd = [0 as c_int; 14];
+        tmj_dims(h, dd.as_mut_ptr());
+        let u = |i: usize| dd[i].max(0) as usize;
+        let mut sim = MjSim {
+            h: Ptr(h),
+            path: path.to_string(),
+            dims: Dims {
+                nq: u(0),
+                nv: u(1),
+                nu: u(2),
+                na: u(3),
+                nbody: u(4),
+                njnt: u(5),
+                ngeom: u(6),
+                nsite: u(7),
+                nsensor: u(8),
+                nsensordata: u(9),
+                nkey: u(10),
+                ncam: u(11),
+                nmocap: u(12),
+                nenv: 1,
+            },
+            closed: false,
+        };
+        let p = |k: &str| {
+            params
+                .get(k)
+                .map(crate::stdx::from_json)
+                .unwrap_or(Value::Nil)
+        };
+        let r = match method {
+            "get" => sim.call_method("get", &[p("field")]),
+            "set" => {
+                let field = params
+                    .get("field")
+                    .and_then(J::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                let r = sim.call_method("set", &[p("field"), p("values")]);
+                if r.is_ok() && !DATA_FIELDS.contains(&field.as_str()) {
+                    tmj_set_const(h); // derived constants follow model edits
+                } else if r.is_ok() {
+                    tmj_forward(h, 0);
+                }
+                r.map(|_| Value::Nil)
+            }
+            "state" => sim.call_method("state", &[]),
+            "restore" => sim.call_method("restore", &[p("state")]),
+            "option" => sim.call_method("option", &[]),
+            "set_option" => sim.call_method("set_option", &[crate::stdx::from_json(params)]),
+            "jacobian" => sim.call_method("jacobian", &[p("kind"), p("name")]),
+            "mass_matrix" => sim.call_method("mass_matrix", &[]),
+            "inverse" => sim.call_method("inverse", &[]),
+            "contacts" => sim.call_method("contacts", &[]),
+            "scene" => sim.call_method("scene", &[]),
+            "time" => sim.call_method("time", &[]),
+            "warnings" => sim.call_method("warnings", &[]),
+            other => Err(format!("unknown method '{other}'")),
+        };
+        drop(sim); // frees only the non-owning handle
+        r.and_then(|v| crate::stdx::to_json(&v))
     }
 
     impl Native for MjSim {

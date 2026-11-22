@@ -11,9 +11,16 @@ Requests: {"op": "init", "algo": "sac"|"td3"|"dqn", "config": {...}, "seed": n}
           {"op": "weights"}            -> policy network layers [[W, b], ...] (for ONNX export)
           {"op": "save"|"load", "path": p}   (pickle: load only checkpoints you wrote)
           {"op": "info"}
+          {"op": "mjx_init", "model": path, "envs": n, "frame_skip": k, "seed": s, "reset_noise": x}
+          {"op": "mjx_reset", "indices": [i, ...]}   (all environments when omitted)
+          {"op": "mjx_step", "ctrl": [[...] * envs]}  -> batched qpos/qvel/time after k steps
 Each request gets one JSON reply line; errors come back as {"error": "..."}.
+
+The mjx_* ops batch environments with MuJoCo XLA (MJX): every environment is stepped in one
+vmapped, jit-compiled call on JAX's default device (GPU/TPU when present, else CPU).
 """
 import json
+import os
 import pickle
 import sys
 
@@ -357,15 +364,77 @@ def torch_backend():
     return Agent, {"framework": "torch", "version": torch.__version__, "device": str(dev)}
 
 
+# ===================================================================== MJX batched simulation
+
+class MjxBatch:
+    def __init__(self, req):
+        import jax
+        import jax.numpy as jnp
+        import mujoco
+        from mujoco import mjx
+        self.jax, self.jnp = jax, jnp
+        self.mj = mujoco.MjModel.from_xml_path(req["model"])
+        self.m = mjx.put_model(self.mj)
+        self.n = int(req.get("envs", 1))
+        self.k = int(req.get("frame_skip", 1))
+        self.noise = float(req.get("reset_noise", 0.0))
+        self.key = jax.random.PRNGKey(int(req.get("seed", 0)))
+        d0 = mjx.make_data(self.m)
+        self.d = jax.tree_util.tree_map(lambda x: jnp.broadcast_to(x, (self.n,) + x.shape), d0)
+        m, k = self.m, self.k
+
+        def step_one(d, u):
+            d = d.replace(ctrl=u)
+            return jax.lax.fori_loop(0, k, lambda _, dd: mjx.step(m, dd), d)
+
+        self._step = jax.jit(jax.vmap(step_one))
+        self._fwd = jax.jit(jax.vmap(lambda d: mjx.forward(m, d)))
+        self.reset(None)
+
+    def reset(self, idx):
+        jnp, jax = self.jnp, self.jax
+        sel = jnp.zeros(self.n, bool).at[jnp.arange(self.n) if idx is None else jnp.asarray(idx, int)].set(True)
+        self.key, k1, k2 = jax.random.split(self.key, 3)
+        q0 = jnp.broadcast_to(jnp.asarray(self.mj.qpos0), (self.n, self.mj.nq))
+        qpos = q0 + self.noise * jax.random.normal(k1, q0.shape)
+        qvel = self.noise * jax.random.normal(k2, (self.n, self.mj.nv))
+        w = sel[:, None]
+        d = self.d.replace(qpos=jnp.where(w, qpos, self.d.qpos), qvel=jnp.where(w, qvel, self.d.qvel),
+                           time=jnp.where(sel, 0.0, self.d.time), ctrl=jnp.where(w, 0.0, self.d.ctrl))
+        self.d = self._fwd(d)
+        return self.state()
+
+    def step(self, ctrl):
+        u = self.jnp.asarray(ctrl, dtype=self.jnp.float32).reshape(self.n, self.mj.nu)
+        self.d = self._step(self.d, u)
+        return self.state()
+
+    def state(self):
+        return {"qpos": np.asarray(self.d.qpos).tolist(), "qvel": np.asarray(self.d.qvel).tolist(),
+                "time": np.asarray(self.d.time).tolist(), "nq": self.mj.nq, "nv": self.mj.nv, "nu": self.mj.nu,
+                "ctrlrange": self.mj.actuator_ctrlrange.tolist(), "device": str(self.jax.devices()[0])}
+
+
 # ===================================================================== main loop
 
 def main():
+    # Protocol replies get a private copy of stdout; fd 1 then points at stderr, so whatever the
+    # frameworks print (import notices, compilation logs) can't corrupt the JSON channel.
+    proto = os.fdopen(os.dup(1), "w", buffering=1)
+    os.dup2(2, 1)
+    sys.stdout = sys.stderr
+
+    def reply(obj):
+        proto.write(json.dumps(obj) + "\n")
+        proto.flush()
+
     try:
         Agent, info = jax_backend() if BACKEND == "jax" else torch_backend()
     except ImportError as e:
-        print(json.dumps({"error": f"{BACKEND} is not installed: {e}"}), flush=True)
+        reply({"error": f"{BACKEND} is not installed: {e}"})
         return
     agent = None
+    batch = None
     for line in sys.stdin:
         if not line.strip():
             continue
@@ -379,6 +448,13 @@ def main():
                 out = dict(info, ok=True)
             elif op == "info":
                 out = info
+            elif op == "mjx_init":
+                batch = MjxBatch(req)
+                out = batch.state()
+            elif op in ("mjx_reset", "mjx_step"):
+                if batch is None:
+                    raise ValueError("send mjx_init first")
+                out = batch.reset(req.get("indices")) if op == "mjx_reset" else batch.step(req["ctrl"])
             elif agent is None:
                 raise ValueError("send init first")
             elif op == "act":
@@ -399,7 +475,7 @@ def main():
                 raise ValueError(f"unknown op {op}")
         except Exception as e:  # noqa: BLE001 - reported to Tulpa
             out = {"error": f"{type(e).__name__}: {e}"}
-        print(json.dumps(out), flush=True)
+        reply(out)
 
 
 if __name__ == "__main__":

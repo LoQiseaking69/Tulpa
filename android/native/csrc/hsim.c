@@ -22,6 +22,9 @@ HSim* hs_load(const char* path, char* err, int errsz) {
 
 void hs_free(HSim* s) { if (!s) return; mj_deleteData(s->d); mj_deleteModel(s->m); free(s); }
 const char* hs_version(void) { return mj_versionString(); }
+// Raw model/data, for the core's protocol-2 handler (tulpa::mujoco::cosim_v2_raw).
+void* hs_model(HSim* s) { return s ? s->m : 0; }
+void* hs_data(HSim* s) { return s ? s->d : 0; }
 
 enum { C_NQ, C_NV, C_NU, C_NBODY, C_NJNT, C_NSENSOR, C_NKEY, C_NGEOM, C_NMESH, C_NCON, C_NSENSORDATA, C_NMAT };
 long hs_count(HSim* s, int what) {

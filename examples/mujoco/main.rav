@@ -1,13 +1,13 @@
 # Swing-up and hold of a torque-limited pendulum with std/mujoco.
 #
 #   cargo run --release --features mujoco -- examples/mujoco/main.rav       # native MuJoCo
-#   ravide-cli run examples/mujoco/main.rav --model examples/mujoco/pendulum.xml   # .RAV IDE
+#   ravide-cli run examples/mujoco/main.rav --model examples/mujoco/pendulum.xml   # .RAV IDE (cosim)
 #
 # The motor (±2 N·m) is too weak to lift the pole straight up, so the controller pumps energy
 # first, then catches the pole near the top with a PD law.
 import "std/mujoco" as mj
 
-let sim = mj.open("examples/mujoco/pendulum.xml")
+let sim = mj.open("pendulum.xml")      # relative to this file (or the working directory)
 let hinge = sim.joint("hinge")
 let motor = sim.actuator("torque")
 let rec = mj.Recorder()

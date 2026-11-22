@@ -2,8 +2,9 @@
 //!
 //! * `--features mujoco`: compiles `native/mujoco/tulpa_mj.c` against the installed MuJoCo
 //!   headers and links `libmujoco`. MuJoCo is found through `$MUJOCO_DIR` (a release archive or
-//!   install prefix with `include/` and `lib/`), or else through the `mujoco` Python package
-//!   (`pip install mujoco`), whose wheel ships the shared library and headers.
+//!   install prefix with `include/` and `lib/`), then Tulpa Field's builds in `android/mujoco/`
+//!   (`android/ci/build-mujoco.sh`), then the `mujoco` Python package (`pip install mujoco`),
+//!   whose wheel ships the shared library and headers.
 
 #[cfg(feature = "mujoco")]
 use std::path::{Path, PathBuf};
@@ -14,7 +15,9 @@ fn main() {
     mujoco();
 }
 
-/// Tulpa Field's per-ABI MuJoCo builds (android/ci/build-mujoco.sh → android/mujoco/<abi>).
+/// Tulpa Field's per-ABI MuJoCo builds (android/ci/build-mujoco.sh → android/mujoco/<abi>), plus
+/// its host build (`host`), which Field's host tests link: building the core against the same
+/// library keeps one MuJoCo in the process.
 #[cfg(feature = "mujoco")]
 fn android_mujoco_dir(target: &str) -> Option<PathBuf> {
     let abi = if target.starts_with("aarch64-linux-android") {
@@ -23,6 +26,8 @@ fn android_mujoco_dir(target: &str) -> Option<PathBuf> {
         "armeabi-v7a"
     } else if target.starts_with("x86_64-linux-android") {
         "x86_64"
+    } else if std::env::var("HOST").is_ok_and(|h| h == target) {
+        "host"
     } else {
         return None;
     };

@@ -28,7 +28,7 @@ What sets it apart from .RAV IDE (the desktop studio):
 
 | | |
 |---|---|
-| **3D simulation + co-simulation** | MuJoCo 4 on the device with an OpenGL ES 3 view (orbit, pan, pinch, push, reset). `cosim::connect()` programs drive it with .RAV IDE's protocol, so .RAV IDE workspaces (`ravide.json`) run unchanged; or point them at a desktop .RAV IDE |
+| **3D simulation + co-simulation** | MuJoCo 4 on the device with an OpenGL ES 3 view (orbit, pan, pinch, push, reset). `cosim::connect()` programs drive it with .RAV IDE's protocol (including protocol 2: fields, snapshots, Jacobians, mass matrix, contacts, scene, physics options), so .RAV IDE workspaces (`ravide.json`) run unchanged; or point them at a desktop .RAV IDE. `std/mujoco` programs also get the in-process native backend, with the same MuJoCo |
 | **Welcome page** | continue the last file, quick starts, highlights and recent projects |
 | **`phone::` host module** | accelerometer, gyro, magnetometer, orientation, tilt, shake, light, barometer/altitude, proximity, battery, steps and GPS as unit-checked quantities; vibration, torch, speech, tones, toasts, notifications as actuators |
 | **Live instruments** | `tlm::plot` charts, `phone::gauge` readouts, `tlm::event` markers and shareable artifacts on the Run screen |
@@ -69,6 +69,13 @@ CI (`.github/workflows/android.yml`) does everything: host tests for the bridge 
 every bundled example), `cargo ndk` for arm64-v8a / armeabi-v7a / x86_64, and `gradle
 assembleRelease`. The APK is uploaded as a workflow artifact; pushing a tag `android-v1.2.3` (or
 running the workflow with *publish*) attaches it to a GitHub release.
+
+MuJoCo comes from `android/ci/build-mujoco.sh`, which builds it for the host and each ABI into
+`android/mujoco/<abi>`; or point `MUJOCO_DIR` at a MuJoCo install for the target you're building.
+The bridge's `core-mujoco` feature (on by default) compiles the core's `mujoco::` module against
+the same library. It gives phone programs the native `std/mujoco` backend and lets the on-device
+co-simulator answer protocol 2 with the core's own code; build with `--no-default-features` to
+leave it out.
 
 Locally you need the Android SDK + NDK, Rust with the Android targets, `cargo-ndk` and Gradle 8.11:
 

@@ -89,6 +89,18 @@ Requests are resent until answered, and a server runs each request once. An erro
 the handler is raised at the caller. `call` raises if nobody serves the name or the timeout
 passes.
 
+`serve_with_caller(name, f)` also passes the caller: `f(request, {peer, node, key})`. On a secure
+node, `key` is the caller's public key (hex) as authenticated by the Noise handshake, so a
+service can authorise by key. On an insecure node it's `nil`. Remote process execution
+(`std/proc`'s `serve_exec`) is built on this.
+
+```tulpa
+arm.serve_with_caller("/arm/stop", |req, c| {
+    if not (c.key in operators) { error("not an operator") }
+    stop(); "stopped"
+})
+```
+
 ```tulpa
 rover.param("speed_limit", 1.5[m/s])
 base.get_param("rover", "speed_limit")
@@ -247,7 +259,9 @@ print(sim.security())     # {transport: "tls", version: "TLSv1_3", cipher: "TLS1
 - **Defaults** come from `TULPA_TLS_CA`, `TULPA_TLS_CERT` and `TULPA_TLS_KEY`.
 - **Plaintext.** `cosim::connect` refuses plaintext to anything but loopback unless
   `TULPA_COSIM_INSECURE=1` is set.
-- **.RAV IDE's server.** `CoSimServer(..., tls=tls_context(cert, key, client_ca))` serves TLS 1.3
+- **.RAV IDE's server.** `python -m tulpa_bridge serve --model m.xml --host 0.0.0.0 --tls-cert
+  srv.pem --tls-key srv.key [--client-ca clients.pem]` hosts a co-simulator for remote programs
+  (from Python: `CoSimServer(..., tls=tls_context(cert, key, client_ca))`). It serves TLS 1.3
   only and refuses to listen beyond loopback without TLS.
 
 ## On a microcontroller

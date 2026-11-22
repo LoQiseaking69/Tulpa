@@ -58,6 +58,7 @@ struct Node {
     name: str
     topics = {}
     services = {}
+    with_caller = []
     params = {}
     replies = {}
     listeners = []
@@ -96,6 +97,13 @@ struct Node {
         self.services[name] = f
         tlink::serve(self.h, name)
         self
+    }
+
+    # Like serve, but f(request, caller) also gets {peer, node, key}: `key` is the caller's
+    # authenticated public key when the node is secure (nil otherwise), for authorisation.
+    fn serve_with_caller(self, name, f) {
+        self.with_caller.push(name)
+        self.serve(name, f)
     }
 
     # Calls a service on whichever node provides it and waits for the reply.
@@ -155,7 +163,10 @@ struct Node {
             } elif k == "request" {
                 let ok = true
                 let out = nil
-                try { out = self.services[e.service](e.value) } catch err { ok = false; out = err }
+                let f = self.services[e.service]
+                try {
+                    out = if e.service in self.with_caller { f(e.value, {"peer": e.peer, "node": e.from, "key": e.key}) } else { f(e.value) }
+                } catch err { ok = false; out = err }
                 tlink::reply(self.h, e.from, e.id, ok, out)
             } elif k == "reply" {
                 self.replies[e.id] = e

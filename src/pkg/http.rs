@@ -275,15 +275,17 @@ pub fn serve(listener: TcpListener, tls: Option<Arc<rustls::ServerConfig>>, h: H
 
 /// TLS 1.3-only server configuration from PEM files.
 pub fn server_tls(cert: &str, key: &str) -> Result<Arc<rustls::ServerConfig>, String> {
-    let certs: Vec<_> =
-        rustls_pemfile::certs(&mut &std::fs::read(cert).map_err(|e| format!("{cert}: {e}"))?[..])
-            .collect::<Result<_, _>>()
-            .map_err(|e| format!("{cert}: {e}"))?;
-    let k = rustls_pemfile::private_key(
-        &mut &std::fs::read(key).map_err(|e| format!("{key}: {e}"))?[..],
-    )
-    .map_err(|e| format!("{key}: {e}"))?
-    .ok_or_else(|| format!("{key}: no private key"))?;
+    use rustls::pki_types::pem::PemObject;
+    use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+    let cdata = std::fs::read(cert).map_err(|e| format!("{cert}: {e}"))?;
+    let certs: Vec<_> = CertificateDer::pem_slice_iter(&cdata)
+        .collect::<Result<_, _>>()
+        .map_err(|e| format!("{cert}: {e:?}"))?;
+    if certs.is_empty() {
+        return Err(format!("{cert}: no PEM certificates"));
+    }
+    let kdata = std::fs::read(key).map_err(|e| format!("{key}: {e}"))?;
+    let k = PrivateKeyDer::from_pem_slice(&kdata).map_err(|e| format!("{key}: {e:?}"))?;
     let cfg = rustls::ServerConfig::builder_with_provider(Arc::new(
         rustls::crypto::ring::default_provider(),
     ))

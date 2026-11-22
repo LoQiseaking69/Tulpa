@@ -117,5 +117,48 @@ print(ik.call({"target": [0.3, 0.1, 0.2]}))
 | run / start / pipeline | yes | yes | yes | yes (app sandbox) | no |
 | signals, `limits` | yes | yes | no | yes | no |
 
-Remote execution over Tulpa Link isn't implemented yet. It depends on Link's authenticated
-encryption, which is the next item on the roadmap.
+## Remote execution over Tulpa Link
+
+A node can run programs for authenticated peers. `serve_exec` exposes
+`/proc/<node name>/{run,start,poll,kill}`, and `sp.Remote` calls them:
+
+```tulpa
+import "std/link"
+import "std/proc" as sp
+
+# on the robot
+let robot = link.node("lab-pc", security: "required")
+sp.serve_exec(robot, allow: ["ros2", "/opt/tools/calibrate"], keys: [ops_laptop_key],
+              timeout: 120.0, limits: {"memory": 512_000_000})
+
+# on the laptop
+let lab = sp.Remote(node: link.node("laptop", security: "required"), target: "lab-pc")
+print(lab.run("ros2", ["node", "list"]).stdout)
+let job = lab.start("/opt/tools/calibrate", ["--arm", "left"])
+let p = lab.poll(job)                  # {running, code, stdout, stderr}: output since the last poll
+lab.kill(job)
+```
+
+`serve_exec(node, allow, keys, timeout, max_output, limits, env)`:
+
+| Option | Meaning |
+|---|---|
+| `allow` | Required. Programs peers may run, matched exactly: a bare name resolves through this node's `PATH`, a path must be listed as it will be sent. |
+| `keys` | Public keys (hex) allowed to call. `nil` allows any peer the node's trust policy accepts. |
+| `timeout` | Upper bound on a run or job, in seconds. Requests can ask for less, not more. |
+| `max_output`, `limits` | Output cap and resource limits, as for `proc::run` |
+| `env` | Environment for the programs. Set here only. |
+
+What it enforces:
+
+- **Authentication.** It refuses to start unless the node has `security: "required"`, so every
+  request arrives over Noise and carries the caller's verified key.
+- **Authorisation.** Every request is checked against `keys` and `allow`, and recorded in the
+  returned server's `log` (peer, key, program, time).
+- **No environment from peers.** Peers can pass `args`, `cwd` and `stdin`, but not `env`:
+  variables like `LD_PRELOAD` would let them run code the allow list doesn't permit.
+- **Job ownership.** A job started by one key can only be polled or killed by that key, and it's
+  killed when its deadline passes.
+
+Allowing a shell or an interpreter (`sh`, `python3`) lets authorised peers run anything, so keep
+`allow` to the programs you mean. The process policy (`proc::restrict`) still applies on top.

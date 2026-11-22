@@ -1095,6 +1095,14 @@ impl<A: Copy + Eq + Hash> Sec<A> {
         }
     }
 
+    /// The authenticated static key of a peer with a live session.
+    pub fn peer_key(&self, peer: u64) -> Option<[u8; 32]> {
+        self.by_peer
+            .get(&peer)
+            .and_then(|i| self.sessions.get(i))
+            .map(|s| s.key)
+    }
+
     pub fn peer_count(&self) -> usize {
         self.by_peer.len()
     }

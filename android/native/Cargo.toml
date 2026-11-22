@@ -18,9 +18,10 @@ serde_json = "1"
 cc = "1"
 
 [features]
-# Also give Tulpa programs on the phone the in-process `mujoco::` module (std/mujoco "native"
-# backend), built from the same per-ABI MuJoCo as the on-device co-simulator. Opt-in until
-# verified on devices; without it std/mujoco uses the on-device co-simulator ("cosim").
+default = ["core-mujoco"]
+# The core's `mujoco::` module, built from the same per-ABI MuJoCo (MUJOCO_DIR) as the on-device
+# co-simulator: gives Tulpa programs the native std/mujoco backend and makes the on-device
+# co-simulator answer co-simulation protocol 2 (fields, snapshots, Jacobians, ...).
 core-mujoco = ["tulpa/mujoco"]
 
 [profile.release]

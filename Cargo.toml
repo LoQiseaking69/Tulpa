@@ -24,7 +24,6 @@ codegen-units = 1
 [dependencies]
 ring = "0.17"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
-rustls-pemfile = "2"
 serde_json = "1"
 snow = { version = "0.9", default-features = false, features = ["default-resolver"] }
 webpki-roots = "0.26"

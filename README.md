@@ -248,7 +248,10 @@ The `std/` library provides higher-level engineering functionality implemented i
 |---|---|
 | `std/rtl` | Cycle-accurate RTL simulation and VCD waveform output |
 | `std/eda` | Board-as-code: electrical rule checking, power budgets, netlists, and BOM generation |
-| `std/rl` | Proximal Policy Optimization (PPO) on top of `nn::` |
+| `std/rl` | Reinforcement learning: PPO, SAC, TD3, DQN, experiments, deployment, ONNX export |
+| `std/gym` | RL environments: vectorised MuJoCo, MJX (GPU), rewards, domain randomisation, curricula |
+| `std/mujoco` | Typed, unit-aware robot simulation over native MuJoCo or co-simulation |
+| `std/proc` | Process supervisors, worker pools, remote execution over secure Link nodes |
 | `std/lipm` | Linear inverted pendulum: capture point and Zero Moment Point (ZMP) |
 | `std/topics` | ROS-style publish/subscribe messaging |
 | `std/frame` | COBS + CRC packet framing |
@@ -562,7 +565,7 @@ Its source is in [`website/`](website/README.md). The guides below are rendered 
   and `tulpa deploy`.
 - [Proving safety](docs/safety.md): `tulpa prove` and what it guarantees.
 - [Robot simulation with MuJoCo](docs/robotics.md): `std/mujoco`, the native and co-simulation backends.
-- [Processes and subprocesses](docs/processes.md): `proc::`, `std/proc`, the process policy.
+- [Processes and subprocesses](docs/processes.md): `proc::`, `std/proc`, the process policy, remote execution.
 - [Packages and the registry](docs/packages.md): `tulpa pkg`, `tulpa registry`, publishing and security.
 - [Reinforcement learning](docs/rl.md): `std/rl`, `std/gym`, backends, experiments and deployment.
 
@@ -652,8 +655,11 @@ differential-tested against the interpreter.
 
 ### In progress (feat/robotics-ecosystem)
 - Native MuJoCo (`mujoco::`, `--features mujoco`) and the typed `std/mujoco` API over native and
-  co-simulation backends, with co-simulation protocol 2 in .RAV IDE.
-- Processes and subprocesses (`proc::`, `std/proc`) with a tighten-only process policy.
+  co-simulation backends, with co-simulation protocol 2 in .RAV IDE and Tulpa Field (whose
+  build now includes the core's `mujoco::` by default). Robotics LSP: MJCF/URDF-aware
+  diagnostics, completion, hover and go-to-definition.
+- Processes and subprocesses (`proc::`, `std/proc`) with a tighten-only process policy, and
+  remote execution over secure Link nodes (`serve_exec`, key and program allow lists).
 - Tulpa Link security: Noise_XX authenticated end-to-end encryption on UDP by default
   (pinned keys, replay protection, rekeying, revocation, `tulpa link id/trust/revoke/rotate`),
   and TLS 1.3 (with mutual TLS) for co-simulation. Firmware nodes stay plaintext v1 for now.
@@ -663,8 +669,8 @@ differential-tested against the interpreter.
   capability-checked security scan). See docs/packages.md.
 - Reinforcement learning: SAC, TD3, DQN and PPO (`std/rl`) on vectorised MuJoCo environments
   with reward terms, domain randomisation, sim-to-real noise/latency and curricula
-  (`std/gym`); experiments, checkpoints, deployment, ONNX export; JAX/PyTorch training
-  backends. See docs/rl.md.
+  (`std/gym`); GPU-batched MJX environments (`gym.MjxEnv`); experiments, checkpoints,
+  deployment, ONNX export; JAX/PyTorch training backends. See docs/rl.md.
 
 ### Planned
 - CAN-FD and ISO-TP (UDS diagnostics) on top of the CAN layer.

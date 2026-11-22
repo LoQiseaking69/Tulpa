@@ -164,3 +164,126 @@ struct Worker {
     }
     fn stop(self, grace = 1.0) { if self.process != nil { let r = self.process.shutdown(grace); self.process = nil; r } }
 }
+
+# ---------------------------------------------------------------- remote execution over Tulpa Link
+#
+#   # on the machine that runs the work (a lab PC, a robot's companion computer)
+#   let node = link.node("lab-pc", transport: "udp")
+#   let ex = sp.serve_exec(node, allow: ["python3", "ros2"], keys: [alice_key])
+#   loop { link.spin_for(20[ms]) }
+#
+#   # anywhere on the network
+#   let me = link.node("laptop", transport: "udp")
+#   let lab = sp.Remote(node: me, target: "lab-pc")
+#   print(lab.run("python3", ["-c", "print(6 * 7)"]).stdout)
+#   let job = lab.start("python3", ["train.py"])        # long-running work
+#   while lab.poll(job).running { link.spin_for(500[ms]) }
+#
+# Requests and output travel inside Tulpa Link's authenticated end-to-end encryption, so the
+# server refuses to start unless the node is secure. Who may run what:
+#   * only peers whose authenticated key is in `keys` (default: any peer the node's keyring
+#     trusts, which is already required to talk to a secure node at all);
+#   * only programs in `allow` (always required; intersected with the local process policy);
+#   * with the given timeout, resource limits and a cap on returned output (datagrams carry at
+#     most 64 KiB, so output beyond `max_output` per stream is truncated and flagged).
+
+struct ExecServer {
+    node
+    allow = []
+    keys = nil
+    timeout = 60.0
+    max_output: int = 24000
+    limits = {}
+    env = {}
+    jobs = {}
+    next_job: int = 1
+    log = []
+    fn _authorize(self, caller, cmd) {
+        if caller.key == nil { error("remote exec: caller is not authenticated") }
+        if self.keys != nil and not (caller.key in self.keys) {
+            error(f"remote exec: key {caller.key[0..16]}… is not authorised on this node")
+        }
+        # Exact match only: a bare name resolves through this node's PATH, a path must be listed as is.
+        if not (cmd in self.allow) { error(f"remote exec: '{cmd}' is not allowed on this node") }
+        self.log.push({"peer": caller.peer, "key": caller.key, "cmd": cmd, "time": millis()})
+    }
+    fn _opts(self, req) {
+        let o = {"timeout": min(_secs(req.get("timeout", self.timeout)), _secs(self.timeout)), "max_output": self.max_output}
+        # Peers can't set the environment (LD_PRELOAD and friends would bypass the allow list).
+        if "env" in req { error("remote exec: peers can't set the environment; use env: on serve_exec") }
+        for k in ["cwd", "stdin"] { if k in req { o[k] = req[k] } }
+        if len(keys(self.env)) > 0 { o["env"] = self.env }
+        if len(keys(self.limits)) > 0 { o["limits"] = self.limits }
+        o
+    }
+    fn run(self, req, caller) {
+        self._authorize(caller, req.cmd)
+        let r = proc::run(req.cmd, req.get("args", []), self._opts(req))
+        {"code": r.code, "signal": r.signal, "ok": r.ok, "timed_out": r.timed_out, "stdout": r.stdout,
+         "stderr": r.stderr, "truncated": r.truncated, "duration": r.duration}
+    }
+    fn start(self, req, caller) {
+        self._authorize(caller, req.cmd)
+        let o = self._opts(req)
+        o.remove("timeout")
+        let id = self.next_job
+        self.next_job += 1
+        self.jobs[id] = {"p": proc::start(req.cmd, req.get("args", []), o), "owner": caller.key, "deadline": millis() + _secs(req.get("timeout", self.timeout)) * 1000}
+        id
+    }
+    fn _job(self, req, caller) {
+        let j = self.jobs.get(req.job)
+        if j == nil { error(f"remote exec: no job {req.job}") }
+        if j.owner != caller.key { error("remote exec: that job belongs to another peer") }
+        j
+    }
+    fn poll(self, req, caller) {
+        let j = self._job(req, caller)
+        if j.p.running() and millis() > j.deadline { j.p.kill() }
+        let code = j.p.poll()
+        {"running": code == nil, "code": code, "stdout": j.p.read(), "stderr": j.p.read_stderr()}
+    }
+    fn kill(self, req, caller) {
+        let j = self._job(req, caller)
+        let r = j.p.shutdown(1.0)
+        self.jobs.remove(req.job)
+        {"code": r.code, "signal": r.signal}
+    }
+}
+
+# Exposes /proc/<node name>/{run,start,poll,kill} on `node`. Refuses to run on an insecure node.
+fn serve_exec(node, allow = [], keys = nil, timeout = 60.0, max_output = 24000, limits = {}, env = {}) {
+    if node.security().mode != "required" {
+        error("serve_exec: remote execution needs a secure node (security: \"required\")")
+    }
+    if len(allow) == 0 { error("serve_exec: give the programs peers may run (allow: [...])") }
+    let s = ExecServer(node: node, allow: allow, keys: keys, timeout: timeout, max_output: max_output, limits: limits, env: env)
+    let base = f"/proc/{node.name}"
+    node.serve_with_caller(base + "/run", |req, c| s.run(req, c))
+    node.serve_with_caller(base + "/start", |req, c| s.start(req, c))
+    node.serve_with_caller(base + "/poll", |req, c| s.poll(req, c))
+    node.serve_with_caller(base + "/kill", |req, c| s.kill(req, c))
+    s
+}
+
+# Client for a node running serve_exec.
+struct Remote {
+    node
+    target: str
+    margin = 2.0
+    fn _call(self, op, req, timeout) { self.node.call(f"/proc/{self.target}/{op}", req, timeout * 1[s]) }
+    fn run(self, cmd, args = [], opts = {}) {
+        let req = dict(opts)
+        req["cmd"] = cmd
+        req["args"] = args.map(|a| str(a))
+        self._call("run", req, _secs(opts.get("timeout", 60.0)) + self.margin)
+    }
+    fn start(self, cmd, args = [], opts = {}) {
+        let req = dict(opts)
+        req["cmd"] = cmd
+        req["args"] = args.map(|a| str(a))
+        self._call("start", req, self.margin)
+    }
+    fn poll(self, job) { self._call("poll", {"job": job}, self.margin) }
+    fn kill(self, job) { self._call("kill", {"job": job}, self.margin + 1.0) }
+}

@@ -117,6 +117,40 @@ Helpers for task functions: `e.qpos(i)`, `e.qvel(i)`, `e.observe(i)`, `e.sensor(
 - **`gym.Curriculum(stages: [{name, params, until: fn(stats)}])`** advances from the
   evaluation statistics computed during `rl.train`.
 
+### `gym.MjxEnv`: GPU-batched simulation
+
+`gym.MjxEnv` runs the same MJCF model on [MJX](https://mujoco.readthedocs.io/en/stable/mjx.html)
+in a JAX worker process. All environments step together in one jitted, vmapped `mjx.step`, on a
+GPU or TPU if JAX finds one, otherwise on the CPU. It has the same vector-environment interface
+as `gym.MujocoEnv`, so `rl.train` and every agent work with it unchanged.
+
+```tulpa
+let env = gym.MjxEnv(model: "humanoid.xml", envs: 1024, frame_skip: 5, max_steps: 1000,
+                     reward: |e, i, a| e.qvel(i)[0], done: |e, i| e.qpos(i)[2] < 0.8)
+print(env.device)          // e.g. "cuda:0" or "cpu"
+let s = rl.train(rl.SAC(obs_dim: env.obs_dim, act_dim: env.act_dim), env, steps: 1_000_000)
+env.close()
+```
+
+| Option | Meaning |
+|---|---|
+| `model` | MJCF path. MJX doesn't read URDF, so convert first. |
+| `envs`, `frame_skip`, `max_steps` | As for `gym.MujocoEnv` |
+| `obs`, `reward`, `done` | Task functions, called as `f(env, i, ...)` |
+| `reset_noise`, `seed` | Initial-state noise and its seed |
+| `python` | Interpreter with `jax` and `mujoco-mjx` installed (default `python3`) |
+
+- **Helpers.** `e.qpos(i)`, `e.qvel(i)` and `e.time(i)`. Finished environments are reset in the
+  worker, and `infos[i].final_obs` carries the last observation, as with `gym.MujocoEnv`.
+- **Differences from `gym.MujocoEnv`.** No domain randomisation, curriculum, sensor or body
+  helpers, and no observation/action noise or delay. Use `gym.MujocoEnv` when you need those.
+- **When it pays off.** MJX is built for large batches on an accelerator. On the CPU, or with a
+  few dozen environments, `gym.MujocoEnv(envs:)` is usually faster.
+- **Checked against native MuJoCo.** The same actions give the same states as `gym.MujocoEnv`
+  (to about 1e-7 on the CPU), and SAC trains on it (tested).
+
+Setup: `pip install jax mujoco-mjx`, or `pip install "jax[cuda12]" mujoco-mjx` for NVIDIA GPUs.
+
 ### Other environments
 
 - **`gym.VecEnv(make: fn(k), n)`** vectorises any single environment
@@ -162,8 +196,10 @@ runs/<name>/config.json          hyperparameters + seed
 
 ## Not included
 
-- **GPU-batched simulation.** MJX and MuJoCo Warp aren't integrated. Parallel simulation is CPU
-  threads over native MuJoCo (`envs:`). The JAX backend accelerates learning, not simulation.
+- **MuJoCo Warp.** GPU-batched simulation uses MJX (`gym.MjxEnv`). MuJoCo Warp isn't integrated.
+- **End-to-end JAX training.** With `gym.MjxEnv`, reward and observation functions run in Tulpa
+  and each step's states cross the process boundary, so the simulation is batched but the
+  training loop isn't fused into one JAX program.
 - **More algorithms and features.** No prioritised replay, recurrent policies, or image
   observations yet.
 - **ONNX import.** Export only: models trained elsewhere can't be loaded back.
