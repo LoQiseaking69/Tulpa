@@ -112,7 +112,7 @@ struct Ser {
 }
 
 /// Modules implemented in Rust that the firmware runtime does not provide.
-const HOST_ONLY: &[&str] = &["nn", "cosim", "phone"];
+const HOST_ONLY: &[&str] = &["nn", "cosim", "mujoco", "proc", "phone"];
 
 impl Ser {
     fn sym(&mut self, s: &str) -> u64 {

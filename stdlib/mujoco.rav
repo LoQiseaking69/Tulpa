@@ -1,0 +1,405 @@
+# std/mujoco — robot simulation with MuJoCo through an interchangeable backend.
+#
+#   import "std/mujoco" as mj
+#   let sim = mj.open("arm.xml")                  # MJCF or URDF
+#   let elbow = sim.joint("elbow")                # typed handles, looked up once
+#   let motor = sim.actuator("elbow_motor")
+#   sim.reset()
+#   while sim.time() < 2[s] {
+#       motor.command(-5.0 * (elbow.pos() - 45[deg]) / 1[rad])
+#       sim.step()
+#   }
+#   print(elbow.pos().in("deg"), sim.body("hand").pos())
+#
+# Backends (all answer the same API; `sim.supports(cap)` tells you what the backend can do):
+#   "native"  MuJoCo's C API in this process (`mujoco::`, build with --features mujoco).
+#             Parallel environments (`envs:`), snapshots, Jacobians, mass matrix, model edits.
+#   "cosim"   any co-simulator speaking Tulpa's JSON-lines protocol (`cosim::`): .RAV IDE's
+#             MuJoCo server, a remote machine, or a bridge to another engine (Genesis, Gazebo…).
+#   "auto"    native if this Tulpa has it, else cosim if TULPA_COSIM is set.
+#
+# Units: joint positions are [rad] (hinge/ball) or [m] (slide); velocities [rad/s] or [m/s];
+# body positions [m]; time [s]. Commands are in the actuator's own control units (torque in
+# N·m for a `motor` with gear 1, target angle for a `position` actuator), checked against its
+# ctrlrange: out-of-range commands are clamped and counted in `actuator.saturations`.
+
+const CAPS_NATIVE = ["step", "observe", "reset", "set_state", "apply_force", "fields", "snapshot",
+                     "jacobian", "mass_matrix", "contacts", "scene", "options", "envs", "edit_model",
+                     "inverse_dynamics"]
+const CAPS_COSIM = ["step", "observe", "reset", "set_state", "apply_force"]
+
+# Strips units for the engine (SI magnitude).
+fn si(x) {
+    if type(x) == "quantity" { return x.si() }
+    float(x)
+}
+
+# Open a model. `backend`: "auto" | "native" | "cosim". `envs`: parallel environments (native).
+fn open(model = nil, backend = "auto", envs = 1, addr = nil) {
+    let b = backend
+    if b == "auto" {
+        if mujoco::available() and model != nil { b = "native" }
+        elif cosim::available() or addr != nil { b = "cosim" } else {
+            error("mujoco.open: no backend. Build Tulpa with --features mujoco for the native backend, or run under .RAV IDE / set TULPA_COSIM for co-simulation")
+        }
+    }
+    let h = nil
+    if b == "native" {
+        if model == nil { error("mujoco.open: the native backend needs a model path") }
+        h = mujoco::load(model, envs)
+    } elif b == "cosim" {
+        if envs != 1 { error("mujoco.open: the cosim backend runs one environment; use backend: \"native\" for envs > 1") }
+        h = if addr == nil { cosim::connect() } else { cosim::connect(addr) }
+    } else {
+        error(f"mujoco.open: unknown backend '{backend}' (auto, native, cosim)")
+    }
+    let s = Sim(h: h, backend: b, model: model)
+    s.init()
+    s
+}
+
+struct Sim {
+    h
+    backend: str
+    model = nil
+    meta = nil
+    joints_by_name = {}
+    acts_by_name = {}
+    sensor_meta = {}
+    envs: int = 1
+    caps = []
+
+    fn init(self) {
+        self.meta = self.h.info()
+        if self.backend == "native" {
+            self.caps = CAPS_NATIVE
+        } else {
+            # protocol-2 co-simulators (.RAV IDE >= 2.4) advertise what they can do
+            self.caps = CAPS_COSIM
+            try { self.caps = self.h.call("capabilities", nil) } catch { }
+        }
+        self.envs = self.meta.get("envs", 1)
+        for j in self.meta.joints { self.joints_by_name[j.name] = j }
+        for a in self.meta.actuators { self.acts_by_name[a.name] = a }
+        for s in self.meta.sensors { self.sensor_meta[s.name] = s }
+    }
+
+    fn supports(self, cap) { cap in self.caps }
+    fn capabilities(self) { self.caps }
+    # Remote call on the cosim backend (named arguments as a dict).
+    fn _rpc(self, method, params = nil) { self.h.call(method, params) }
+    fn _native(self) { self.backend == "native" }
+    fn _need(self, cap) {
+        if not self.supports(cap) {
+            error(f"mujoco: '{cap}' is not available on the {self.backend} backend (it has: {self.caps})")
+        }
+    }
+
+    fn info(self) { self.meta }
+    fn timestep(self) { self.meta.timestep * 1[s] }
+    fn joint_names(self) { self.meta.joints.map(|j| j.name) }
+    fn actuator_names(self) { self.meta.actuators.map(|a| a.name) }
+    fn sensor_names(self) { self.meta.sensors.map(|s| s.name) }
+    fn body_names(self) { self.meta.bodies }
+
+    # ---- handles
+    fn joint(self, name) {
+        let j = self.joints_by_name.get(name)
+        if j == nil { error(f"mujoco: no joint '{name}' (joints: {self.joint_names()})") }
+        Joint(sim: self, name: name, kind: j.type, qadr: j.qposadr, dadr: j.dofadr,
+              lo: j.range[0], hi: j.range[1], limited: j.get("limited", j.range[0] < j.range[1]))
+    }
+    fn actuator(self, name) {
+        let a = self.acts_by_name.get(name)
+        if a == nil { error(f"mujoco: no actuator '{name}' (actuators: {self.actuator_names()})") }
+        let idx = 0
+        for k in 0..len(self.meta.actuators) { if self.meta.actuators[k].name == name { idx = k } }
+        Actuator(sim: self, name: name, index: idx, joint: a.joint, lo: a.ctrlrange[0], hi: a.ctrlrange[1],
+                 limited: a.get("limited", a.ctrlrange[0] < a.ctrlrange[1]))
+    }
+    fn sensor(self, name) {
+        let s = self.sensor_meta.get(name)
+        if s == nil { error(f"mujoco: no sensor '{name}' (sensors: {self.sensor_names()})") }
+        Sensor(sim: self, name: name, dim: s.dim)
+    }
+    fn body(self, name) {
+        if not (name in self.meta.bodies) { error(f"mujoco: no body '{name}' (bodies: {self.meta.bodies})") }
+        Body(sim: self, name: name)
+    }
+
+    # ---- control buffer: actuator commands are staged here and applied on step()
+    ctrl = nil
+    fn _ctrl(self, env = 0) {
+        if self.ctrl == nil {
+            self.ctrl = []
+            for e in 0..self.envs { self.ctrl.push([0.0; len(self.meta.actuators)]) }
+        }
+        self.ctrl[env]
+    }
+
+    # ---- simulation control
+    fn reset(self, key = nil, env = 0) {
+        self.ctrl = nil
+        if self.backend == "native" { self.h.reset(key, env) } else { self.h.reset(key) }
+    }
+    fn reset_all(self, key = nil) {
+        self.ctrl = nil
+        if self.backend == "native" { self.h.reset_all(key) } else { self.h.reset(key) }
+    }
+    # Advance `n` physics steps with the staged commands. Returns simulated time.
+    fn step(self, n = 1, env = 0) {
+        let c = self._ctrl(env)
+        if self.backend == "native" {
+            self.h.set_ctrl(c, env)
+            self.h.advance(n, env) * 1[s]
+        } else {
+            self.h.step(c, n).time * 1[s]
+        }
+    }
+    # Steps every environment (parallel threads on the native backend).
+    fn step_all(self, n = 1) {
+        if self.backend != "native" { return self.step(n) }
+        self._ctrl(0)
+        self.h.step_all(self.ctrl, n)
+    }
+    # Run until `duration` has elapsed, calling `controller(sim, t)` every `every` steps.
+    fn run(self, duration, controller = nil, every = 1, env = 0) {
+        let t_end = self.time(env) + duration
+        while self.time(env) < t_end {
+            if controller != nil { controller(self, self.time(env)) }
+            self.step(every, env)
+        }
+        self.time(env)
+    }
+    fn time(self, env = 0) {
+        if self._native() { self.h.time(env) * 1[s] }
+        else if self.supports("fields") { self._rpc("time") * 1[s] }
+        else { self.h.observe().time * 1[s] }
+    }
+    fn observe(self, env = 0) {
+        if self.backend == "native" { self.h.observe(env) } else { self.h.observe() }
+    }
+    fn warnings(self, env = 0) {
+        if self._native() { self.h.warnings(env) } else if self.supports("fields") { self._rpc("warnings") } else { 0 }
+    }
+
+    # ---- raw state access (SI floats)
+    fn qpos(self, env = 0) {
+        if self._native() { self.h.get("qpos", env) } else if self.supports("fields") { self._rpc("get", {"field": "qpos"}) } else { self.h.observe().qpos }
+    }
+    fn qvel(self, env = 0) {
+        if self._native() { self.h.get("qvel", env) } else if self.supports("fields") { self._rpc("get", {"field": "qvel"}) } else { self.h.observe().qvel }
+    }
+    fn set_state(self, qpos = nil, qvel = nil, env = 0) {
+        if self.backend == "native" { self.h.set_state(qpos, qvel, env) } else { self.h.set_state(qpos, qvel) }
+    }
+    fn field(self, name, env = 0) {
+        self._need("fields")
+        if self._native() { self.h.get(name, env) } else { self._rpc("get", {"field": name}) }
+    }
+    fn set_field(self, name, values, env = 0) {
+        self._need("fields")
+        if self._native() { self.h.set(name, values, env) } else { self._rpc("set", {"field": name, "values": values}) }
+    }
+
+    # ---- snapshots
+    fn snapshot(self, env = 0) {
+        self._need("snapshot")
+        let st = if self._native() { self.h.state(env) } else { self._rpc("state") }
+        Snapshot(time: si(self.time(env)), state: st, ctrl: list(self._ctrl(env)))
+    }
+    fn restore(self, snap, env = 0) {
+        self._need("snapshot")
+        if self._native() { self.h.restore(snap.state, env) } else { self._rpc("restore", {"state": snap.state}) }
+        self._ctrl(env)
+        self.ctrl[env] = list(snap.ctrl)
+    }
+
+    # ---- physics configuration
+    fn physics(self) {
+        self._need("options")
+        let o = if self._native() { self.h.option() } else { self._rpc("option") }
+        {"timestep": o.timestep * 1[s], "gravity": o.gravity.map(|g| g * 1[m/s^2]),
+         "wind": o.wind.map(|w| w * 1[m/s]), "density": o.density * 1[kg/m^3],
+         "viscosity": o.viscosity, "iterations": o.iterations, "tolerance": o.tolerance,
+         "integrator": ["euler", "rk4", "implicit", "implicitfast"][o.integrator]}
+    }
+    # configure(timestep: 1[ms], gravity: [0, 0, -1.62], integrator: "rk4", ...)
+    fn configure(self, timestep = nil, gravity = nil, wind = nil, density = nil, viscosity = nil,
+                 iterations = nil, tolerance = nil, integrator = nil) {
+        self._need("options")
+        let o = {}
+        if timestep != nil { o["timestep"] = si(timestep) }
+        if gravity != nil { o["gravity"] = gravity.map(si) }
+        if wind != nil { o["wind"] = wind.map(si) }
+        if density != nil { o["density"] = si(density) }
+        if viscosity != nil { o["viscosity"] = si(viscosity) }
+        if iterations != nil { o["iterations"] = iterations }
+        if tolerance != nil { o["tolerance"] = tolerance }
+        if integrator != nil {
+            let names = ["euler", "rk4", "implicit", "implicitfast"]
+            let k = -1
+            for i in 0..len(names) { if names[i] == integrator { k = i } }
+            if k < 0 { error(f"mujoco.configure: integrator must be one of {names}") }
+            o["integrator"] = k
+        }
+        if self._native() { self.h.set_option(o) } else { self._rpc("set_option", o) }
+        self.meta.timestep = self.physics().timestep.si()
+    }
+
+    # ---- kinematics & dynamics (native)
+    fn jacobian(self, body = nil, site = nil, env = 0) {
+        self._need("jacobian")
+        let kind = if site != nil { "site" } else { "body" }
+        let name = if site != nil { site } else { body }
+        if self._native() { self.h.jacobian(kind, name, env) } else { self._rpc("jacobian", {"kind": kind, "name": name}) }
+    }
+    fn mass_matrix(self, env = 0) {
+        self._need("mass_matrix")
+        if self._native() { self.h.mass_matrix(env) } else { self._rpc("mass_matrix") }
+    }
+    fn inverse_dynamics(self, env = 0) {
+        self._need("inverse_dynamics")
+        if self._native() { self.h.inverse(env) } else { self._rpc("inverse") }
+    }
+    fn contacts(self, env = 0) {
+        self._need("contacts")
+        if self._native() { self.h.contacts(env) } else { self._rpc("contacts") }
+    }
+    fn scene(self, env = 0) {
+        self._need("scene")
+        if self._native() { self.h.scene(env) } else { self._rpc("scene") }
+    }
+    fn save(self, path) { self._need("edit_model"); self.h.save_xml(path) }
+
+    # ---- model editing (native): change parameters, then derived constants are recomputed
+    fn set_mass(self, body, mass) {
+        self._need("edit_model")
+        let id = self.h.id("body", body)
+        if id < 0 { error(f"mujoco: no body '{body}'") }
+        let m = self.h.get("body_mass")
+        let new_mass = si(mass)
+        if new_mass <= 0 { error("mujoco.set_mass: mass must be positive") }
+        let ratio = new_mass / m[id]
+        m[id] = new_mass
+        self.h.set("body_mass", m)
+        # keep the inertia ellipsoid's shape: scale the principal inertia with the mass
+        let inertia = self.h.get("body_inertia")
+        for k in 0..3 { inertia[3 * id + k] = inertia[3 * id + k] * ratio }
+        self.h.set("body_inertia", inertia)
+        self.h.set_const()
+    }
+    fn close(self) { self.h.close() }
+}
+
+struct Snapshot {
+    time: float
+    state
+    ctrl
+}
+
+struct Joint {
+    sim
+    name: str
+    kind: str          # hinge | slide | ball | free
+    qadr: int
+    dadr: int
+    lo: float = 0.0
+    hi: float = 0.0
+    limited: bool = false
+    fn _unit(self) { if self.kind == "slide" { 1[m] } else { 1[rad] } }
+    fn _vunit(self) { if self.kind == "slide" { 1[m/s] } else { 1[rad/s] } }
+    fn _scalar(self) {
+        if self.kind == "free" or self.kind == "ball" {
+            error(f"mujoco: joint '{self.name}' is a {self.kind} joint; use qpos()/qvel() for its full state")
+        }
+    }
+    fn pos(self, env = 0) { self._scalar(); self.sim.qpos(env)[self.qadr] * self._unit() }
+    fn vel(self, env = 0) { self._scalar(); self.sim.qvel(env)[self.dadr] * self._vunit() }
+    fn range(self) { [self.lo * self._unit(), self.hi * self._unit()] }
+    fn qpos(self, env = 0) {
+        let n = if self.kind == "free" { 7 } else if self.kind == "ball" { 4 } else { 1 }
+        self.sim.qpos(env)[self.qadr..self.qadr + n]
+    }
+    # Teleport the joint (kinematic set; velocities untouched). Range-checked when limited.
+    fn set(self, value, env = 0) {
+        self._scalar()
+        let v = si(value)
+        if self.limited and (v < self.lo or v > self.hi) {
+            error(f"mujoco: joint '{self.name}' position {value} outside its range {self.range()}")
+        }
+        let q = self.sim.qpos(env)
+        q[self.qadr] = v
+        self.sim.set_state(q, nil, env)
+    }
+}
+
+struct Actuator {
+    sim
+    name: str
+    index: int
+    joint = nil
+    lo: float = 0.0
+    hi: float = 0.0
+    limited: bool = false
+    saturations: int = 0
+    # Stage a command (applied on the next sim.step()). Clamped to ctrlrange when limited.
+    fn command(self, u, env = 0) {
+        let v = si(u)
+        if self.limited {
+            if v < self.lo or v > self.hi { self.saturations += 1 }
+            v = clamp(v, self.lo, self.hi)
+        }
+        self.sim._ctrl(env)[self.index] = v
+        v
+    }
+    fn commanded(self, env = 0) { self.sim._ctrl(env)[self.index] }
+    fn force(self, env = 0) {
+        if self.sim.backend == "native" { self.sim.h.get("actuator_force", env)[self.index] } else { self.sim.h.observe().act_force[self.index] }
+    }
+    fn range(self) { [self.lo, self.hi] }
+}
+
+struct Sensor {
+    sim
+    name: str
+    dim: int = 1
+    # Scalar sensors return a float, vector sensors a list.
+    fn read(self, env = 0) {
+        let v = self.sim.observe(env).sensors[self.name]
+        if self.dim == 1 { v[0] } else { v }
+    }
+}
+
+struct Body {
+    sim
+    name: str
+    fn pos(self, env = 0) { self.sim.observe(env).bodies[self.name].map(|x| x * 1[m]) }
+    # Persistent external wrench at the body's frame origin (world frame); push(nil) clears it.
+    fn push(self, force = nil, torque = nil, env = 0) {
+        let f = if force == nil { [0.0, 0.0, 0.0] } else { force.map(si) }
+        let t = if torque == nil { [0.0, 0.0, 0.0] } else { torque.map(si) }
+        if self.sim.backend == "native" { self.sim.h.apply_force(self.name, f, t, env) } else { self.sim.h.apply_force(self.name, f, t) }
+    }
+    fn jacobian(self, env = 0) { self.sim.jacobian(body: self.name, env: env) }
+}
+
+# Records chosen signals every call and writes CSV / streams to .RAV IDE telemetry.
+struct Recorder {
+    columns = []
+    rows = []
+    fn record(self, values) {
+        if len(self.columns) == 0 { self.columns = keys(values) }
+        let row = []
+        for c in self.columns { row.push(si(values[c])) }
+        self.rows.push(row)
+        if tlm::enabled() { for c in self.columns { tlm::plot(c, si(values[c])) } }
+    }
+    fn csv(self, path) {
+        let out = ",".join(self.columns) + "\n"
+        for r in self.rows { out += ",".join(r.map(|x| str(x))) + "\n" }
+        write_file(path, out)
+        if tlm::enabled() { tlm::artifact(path, "csv") }
+        path
+    }
+}

@@ -24,6 +24,22 @@ jobs:
           cargo run --release -- prove stdlib/drivers/*.rav stdlib/driver.rav
           cargo run --release -- prove --strict examples/native/main.rav || true
 
+  # Native MuJoCo (`--features mujoco`) against the MuJoCo Python wheel's library and headers.
+  mujoco:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install mujoco
+      - run: cargo clippy --all-targets --features mujoco -- -D warnings -A clippy::len_zero
+      - run: cargo test --features mujoco --test mujoco --test proc --test libs
+      - run: cargo run --features mujoco -- examples/mujoco/main.rav
+
   # The release workflow tests on macOS too: catch platform differences here first.
   macos:
     runs-on: macos-latest

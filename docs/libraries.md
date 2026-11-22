@@ -1,6 +1,6 @@
 # Tulpa libraries
 
-Tulpa has five native modules (written in Rust, always available, since 3.2) and a `std/`
+Tulpa has seven native modules (written in Rust, always available, since 3.2) and a `std/`
 library of modules written in Tulpa (3.2, the Driver SDK in 3.3, and autonomy, middleware and
 simulation in 3.4). Together they make it possible to write a full robot stack in Tulpa:
 learning controllers, wire protocols, hardware models and board design. .RAV IDE's Morty project
@@ -13,6 +13,10 @@ learning controllers, wire protocols, hardware models and board design. .RAV IDE
 | `json::` | native | JSON encode/decode, files |
 | `tlm::` | native | Telemetry for .RAV IDE's live plots, events and artifact links |
 | `cosim::` | native | Drive a physics engine (.RAV IDE/MuJoCo) in lock-step over TCP |
+| `mujoco::` | native (`--features mujoco`) | MuJoCo through its C API: MJCF/URDF, parallel environments, snapshots, Jacobians, contacts ([guide](robotics.md)) |
+| `proc::` | native | Processes: run, start, pipelines, timeouts, signals, resource limits, process policy ([guide](processes.md)) |
+| `std/mujoco` | Tulpa | Typed, unit-aware robot simulation over the native or co-simulation backend ([guide](robotics.md)) |
+| `std/proc` | Tulpa | Supervisors with restart policies, worker pools, JSON-lines workers ([guide](processes.md)) |
 | `std/rtl` | Tulpa | Cycle-accurate RTL simulation with VCD waveforms |
 | `std/eda` | Tulpa | Schematic capture as code: ERC, power budgets in units, netlist/BOM export |
 | `std/rl` | Tulpa | Gaussian actor-critic, GAE, PPO on top of `nn::` |
