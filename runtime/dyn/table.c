@@ -37,6 +37,7 @@ static const struct { const char *name; TV (*fn)(int argc, TV *argv); } BUILTINS
     {"tlink::publish", b_tl_publish}, {"tlink::serve", b_tl_serve}, {"tlink::request", b_tl_request},
     {"tlink::reply", b_tl_reply}, {"tlink::poll", b_tl_poll}, {"tlink::info", b_tl_info}, {"tlink::close", b_tl_close},
     {"tlink::sim", b_tl_sim}, {"tlink::partition", b_tl_partition},
+    {"tlink::security", b_tl_security},
 };
 #define NBUILTINS ((int)(sizeof BUILTINS / sizeof BUILTINS[0]))
 

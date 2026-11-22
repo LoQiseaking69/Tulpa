@@ -33,7 +33,7 @@ print(seen.latest)            # 1.44 km/h
 
 ## Nodes and transports
 
-`link.node(name, domain: 0, transport: nil, peers: [])`
+`link.node(name, domain: 0, transport: nil, peers: [], security: nil, trust: nil, cipher: nil, identity: nil)`
 
 | Transport | Use |
 |---|---|
@@ -136,6 +136,120 @@ Nodes announce every 250 ms. On UDP, a node binds the first free port of
 `7400 + 16 × domain ... + 15` and announces to those ports on localhost, on the broadcast
 address and on each `peers` address. Data is sent directly to matching subscribers.
 
+## Security
+
+On UDP, nodes are **encrypted and mutually authenticated by default** (wire version 2). On the
+in-process `sim` network, security is off unless you ask for it (`security: "required"`), which
+gives you a deterministic way to test secure code.
+
+```tulpa
+let arm = link.node("arm", transport: "udp")                     # security: "required"
+let lab = link.node("lab", transport: "udp", trust: ["3b1f…c9e2"])  # pin exactly one peer key
+print(arm.security())     # {mode, protocol, cipher, key, peers: [...], rekeys, rejected, dropped}
+```
+
+| Option | Values |
+|---|---|
+| `security` | `"required"` (default on UDP) or `"off"`. Off is never chosen automatically. |
+| `trust` | `"keyring"` (default: your own key plus the `trusted` file), a list of public keys (only those), or `"any"` (encrypted, but any key is accepted, so there is no protection against a man in the middle) |
+| `cipher` | `"chacha20-poly1305"` (default) or `"aes-256-gcm"`. Both peers must use the same one. |
+| `identity` | path to a key file (default `~/.tulpa/link/identity.key`, or `$TULPA_LINK_HOME`) |
+
+### Keys
+
+```
+tulpa link id                      # your public key (creates the identity on first use)
+tulpa link trust <key> [label]     # admit a peer
+tulpa link untrust <key>
+tulpa link revoke <key> [reason]   # refuse a key from now on, even with trust: "any"
+tulpa link rotate                  # new identity; the old one is kept as identity.key.old
+tulpa link trusted | revoked
+```
+
+From programs, the same operations are `tlink::identity() trust(key, label) untrust(key)
+revoke(key, reason) trusted() revoked()`. `tlink::recheck(node)` drops live sessions whose key
+has been revoked since they started.
+
+- **Key storage.** The identity file holds an X25519 key pair. It is created with mode 0600 in a
+  0700 directory, and Tulpa refuses to load it if other users can read it. It is created
+  atomically, so two nodes starting together always share one identity.
+- **Host apps.** Tulpa Field and other embedders can hand Tulpa a key kept in platform storage
+  (Android Keystore, iOS Keychain) with `tulpa::link_sec::set_host_identity(private_key)` instead of
+  using a file.
+- **What is never exposed.** Private keys never appear in output, events, `info()` or `Debug`
+  output.
+- **Same identity, same principal.** Nodes started from the same identity trust each other with
+  no setup. That covers one machine, or one user's processes.
+- **Recovery after a lost key.** Revoke the lost key on every peer, run `rotate` on the device,
+  then trust the new key.
+
+### Protocol
+
+1. **Discovery.** Each node broadcasts a small plaintext beacon containing its node id and name.
+   Topic and service announcements are never broadcast; they travel sealed, to authenticated
+   peers only.
+2. **Handshake.** The lower node id starts `Noise_XX_25519_<cipher>_BLAKE2s` with the other node
+   (Noise is the framework WireGuard is built on). The handshake gives mutual authentication of
+   static keys, forward secrecy from ephemeral Diffie-Hellman, and node names carried encrypted.
+   The prologue binds `tulpa-link/2`, the domain and the cipher, so a mismatched peer fails the
+   handshake instead of negotiating down.
+3. **Trust check.** The peer's static key must be trusted and not revoked. If it isn't, the
+   handshake is abandoned and a `peer_rejected` event reports the key and the reason.
+4. **Transport.** Every Link packet is sealed with AEAD under the session keys, with an explicit
+   64-bit counter. The outer header is repeated inside the ciphertext and compared after
+   decryption. A 1024-packet sliding window rejects replays. Packets sent before a session
+   exists are queued (up to 64) and delivered when it does. A peer that changes address is
+   followed once its packets authenticate.
+5. **Rekeying.** The initiator renegotiates every 120 s. A session can't send after 180 s.
+
+The protocol is implemented with [snow](https://github.com/mcginty/snow) (Noise), whose
+primitives are X25519, ChaCha20-Poly1305 or AES-256-GCM, and BLAKE2s. Tulpa implements no
+cryptographic algorithm of its own.
+
+### Threat model
+
+| Attacker | Outcome |
+|---|---|
+| Eavesdropper on the network | Sees beacons only: node ids, node names and traffic volume. Topics, values, services and parameters are encrypted. |
+| Active attacker (inject, modify, replay, reorder) | Forged or modified packets fail authentication. Replays are refused by the window. Header changes are detected. |
+| Man in the middle presenting its own key | Refused unless that key is trusted. With `trust: "any"`, this attack succeeds; that is what "any" means. |
+| Relay or bridge forwarding datagrams | Can drop, delay or reorder, but can't read or forge. Sessions are end to end between node identities. |
+| Stolen device key | Revoke it everywhere. Sessions recorded before the theft stay private (forward secrecy). |
+| Downgrade to plaintext or a weaker cipher | Plaintext v1 packets are dropped and reported as `insecure_peer`. The cipher is bound into the handshake. |
+| Denial of service | Out of scope beyond basics: handshake initiations are rate-limited per address and queues are bounded. |
+
+Not protected: who talks to whom, and when (traffic analysis); node names in beacons; and
+anything that happens on a compromised node.
+
+### Firmware and migration
+
+The firmware VM's node still speaks plaintext Link v1, and asking it for `security: "required"`
+is an error, not a silent fallback. Host nodes that talk to firmware (directly or through
+`tulpa link bridge`) need `security: "off"`, or set `TULPA_LINK_SECURITY=off` for a whole run,
+which prints a warning. UDP programs written before Link security now encrypt by default. Nodes
+sharing an identity (the same user on one machine) keep working unchanged. Nodes on other
+machines need `tulpa link trust` once, or `security: "off"`.
+
+### TLS 1.3 for TCP channels
+
+Co-simulation runs over TCP, and remote connections use TLS 1.3:
+
+```tulpa
+let sim = cosim::connect("tls://sim.lab:7000", {"ca": "lab-ca.pem", "cert": "me.pem", "key": "me.key"})
+print(sim.security())     # {transport: "tls", version: "TLSv1_3", cipher: "TLS13_AES_256_GCM_SHA384", ...}
+```
+
+- **TLS 1.3 only.** The implementation is rustls with the ring provider. A server that offers
+  TLS 1.2 fails the handshake.
+- **Server identity.** The server's certificate is checked against your `ca` bundle, or against
+  the Mozilla roots when no `ca` is given.
+- **Mutual TLS.** `cert` and `key` present a client certificate.
+- **Defaults** come from `TULPA_TLS_CA`, `TULPA_TLS_CERT` and `TULPA_TLS_KEY`.
+- **Plaintext.** `cosim::connect` refuses plaintext to anything but loopback unless
+  `TULPA_COSIM_INSECURE=1` is set.
+- **.RAV IDE's server.** `CoSimServer(..., tls=tls_context(cert, key, client_ca))` serves TLS 1.3
+  only and refuses to listen beyond loopback without TLS.
+
 ## On a microcontroller
 
 `import "std/link"` works in firmware. A program that uses it runs on the
@@ -176,5 +290,6 @@ which runs on the simulator and on a Pico unchanged.
 
 - Statically compiled firmware has no node; a firmware program that imports `std/link` runs on
   the Tulpa VM (see below).
-- There is no encryption or authentication. Use it on networks you trust.
+- Encryption is host-only for now: firmware nodes speak plaintext Link v1 (see
+  [Firmware and migration](#firmware-and-migration)).
 - A datagram carries one message, so a message has to fit in 64 KiB.

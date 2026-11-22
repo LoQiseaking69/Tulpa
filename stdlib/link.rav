@@ -170,6 +170,8 @@ struct Node {
 
     fn peers(self) { self.peers_seen.copy() }
     fn graph(self) { tlink::info(self.h) }
+    # Encryption status: mode, cipher, own key, authenticated peers, rekeys, rejected handshakes.
+    fn security(self) { tlink::security(self.h) }
     fn close(self) { tlink::close(self.h); self.closed = true }
 }
 
@@ -178,9 +180,17 @@ struct Node {
 # peers: extra IP addresses to announce to, for networks without broadcast.
 # port, baud: the serial port of a "uart" node; `tulpa link bridge <port>` on the computer at
 # the other end of the cable joins it to the UDP domain.
-fn node(name, domain = 0, transport = nil, peers = [], port = nil, baud = 115200) {
+# Security (wire v2): `security: "required"` is the default on UDP. Nodes authenticate each other
+# with Noise_XX and seal every packet end to end. `trust: "keyring" | "any" | [keys]`,
+# `cipher: "chacha20-poly1305" | "aes-256-gcm"`, `identity: path`. See docs/link.md#security.
+fn node(name, domain = 0, transport = nil, peers = [], port = nil, baud = 115200,
+        security = nil, trust = nil, cipher = nil, identity = nil) {
     let opts = {domain: domain, peers: peers}
     if transport != nil { opts.transport = transport }
+    if security != nil { opts.security = security }
+    if trust != nil { opts.trust = trust }
+    if cipher != nil { opts.cipher = cipher }
+    if identity != nil { opts.identity = identity }
     if port != nil { opts.port = port; opts.baud = baud }
     let n = Node(h: tlink::node(name, opts), name: name)
     _nodes.push(n)

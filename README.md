@@ -25,7 +25,7 @@ abstractions, and native hardware integration.
 | Primary domain | Robotics, mechatronics, embedded systems, physical computing |
 | Execution | Tree-walking interpreter, bytecode VM, LLVM native compilation (host executables and RP2040 / ESP32 / Cortex-M / RISC-V firmware), the Tulpa VM for firmware (the whole language on a microcontroller), standalone bundles |
 | Autonomy | Behavior trees, goal planning (GOAP), task decomposition (HTN), utility decisions, mission orchestration with replanning (`std/plan`) |
-| Middleware | Tulpa Link: broker-less nodes, unit-typed topics, services, parameters, QoS, simulated and UDP transports (`std/link`) |
+| Middleware | Tulpa Link: broker-less nodes, unit-typed topics, services, parameters, QoS, simulated and UDP transports, authenticated end-to-end encryption by default on the network (`std/link`) |
 | Engineering model | Units, contracts, invariants, state machines, reactive rules, timing constraints |
 | Hardware integration | GPIO, I2C, SPI, UART, PWM, Servo, PID, CAN, Bluetooth LE |
 | Verification | Static proofs of contracts and invariants (`tulpa prove`), runtime contracts, contract fuzzing, safety monitors, exhaustive exploration, deterministic physics and chip emulation, record/replay |
@@ -577,6 +577,8 @@ src/llvm.rs        LLVM IR generator: structs, devices, machines, monitors (tulp
 src/native.rs      targets, firmware project scaffolding, import flattening
 src/prove.rs       static prover (tulpa prove)
 src/link.rs        Tulpa Link transport core (tlink::), wrapped by std/link
+src/link_sec.rs    Link security: Noise_XX sessions, keyring, replay window, rekeying
+src/tls.rs         TLS 1.3 client (rustls) for TCP channels (cosim::)
 src/lower.rs       lowering passes before native codegen (match → if chains)
 src/bundle.rs      standalone executables that carry the runtime and the program
 src/dyncode.rs     T-code: the program image the firmware VM executes
@@ -648,12 +650,15 @@ differential-tested against the interpreter.
 - Native MuJoCo (`mujoco::`, `--features mujoco`) and the typed `std/mujoco` API over native and
   co-simulation backends, with co-simulation protocol 2 in .RAV IDE.
 - Processes and subprocesses (`proc::`, `std/proc`) with a tighten-only process policy.
+- Tulpa Link security: Noise_XX authenticated end-to-end encryption on UDP by default
+  (pinned keys, replay protection, rekeying, revocation, `tulpa link id/trust/revoke/rotate`),
+  and TLS 1.3 (with mutual TLS) for co-simulation. Firmware nodes stay plaintext v1 for now.
 
 ### Planned
 - CAN-FD and ISO-TP (UDS diagnostics) on top of the CAN layer.
 - BLE peripheral (GATT server) mode, so a Raspberry Pi can act as a sensor.
 - Static and VM code in one firmware image (a native control loop calling into a VM program).
-- Encryption and authentication for Tulpa Link.
+- Encryption for firmware Link nodes (the host side is done).
 - More reference drivers (BMP280, VL53L0X, INA219) and a board-support package for STM32.
 - Publishing the VS Code extension to the Marketplace and Open VSX.
 - A package registry for Tulpa modules.

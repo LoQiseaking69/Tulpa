@@ -483,6 +483,44 @@ fn deploy(args: &[String], o: &Opts) -> ExitCode {
     }
 }
 
+/// `tulpa link id | trust <key> [label] | untrust <key> | revoke <key> [reason] | rotate |
+/// trusted | revoked`: Tulpa Link identity and keyring management (see docs/link.md#security).
+fn link_keys(words: &[String]) -> Option<ExitCode> {
+    use tulpa::link_sec as ls;
+    let w: Vec<&str> = words.iter().map(String::as_str).collect();
+    let fail = |e: String| {
+        eprintln!("tulpa link: {e}");
+        Some(ExitCode::from(1))
+    };
+    let key = |k: &str| ls::unhex32(k);
+    let r: Result<(), String> = match w.as_slice() {
+        ["id"] | ["identity"] => ls::load_identity(None, true).map(|id| {
+            println!("key {}", ls::hex(&id.public));
+            println!("fingerprint {}", ls::fingerprint(&id.public));
+            println!("file {}", id.source);
+        }),
+        ["trust", k, label @ ..] => key(k).and_then(|k| ls::trust_key(k, &label.join(" "))).map(|_| println!("trusted {}", &k[..16.min(k.len())])),
+        ["untrust", k] => key(k).and_then(ls::untrust_key).map(|found| println!("{}", if found { "removed" } else { "not in the keyring" })),
+        ["revoke", k, why @ ..] => key(k).and_then(|k| ls::revoke_key(k, &why.join(" "))).map(|_| println!("revoked {}", &k[..16.min(k.len())])),
+        ["rotate"] => ls::rotate_identity(None).map(|(old, new)| {
+            println!("old key {} (kept as identity.key.old)", ls::hex(&old));
+            println!("new key {}", ls::hex(&new));
+            println!("peers must `tulpa link trust` the new key; revoke the old one with `tulpa link revoke {}`", ls::hex(&old));
+        }),
+        ["trusted"] | ["revoked"] => {
+            for (k, l) in ls::read_keys(w[0]) {
+                println!("{} {}", ls::hex(&k), l);
+            }
+            Ok(())
+        }
+        _ => return None,
+    };
+    match r {
+        Ok(()) => Some(ExitCode::SUCCESS),
+        Err(e) => fail(e),
+    }
+}
+
 /// `tulpa link graph` / `tulpa link echo <topic>`: joins the UDP network as an observer.
 fn link_tool(args: &[String], o: &Opts) -> ExitCode {
     let mut domain = 0u32;
@@ -497,6 +535,9 @@ fn link_tool(args: &[String], o: &Opts) -> ExitCode {
             "--baud" => baud = it.next().and_then(|v| v.parse().ok()).unwrap_or(115200),
             w => words.push(w.to_string()),
         }
+    }
+    if let Some(code) = link_keys(&words) {
+        return code;
     }
     if let [cmd, port] = words.as_slice() {
         if cmd == "bridge" {

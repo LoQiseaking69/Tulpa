@@ -936,6 +936,10 @@ B(tl_node) {
     TV tv;
     char kind[16] = "";
     if (opt(argc, argv, 1, "transport", &tv) && tv.t == T_STR) snprintf(kind, sizeof kind, "%s", STR(tv)->s);
+    // Link encryption (wire v2) is host-only for now: refuse rather than silently send plaintext.
+    if (opt(argc, argv, 1, "security", &tv) && tv.t == T_STR && strcmp(STR(tv)->s, "off"))
+        fail("link: security \"%s\" isn't available in firmware yet; firmware nodes speak plaintext Link v1 "
+             "(use security: \"off\" here and on the host nodes they talk to)", STR(tv)->s);
     if (!*kind) {
 #if defined(__linux__) || defined(__APPLE__)
         const char *env = getenv("TULPA_LINK");
@@ -1303,6 +1307,15 @@ B(tl_sim) {
     dict_set_c(d, "sent", mk_int((int64_t)SIM.sent));
     dict_set_c(d, "dropped", mk_int((int64_t)SIM.dropped));
     dict_set_c(d, "in_flight", mk_int(SIM.nq));
+    R.sp--;
+    return mk_obj(&d->h);
+}
+B(tl_security) {
+    (void)node_arg(argc, argv);
+    Dict *d = dict_new();
+    push(mk_obj(&d->h));
+    dict_set_c(d, "mode", str_c("off"));
+    dict_set_c(d, "reason", str_c("firmware nodes speak plaintext Link v1"));
     R.sp--;
     return mk_obj(&d->h);
 }

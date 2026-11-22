@@ -230,7 +230,7 @@ n.close()
         &host,
         format!(
             r#"import "std/link" as link
-let n = link.node("host", domain: {domain}, transport: "udp")
+let n = link.node("host", domain: {domain}, transport: "udp", security: "off")   # firmware peers speak Link v1
 let temps = []
 n.subscribe("/board/temp", "[K]", |v, m| temps.push(v), reliable: true)
 let cmd = n.advertise("/host/cmd", "str")
@@ -335,7 +335,7 @@ print("mcu got:", cmds)
         &host,
         format!(
             r#"import "std/link" as link
-let n = link.node("base", domain: {domain}, transport: "udp")
+let n = link.node("base", domain: {domain}, transport: "udp", security: "off")   # firmware peers speak Link v1
 let temps = []
 n.subscribe("/mcu/temp", "[K]", |v, m| temps.push(v), reliable: true)
 let cmd = n.advertise("/base/cmd", "str")

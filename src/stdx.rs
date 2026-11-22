@@ -590,23 +590,83 @@ const TLM: &[(&str, NativeFn)] = &[
 /// Response: `{"id": n, "result": ...}\n` or `{"id": n, "error": "msg"}\n`
 pub struct CoSim {
     addr: String,
-    reader: BufReader<TcpStream>,
-    writer: TcpStream,
+    conn: Conn,
     next_id: u64,
 }
 
+/// Plain TCP (loopback, trusted LAN) or TLS 1.3 (`tls://host:port`).
+enum Conn {
+    Plain {
+        reader: BufReader<TcpStream>,
+        writer: TcpStream,
+    },
+    Tls(Box<BufReader<crate::tls::TlsStream>>),
+}
+
+impl Conn {
+    fn write_all(&mut self, b: &[u8]) -> std::io::Result<()> {
+        match self {
+            Conn::Plain { writer, .. } => writer.write_all(b),
+            Conn::Tls(s) => {
+                let w = s.get_mut();
+                w.write_all(b)?;
+                w.flush()
+            }
+        }
+    }
+    fn read_line(&mut self, out: &mut String) -> std::io::Result<usize> {
+        match self {
+            Conn::Plain { reader, .. } => reader.read_line(out),
+            Conn::Tls(s) => s.read_line(out),
+        }
+    }
+    fn shutdown(&mut self) {
+        match self {
+            Conn::Plain { writer, .. } => {
+                let _ = writer.shutdown(std::net::Shutdown::Both);
+            }
+            Conn::Tls(s) => {
+                let w = s.get_mut();
+                w.conn.send_close_notify();
+                let _ = w.flush();
+                let _ = w.sock.shutdown(std::net::Shutdown::Both);
+            }
+        }
+    }
+}
+
 impl CoSim {
-    fn connect(addr: &str) -> Result<CoSim, String> {
+    fn connect(addr: &str, tls: Option<crate::tls::TlsOpts>) -> Result<CoSim, String> {
+        if let Some(o) = tls {
+            let s = crate::tls::connect(addr, &o).map_err(|e| format!("cosim: {e}"))?;
+            return Ok(CoSim {
+                addr: format!("tls://{addr}"),
+                conn: Conn::Tls(Box::new(BufReader::new(s))),
+                next_id: 1,
+            });
+        }
         let s = TcpStream::connect(addr)
             .map_err(|e| format!("cosim: cannot reach co-simulator at {addr}: {e}"))?;
         let _ = s.set_nodelay(true);
         let w = s.try_clone().map_err(|e| e.to_string())?;
         Ok(CoSim {
             addr: addr.to_string(),
-            reader: BufReader::new(s),
-            writer: w,
+            conn: Conn::Plain {
+                reader: BufReader::new(s),
+                writer: w,
+            },
             next_id: 1,
         })
+    }
+
+    fn security(&self) -> J {
+        match &self.conn {
+            Conn::Plain { .. } => json!({"transport": "tcp", "encrypted": false}),
+            Conn::Tls(s) => {
+                let (v, c) = crate::tls::describe(s.get_ref());
+                json!({"transport": "tls", "encrypted": true, "version": v, "cipher": c})
+            }
+        }
     }
 
     fn rpc(&mut self, method: &str, params: J) -> Result<J, String> {
@@ -615,14 +675,14 @@ impl CoSim {
         let mut line =
             serde_json::to_string(&json!({"id": id, "method": method, "params": params})).unwrap();
         line.push('\n');
-        self.writer
+        self.conn
             .write_all(line.as_bytes())
             .map_err(|e| format!("cosim: connection lost: {e}"))?;
         let mut resp = String::new();
         loop {
             resp.clear();
             let n = self
-                .reader
+                .conn
                 .read_line(&mut resp)
                 .map_err(|e| format!("cosim: connection lost: {e}"))?;
             if n == 0 {
@@ -648,7 +708,7 @@ impl CoSim {
     fn notify(&mut self, method: &str, params: J) -> Result<(), String> {
         let mut line = serde_json::to_string(&json!({"method": method, "params": params})).unwrap();
         line.push('\n');
-        self.writer
+        self.conn
             .write_all(line.as_bytes())
             .map_err(|e| format!("cosim: connection lost: {e}"))
     }
@@ -703,10 +763,11 @@ impl Native for CoSim {
             }
             "close" => {
                 let _ = self.notify("bye", J::Null);
-                let _ = self.writer.shutdown(std::net::Shutdown::Both);
+                self.conn.shutdown();
                 J::Null
             }
             "addr" => J::String(self.addr.clone()),
+            "security" => self.security(),
             _ => return Err(format!("CoSim has no method '{m}'")),
         };
         Ok(from_json(&r))
@@ -723,9 +784,35 @@ const COSIM: &[(&str, NativeFn)] = &[
                     .to_string()
             })?,
         };
-        Ok(Value::native(CoSim::connect(
-            addr.trim_start_matches("tcp://"),
-        )?))
+        // cosim::connect(addr, {ca, cert, key, server_name}); "tls://" selects TLS 1.3
+        let mut tls = None;
+        if let Some(rest) = addr.strip_prefix("tls://") {
+            let mut o = crate::tls::TlsOpts::from_env();
+            if let Some(Value::Dict(d)) = a.get(1) {
+                for (k, v) in d.borrow().entries.iter() {
+                    let v = std::path::PathBuf::from(v.to_string());
+                    match k.to_string().as_str() {
+                        "ca" => o.ca = Some(v),
+                        "cert" => o.cert = Some(v),
+                        "key" => o.key = Some(v),
+                        "server_name" => o.server_name = Some(v.display().to_string()),
+                        other => return Err(format!("cosim::connect: unknown TLS option '{other}' (ca, cert, key, server_name)")),
+                    }
+                }
+            }
+            tls = Some(o);
+            return Ok(Value::native(CoSim::connect(rest, tls)?));
+        }
+        let plain = addr.trim_start_matches("tcp://");
+        let host = plain.rsplit_once(':').map(|(h, _)| h).unwrap_or(plain);
+        let loopback = matches!(host, "127.0.0.1" | "localhost" | "::1" | "[::1]");
+        if !loopback && std::env::var("TULPA_COSIM_INSECURE").as_deref() != Ok("1") {
+            return Err(format!(
+                "cosim::connect: refusing an unencrypted connection to {plain}; use tls://{plain} \
+                 (TLS 1.3), or set TULPA_COSIM_INSECURE=1 for a trusted network"
+            ));
+        }
+        Ok(Value::native(CoSim::connect(plain, tls)?))
     }),
     ("available", |_, _| {
         Ok(Value::Bool(std::env::var_os("TULPA_COSIM").is_some()))
