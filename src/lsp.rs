@@ -77,14 +77,20 @@ pub fn handle(st: &mut State, msg: &J) -> Vec<J> {
         }
         "textDocument/hover" => {
             let (text, line, col) = position(st, &params);
-            vec![reply(match hover(&text, line, col) {
+            let base = doc_dir(&params);
+            let robot = crate::lsp_robot::hover(&text, line, col, base.as_deref());
+            vec![reply(match robot.or_else(|| hover(&text, line, col)) {
                 Some(md) => json!({"contents": {"kind": "markdown", "value": md}}),
                 None => J::Null,
             })]
         }
         "textDocument/completion" => {
             let (text, line, col) = position(st, &params);
-            vec![reply(json!(completion(&text, line, col)))]
+            let base = doc_dir(&params);
+            match crate::lsp_robot::completion(&text, line, col, base.as_deref()) {
+                Some(items) => vec![reply(json!(items))],
+                None => vec![reply(json!(completion(&text, line, col)))],
+            }
         }
         "textDocument/documentSymbol" => {
             let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
@@ -97,6 +103,13 @@ pub fn handle(st: &mut State, msg: &J) -> Vec<J> {
                 .unwrap_or("")
                 .to_string();
             let (text, line, col) = position(st, &params);
+            if let Some((file, l, c, len)) =
+                crate::lsp_robot::definition(&text, line, col, doc_dir(&params).as_deref())
+            {
+                return vec![reply(
+                    json!({"uri": crate::lsp_robot::path_uri(&file), "range": range(l, c, len)}),
+                )];
+            }
             vec![reply(match definition(&text, line, col) {
                 Some((l, c, len)) => json!({"uri": uri, "range": range(l, c, len)}),
                 None => J::Null,
@@ -129,7 +142,16 @@ fn range(line: usize, col: usize, len: usize) -> J {
 
 fn publish(st: &State, uri: &str) -> J {
     let text = st.docs.get(uri).cloned().unwrap_or_default();
-    json!({"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": {"uri": uri, "diagnostics": diagnostics(&text)}})
+    let mut d = diagnostics(&text);
+    let base = crate::lsp_robot::uri_path(uri).and_then(|p| p.parent().map(|x| x.to_path_buf()));
+    d.extend(crate::lsp_robot::diagnostics(&text, base.as_deref()));
+    json!({"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": {"uri": uri, "diagnostics": d}})
+}
+
+/// Directory of the document a request is about (for resolving model files).
+fn doc_dir(params: &J) -> Option<std::path::PathBuf> {
+    crate::lsp_robot::uri_path(params["textDocument"]["uri"].as_str()?)
+        .and_then(|p| p.parent().map(|x| x.to_path_buf()))
 }
 
 // ---------------------------------------------------------------------------- diagnostics
@@ -418,6 +440,11 @@ fn defined_names(toks: &[Token]) -> HashSet<String> {
         }
     }
     d
+}
+
+/// Closest name within a small edit distance (for "did you mean" hints).
+pub(crate) fn suggest_name<'a>(name: &str, pool: &[&'a str]) -> Option<&'a str> {
+    suggest(name, pool)
 }
 
 fn suggest<'a>(name: &str, pool: &[&'a str]) -> Option<&'a str> {

@@ -101,6 +101,33 @@ scene time warnings`. `info` reports `"protocol": 2`. `std/mujoco` asks a server
 `capabilities` and falls back to the protocol-1 subset when it gets no answer. Any engine can join
 by implementing the protocol-1 methods, which is how Genesis or Gazebo bridges plug in.
 
+## Editor support (LSP)
+
+`tulpa lsp` reads the models a program loads: string literals ending in `.xml`, `.mjcf` or
+`.urdf`, resolved against the file's folder, the project root and the working directory. It
+uses them for:
+
+- **Diagnostics.**
+  - `.joint("…")`, `.actuator("…")`, `.sensor("…")`, `.body("…")` and `jacobian(site: …)`
+    names that the model doesn't define are reported, with a "did you mean" suggestion.
+  - So are model files that can't be found.
+  - So are model problems: empty joint ranges or control ranges, `ctrllimited` without a
+    `ctrlrange`, and actuators driving joints that don't exist.
+- **Completion.** Inside `.joint("`, `.actuator("`, `.sensor("`, `.body("` and `site: "`, it
+  offers the model's names, each with its type, range and target.
+- **Hover.** A name shows its joint type, unit and range, or its actuator target, gear and
+  control range, plus the line of the model file it comes from. A model path shows a summary of
+  the model. Handle methods show their physical units: `pos()` is `[rad]` or `[m]`, `time()` is
+  `[s]`, and so on.
+- **Go to definition.** Jumps from a name to its element in the MJCF or URDF file.
+
+.RAV IDE adds a **Robotics** panel and menu:
+- **Model:** a tree of joints, actuators, sensors, bodies and sites, plus **Validate**.
+- **Control:** sliders for joints and actuators.
+- **Physics:** timestep, gravity, integrator and solver iterations.
+- **Record:** trajectory recording with replay and CSV export, and exact snapshots.
+- **Experiments:** a browser for `rl.Experiment` runs, with metric plots.
+
 ## Platform notes
 
 | Platform | native | cosim |

@@ -22,6 +22,7 @@ pub mod link_sec;
 pub mod llvm;
 pub mod lower;
 pub mod lsp;
+pub mod lsp_robot;
 pub mod mujoco;
 pub mod native;
 pub mod nn;
