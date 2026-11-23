@@ -823,11 +823,18 @@ static void handle_v1(LNode *n, LAddr from_addr, const uint8_t *data, size_t len
  * refused for sending after 180 s. Plaintext v1 packets are dropped (no downgrade). The
  * primitives come from crypto.c (Monocypher and the BLAKE2 reference code). */
 
-extern const uint8_t tulpa_link_identity[32]
+/* The provisioned identity (`tulpa build --link-identity`): the program object defines it; this
+ * weak, all-zero definition stands in otherwise. A weak definition, unlike a weak reference,
+ * links the same way on ELF and Mach-O. */
 #if defined(__GNUC__) || defined(__clang__)
-    __attribute__((weak))
+__attribute__((weak))
 #endif
-    ;
+const uint8_t tulpa_link_identity[32] = {0};
+static bool provisioned_identity(void) {
+    volatile uint8_t any = 0; /* read the bytes at run time: the linker may have replaced them */
+    for (int i = 0; i < 32; i++) any |= ((const volatile uint8_t *)tulpa_link_identity)[i];
+    return any != 0;
+}
 
 enum { TL_BEACON = 32, TL_HS1, TL_HS2, TL_HS3, TL_SEALED };
 #define TS_MAX 12
@@ -1501,7 +1508,7 @@ static void sec_setup(LNode *n, int argc, TV *argv) {
     if (!tulpa_hal_random) fail("link: this board's HAL has no tulpa_hal_random(); secure nodes need a random source");
     TV idv;
     bool have_path = opt(argc, argv, 1, "identity", &idv) && idv.t == T_STR;
-    if (!have_path && tulpa_link_identity) {
+    if (!have_path && provisioned_identity()) {
         memcpy(s->priv, tulpa_link_identity, 32);
         crypto_x25519_public_key(s->pub, s->priv);
         snprintf(s->source, sizeof s->source, "provisioned (tulpa build --link-identity)");
