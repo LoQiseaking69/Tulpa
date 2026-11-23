@@ -1509,7 +1509,8 @@ static void sec_setup(LNode *n, int argc, TV *argv) {
     TV idv;
     bool have_path = opt(argc, argv, 1, "identity", &idv) && idv.t == T_STR;
     if (!have_path && provisioned_identity()) {
-        memcpy(s->priv, tulpa_link_identity, 32);
+        /* volatile: some compilers (clang 14) fold reads of a weak const to its zero initializer */
+        for (int i = 0; i < 32; i++) s->priv[i] = ((const volatile uint8_t *)tulpa_link_identity)[i];
         crypto_x25519_public_key(s->pub, s->priv);
         snprintf(s->source, sizeof s->source, "provisioned (tulpa build --link-identity)");
     } else {
