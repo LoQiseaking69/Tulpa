@@ -337,6 +337,6 @@ which runs on the simulator and on a Pico unchanged.
 
 - Statically compiled firmware has no node; a firmware program that imports `std/link` runs on
   the Tulpa VM (see below).
-- Encryption is host-only for now: firmware nodes speak plaintext Link v1 (see
-  [Firmware and migration](#firmware-and-migration)).
+- Firmware nodes encrypt with ChaCha20-Poly1305 only (AES-GCM is host-only), and a board needs
+  its identity provisioned at build time (see [Firmware](#firmware)).
 - A datagram carries one message, so a message has to fit in 64 KiB.
