@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.hermitech.tulpafield.AppViewModel
 import dev.hermitech.tulpafield.BuildConfig
+import dev.hermitech.tulpafield.core.LinkIdentity
 import dev.hermitech.tulpafield.core.MachineGraph
 import dev.hermitech.tulpafield.core.SensorKind
 import dev.hermitech.tulpafield.core.TulpaNative
@@ -366,6 +368,35 @@ fun SettingsScreen(vm: AppViewModel) {
             var remote by remember { mutableStateOf(p.remoteCosim) }
             OutlinedTextField(remote, { remote = it; vm.settings.update { s -> s.copy(remoteCosim = it.trim()) } }, singleLine = true,
                 label = { Text("Remote simulator (blank = on device)") }, placeholder = { Text("192.168.1.20:7300") }, modifier = Modifier.fillMaxWidth())
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            Text("Tulpa Link identity", style = MaterialTheme.typography.titleSmall, color = TF.Violet)
+            Text("Secure std/link nodes on this phone authenticate with this key. Its private half is stored wrapped by the Android Keystore and never leaves the device. Give the public key to peers that should trust this phone (tulpa link trust <key>).", color = TF.Dim, fontSize = 13.sp)
+            val ctx = LocalContext.current
+            val clip = LocalClipboardManager.current
+            var linkKey by remember { mutableStateOf(LinkIdentity.publicKey) }
+            var linkErr by remember { mutableStateOf(LinkIdentity.error) }
+            var confirmRotate by remember { mutableStateOf(false) }
+            if (linkKey.isNotEmpty()) {
+                SelectionContainer { Text(linkKey, fontFamily = TF.Mono, fontSize = 12.sp, color = TF.Cyan) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { clip.setText(AnnotatedString(linkKey)); vm.toast("Public key copied") }) { Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Copy") }
+                    TextButton(onClick = { confirmRotate = true }) { Icon(Icons.Default.Autorenew, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Rotate…") }
+                }
+            } else {
+                Text("No identity: ${linkErr ?: "unknown error"}", color = TF.Err, fontSize = 13.sp)
+                TextButton(onClick = { confirmRotate = true }) { Text("Create a new identity") }
+            }
+            if (confirmRotate) AlertDialog(
+                onDismissRequest = { confirmRotate = false },
+                title = { Text("Rotate the Link identity?") },
+                text = { Text("This phone gets a new key. Peers that trusted the old one will refuse it until they trust the new key.") },
+                confirmButton = { TextButton(onClick = {
+                    confirmRotate = false
+                    LinkIdentity.rotate(ctx)
+                    linkKey = LinkIdentity.publicKey; linkErr = LinkIdentity.error
+                }) { Text("Rotate") } },
+                dismissButton = { TextButton(onClick = { confirmRotate = false }) { Text("Cancel") } },
+            )
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Text("About", style = MaterialTheme.typography.titleSmall, color = TF.Violet)
             Text("Tulpa Field ${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.SemiBold)

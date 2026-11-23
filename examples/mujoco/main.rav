@@ -1,0 +1,39 @@
+# Swing-up and hold of a torque-limited pendulum with std/mujoco.
+#
+#   cargo run --release --features mujoco -- examples/mujoco/main.rav       # native MuJoCo
+#   ravide-cli run examples/mujoco/main.rav --model examples/mujoco/pendulum.xml   # .RAV IDE (cosim)
+#
+# The motor (±2 N·m) is too weak to lift the pole straight up, so the controller pumps energy
+# first, then catches the pole near the top with a PD law.
+import "std/mujoco" as mj
+
+let sim = mj.open("pendulum.xml")      # relative to this file (or the working directory)
+let hinge = sim.joint("hinge")
+let motor = sim.actuator("torque")
+let rec = mj.Recorder()
+sim.reset(-1)                                   # hanging, at rest
+
+fn wrap(a) { atan2(sin(a), cos(a)) }            # angle error into -π..π
+
+const m = 1.0
+const L = 0.5
+const g = 9.81
+let target = m * g * L                          # potential energy at the top: COM rises by L
+
+while sim.time() < 10[s] {
+    let q = hinge.pos() / 1[rad]
+    let w = hinge.vel() / 1[rad/s]
+    let err = wrap(q - PI)
+    if abs(err) < 0.4 {
+        motor.command(-30.0 * err - 3.0 * w)    # catch and hold upright
+    } else {
+        let I = m * L * L / 3
+        let energy = 0.5 * I * w * w + m * g * L / 2 * (1 - cos(q))
+        motor.command(if w * (target - energy) >= 0 { 2.0 } else { -2.0 })   # pump energy
+    }
+    sim.step(5)
+    rec.record({"t": sim.time(), "angle_deg": hinge.pos().in("deg"), "torque": motor.commanded()})
+}
+
+print(f"after {sim.time()}: angle {round(wrap(hinge.pos() / 1[rad]) * 180 / PI, 1)} deg from down, {motor.saturations} saturated commands")
+rec.csv("pendulum_run.csv")

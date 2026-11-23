@@ -1,6 +1,6 @@
 [package]
 name = "tulpa"
-version = "3.5.0"
+version = "3.6.0"
 edition = "2021"
 description = "Tulpa: a Python-flavoured, Rust-powered scripting language for device integration and robotics"
 license = "BUSL-1.1"
@@ -14,7 +14,7 @@ path = "src/lib.rs"
 name = "tulpa"
 path = "src/main.rs"
 
-[target.'cfg(target_os = "linux")'.dependencies]
+[target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [profile.release]
@@ -22,4 +22,20 @@ lto = true
 codegen-units = 1
 
 [dependencies]
+ring = "0.17"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 serde_json = "1"
+snow = { version = "0.9", default-features = false, features = ["default-resolver"] }
+webpki-roots = "0.26"
+
+[build-dependencies]
+cc = { version = "1", optional = true }
+
+[features]
+default = []
+# Native MuJoCo (`mujoco::`): needs MuJoCo headers + library (MUJOCO_DIR or `pip install mujoco`).
+mujoco = ["dep:cc"]
+
+[dev-dependencies]
+rcgen = "0.13"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

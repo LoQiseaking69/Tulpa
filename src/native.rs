@@ -21,6 +21,7 @@ pub const DYN_C: &str = concat!(
     include_str!("../runtime/dyn/builtins.c"),
     include_str!("../runtime/dyn/methods.c"),
     include_str!("../runtime/dyn/devices.c"),
+    include_str!("../runtime/dyn/crypto.c"),
     include_str!("../runtime/dyn/link.c"),
     include_str!("../runtime/dyn/stdx.c"),
     include_str!("../runtime/dyn/table.c"),
@@ -391,10 +392,7 @@ fn collect(
         if names.is_empty() {
             aliases.push(match alias {
                 Some(a) => a.clone(),
-                None => file
-                    .file_stem()
-                    .map(|s| s.to_string_lossy().to_string())
-                    .unwrap_or_default(),
+                None => crate::stdx_path::binding(path, &file),
             });
         }
         let canon = file.canonicalize().unwrap_or(file.clone());

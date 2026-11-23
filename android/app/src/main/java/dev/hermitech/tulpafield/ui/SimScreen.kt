@@ -64,6 +64,7 @@ fun SimScreen(vm: AppViewModel, menu: @Composable () -> Unit) {
                 }
             },
             actions = {
+                IconButton(onClick = { vm.go(Screen.Robotics) }, enabled = st.model != null) { Icon(Icons.Default.PrecisionManufacturing, "Robotics") }
                 IconButton(onClick = { infoSheet = true }, enabled = st.model != null) { Icon(Icons.Default.Info, "Model info") }
                 IconButton(onClick = { picker = true }) { Icon(Icons.Default.ViewInAr, "Choose model") }
                 menu()

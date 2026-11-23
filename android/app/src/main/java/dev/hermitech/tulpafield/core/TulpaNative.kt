@@ -38,6 +38,12 @@ object TulpaNative {
     /** play | pause | reset | realtime(arg) | push(arg = direction in degrees). "" on success. */
     @JvmStatic external fun simControl(handle: Long, cmd: String, arg: Double): String
     @JvmStatic external fun simVersion(): String
+    /** One co-simulation protocol request (get, set, state, restore, option, set_option, ...): `{"result"}` or `{"error"}`. */
+    @JvmStatic external fun simCall(handle: Long, method: String, params: String?): String
+    /** `{problems, joints, actuators, sensors, bodies, sites}` for an MJCF/URDF file. */
+    @JvmStatic external fun modelCheck(path: String): String
+    /** Installs the Tulpa Link identity (32-byte private key); returns its public key in hex, or "". */
+    @JvmStatic external fun linkSetIdentity(key: ByteArray): String
     /** Sets (or with null, removes) a process environment variable, e.g. TULPA_COSIM. */
     @JvmStatic external fun setEnv(name: String, value: String?)
 

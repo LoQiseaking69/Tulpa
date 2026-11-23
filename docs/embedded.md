@@ -182,8 +182,11 @@ Other differences from the interpreter:
 - `I2C::scan()` returns an empty list on the simulated board.
 
 **Tulpa Link.** The VM contains a full Tulpa Link node (discovery, typed topics, reliable and
-latched delivery, services, parameters), so `import "std/link"` works in firmware. See
-[Tulpa Link on a microcontroller](link.md#on-a-microcontroller).
+latched delivery, services, parameters), so `import "std/link"` works in firmware. Nodes on UDP
+and UART are encrypted end to end, like host nodes: the board's identity is provisioned with
+`tulpa build --link-identity <key file>`, and `tulpa_hal_random()` in the HAL port supplies the
+ephemeral keys. See [Tulpa Link on a microcontroller](link.md#on-a-microcontroller) and
+[Firmware](link.md#firmware).
 
 ## The whole language in one executable
 

@@ -31,7 +31,7 @@ import org.json.JSONObject
 import java.io.File
 import kotlin.coroutines.resume
 
-enum class Screen { Home, Projects, Code, Run, Sim, Repl, Learn, Sensors, Machines, Verify, Bytecode, Settings }
+enum class Screen { Home, Projects, Code, Run, Sim, Repl, Learn, Sensors, Machines, Verify, Bytecode, Settings, Robotics }
 
 data class EditorState(
     val project: File? = null,

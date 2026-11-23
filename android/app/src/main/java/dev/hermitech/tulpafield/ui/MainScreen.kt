@@ -70,6 +70,7 @@ fun MainScreen(vm: AppViewModel, onImport: () -> Unit, onExit: () -> Unit) {
                 Screen.Verify -> VerifyScreen(vm)
                 Screen.Bytecode -> BytecodeScreen(vm)
                 Screen.Settings -> SettingsScreen(vm)
+                Screen.Robotics -> RoboticsScreen(vm)
             }
         }
     }

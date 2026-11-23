@@ -1553,10 +1553,7 @@ impl Interpreter {
         if names.is_empty() {
             let name = match alias {
                 Some(a) => a.to_string(),
-                None => canon
-                    .file_stem()
-                    .map(|s| s.to_string_lossy().to_string())
-                    .unwrap_or_else(|| "module".into()),
+                None => crate::stdx_path::binding(path, &canon),
             };
             define(env, &name, module);
         } else {

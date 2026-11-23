@@ -1,0 +1,427 @@
+# std/gym — environments for reinforcement learning.
+#
+#   import "std/gym"
+#   let env = gym.MujocoEnv(model: "hopper.xml", envs: 8,
+#       reward: gym.Reward([
+#           ["forward", 1.0,   |e, i, a| e.qvel(i)[0]],
+#           ["alive",   1.0,   |e, i, a| 1.0],
+#           ["effort", -0.001, |e, i, a| a.map(|x| x * x).sum()],
+#       ]),
+#       done: |e, i| e.qpos(i)[1] < 0.7,
+#       randomizer: gym.Randomizer([{"field": "body_mass", "scale": [0.8, 1.2]},
+#                                   {"field": "geom_friction", "scale": [0.6, 1.4]}]),
+#       obs_noise: 0.01, action_delay: 1)
+#
+# Every environment here speaks the *vector* protocol the trainers in std/rl use:
+#   num_envs, obs_dim, act_dim (or n_actions), reset_all() -> [obs], step([action]) ->
+#   {obs, rewards, dones, truncated, infos}, with finished environments reset automatically
+#   (the final observation of an episode is in infos[i].final_obs).
+# Single environments (reset() / step(action)) are vectorised with gym.VecEnv(make, n).
+
+import "std/mujoco"
+
+# ---------------------------------------------------------------- spaces
+
+struct Box {
+    low = []
+    high = []
+    fn dim(self) { len(self.low) }
+    fn sample(self) { range(0, len(self.low)).map(|i| self.low[i] + nn::uniform() * (self.high[i] - self.low[i])) }
+    fn clip(self, x) { range(0, len(x)).map(|i| clamp(x[i], self.low[i], self.high[i])) }
+    # [-1, 1] (policy space) -> [low, high]
+    fn scale(self, a) { range(0, len(a)).map(|i| self.low[i] + (clamp(a[i], -1.0, 1.0) + 1.0) * 0.5 * (self.high[i] - self.low[i])) }
+    fn contains(self, x) { len(x) == len(self.low) and all(range(0, len(x)).map(|i| x[i] >= self.low[i] and x[i] <= self.high[i])) }
+}
+
+struct Discrete {
+    n: int
+    fn sample(self) { min(self.n - 1, int(nn::uniform() * self.n)) }
+    fn contains(self, x) { type(x) == "int" and x >= 0 and x < self.n }
+}
+
+# ---------------------------------------------------------------- reward authoring
+
+# Weighted sum of named terms; each term is [name, weight, fn(env, i, action) -> float].
+# The per-term breakdown is reported in infos[i].reward_terms, so you can see which term drives
+# learning (and the trainer logs episode means per term).
+struct Reward {
+    terms = []
+    fn eval(self, env, i, action) {
+        let total = 0.0
+        let parts = {}
+        for t in self.terms {
+            let v = float(t[2](env, i, action)) * t[1]
+            parts[t[0]] = v
+            total += v
+        }
+        [total, parts]
+    }
+}
+
+# ---------------------------------------------------------------- domain randomisation
+
+# Rules, applied at every reset (per environment):
+#   {"field": "body_mass", "scale": [0.8, 1.2]}        multiply the nominal value (per element)
+#   {"field": "dof_damping", "add": [-0.01, 0.01]}      add uniform noise
+#   {"field": "geom_friction", "scale": [0.5, 1.5], "same": true}   one factor for every element
+#   {"gravity": [[-0.3, 0.3], [-0.3, 0.3], [-0.5, 0.5]]} offsets on the nominal gravity vector
+struct Randomizer {
+    rules = []
+    nominal = {}
+    fn _u(self, r) { r[0] + nn::uniform() * (r[1] - r[0]) }
+    fn apply(self, sim, key) {
+        for k in 0..len(self.rules) {
+            let rule = self.rules[k]
+            if "gravity" in rule {
+                let nk = f"{key}:gravity"
+                if not (nk in self.nominal) { self.nominal[nk] = sim.physics().gravity.map(|g| g.si()) }
+                let g0 = self.nominal[nk]
+                sim.configure(gravity: range(0, 3).map(|d| g0[d] + self._u(rule.gravity[d])))
+                continue
+            }
+            let name = rule.field
+            let nk = f"{key}:{name}"
+            if not (nk in self.nominal) { self.nominal[nk] = sim.field(name) }
+            let v0 = self.nominal[nk]
+            let same = rule.get("same", false)
+            let shared = if "scale" in rule { self._u(rule.scale) } else { self._u(rule.add) }
+            let v = range(0, len(v0)).map(|j| {
+                let r = if same { shared } else if "scale" in rule { self._u(rule.scale) } else { self._u(rule.add) }
+                if "scale" in rule { v0[j] * r } else { v0[j] + r }
+            })
+            sim.set_field(name, v)
+        }
+        if sim._native() { sim.h.set_const() }
+    }
+}
+
+# ---------------------------------------------------------------- curriculum
+
+# Stages: [{name, params: {...}, until: fn(stats) -> bool}]. The environment exposes the current
+# stage's params as env.params; the trainer calls update(stats) after each evaluation and the
+# curriculum advances when `until` holds. stats = {mean_return, success_rate, episodes, steps}.
+struct Curriculum {
+    stages = []
+    index: int = 0
+    history = []
+    fn current(self) { self.stages[self.index] }
+    fn params(self) { self.current().get("params", {}) }
+    fn done(self) { self.index >= len(self.stages) - 1 }
+    fn update(self, stats) {
+        let st = self.current()
+        if not self.done() and st.get("until", nil) != nil and st.until(stats) {
+            self.history.push({"stage": st.get("name", f"stage{self.index}"), "steps": stats.get("steps", 0)})
+            self.index += 1
+            return true
+        }
+        false
+    }
+}
+
+# ---------------------------------------------------------------- MuJoCo environments
+
+struct MujocoEnv {
+    model: str
+    envs: int = 1
+    backend = "auto"
+    frame_skip: int = 5
+    max_steps: int = 1000
+    obs = nil              # fn(env, i) -> [float]; default qpos ++ qvel
+    reward = nil           # gym.Reward or fn(env, i, action) -> float
+    done = nil             # fn(env, i) -> bool (termination, not time limit)
+    on_reset = nil         # fn(env, i) after the model reset (custom initial states)
+    reset_key = nil        # keyframe for resets
+    reset_noise: float = 0.01
+    randomizer = nil
+    curriculum = nil
+    obs_noise: float = 0.0     # Gaussian, std in observation units
+    action_noise: float = 0.0  # Gaussian, in normalised action units
+    action_delay: int = 0      # control steps of latency
+    params = {}
+    sims = []
+    steps = []
+    queues = []
+    num_envs: int = 0
+    obs_dim: int = 0
+    act_dim: int = 0
+    act_space = nil
+    seed_base: int = 0
+
+    fn init(self) {
+        # one model per environment when randomising, so each episode gets its own physics
+        if self.randomizer != nil and self.envs > 1 {
+            for k in 0..self.envs { self.sims.push(mujoco.open(self.model, backend: self.backend, envs: 1)) }
+        } else {
+            self.sims.push(mujoco.open(self.model, backend: self.backend, envs: self.envs))
+        }
+        self.num_envs = self.envs
+        let acts = self.sims[0].info().actuators
+        self.act_dim = len(acts)
+        self.act_space = Box(low: acts.map(|a| a.ctrlrange[0]), high: acts.map(|a| a.ctrlrange[1]))
+        for k in 0..self.envs { self.steps.push(0); self.queues.push([]) }
+        self.reset_all()
+        self.obs_dim = len(self._obs(0))
+    }
+
+    # [sim, env index inside that sim] for environment i
+    fn at(self, i) { if len(self.sims) > 1 { [self.sims[i], 0] } else { [self.sims[0], i] } }
+    fn sim(self, i) { self.at(i)[0] }
+    fn qpos(self, i) { let s = self.at(i); s[0].qpos(s[1]) }
+    fn qvel(self, i) { let s = self.at(i); s[0].qvel(s[1]) }
+    fn observe(self, i) { let s = self.at(i); s[0].observe(s[1]) }
+    fn sensor(self, i, name) { self.observe(i).sensors[name] }
+    fn body_pos(self, i, name) { self.observe(i).bodies[name] }
+    fn time(self, i) { let s = self.at(i); s[0].time(s[1]).si() }
+
+    fn _obs(self, i) {
+        let o = if self.obs != nil { self.obs(self, i) } else { self.qpos(i) + self.qvel(i) }
+        if self.obs_noise > 0 { o = o.map(|x| x + nn::gauss(0.0, self.obs_noise)) }
+        o
+    }
+
+    fn reset(self, i) {
+        let s = self.at(i)
+        let sim = s[0]
+        let e = s[1]
+        if self.curriculum != nil { self.params = self.curriculum.params() }
+        if self.randomizer != nil { self.randomizer.apply(sim, f"m{i}") }
+        sim.reset(self.reset_key, e)
+        if self.reset_noise > 0 {
+            sim.set_state(sim.qpos(e).map(|x| x + nn::gauss(0.0, self.reset_noise)),
+                          sim.qvel(e).map(|x| x + nn::gauss(0.0, self.reset_noise)), e)
+        }
+        if self.on_reset != nil { self.on_reset(self, i) }
+        self.steps[i] = 0
+        self.queues[i] = []
+        self._obs(i)
+    }
+    fn reset_all(self) { range(0, self.num_envs).map(|i| self.reset(i)) }
+
+    fn _apply(self, i, a) {
+        # policy space [-1, 1] -> actuator control range; noise and latency for sim-to-real
+        let u = a
+        if self.action_noise > 0 { u = u.map(|x| x + nn::gauss(0.0, self.action_noise)) }
+        if self.action_delay > 0 {
+            self.queues[i].push(u)
+            u = if len(self.queues[i]) > self.action_delay { self.queues[i].pop(0) } else { [0.0; self.act_dim] }
+        }
+        let c = self.act_space.scale(u)
+        let s = self.at(i)
+        let staged = s[0]._ctrl(s[1])
+        for k in 0..self.act_dim { staged[k] = c[k] }
+    }
+
+    fn step(self, actions) {
+        for i in 0..self.num_envs { self._apply(i, actions[i]) }
+        if len(self.sims) == 1 and self.num_envs > 1 { self.sims[0].step_all(self.frame_skip) }
+        else { for i in 0..self.num_envs { let s = self.at(i); s[0].step(self.frame_skip, s[1]) } }
+        let out = {"obs": [], "rewards": [], "dones": [], "truncated": [], "infos": []}
+        for i in 0..self.num_envs {
+            self.steps[i] += 1
+            let r = 0.0
+            let info = {}
+            if self.reward != nil {
+                if type(self.reward) == "fn" { r = float(self.reward(self, i, actions[i])) }
+                else { let rr = self.reward.eval(self, i, actions[i]); r = rr[0]; info.reward_terms = rr[1] }
+            }
+            let term = self.done != nil and self.done(self, i)
+            let unstable = self.sim(i).warnings() > 0 and self.qpos(i).any(|x| not (x == x))
+            let trunc = not term and self.steps[i] >= self.max_steps
+            let o = self._obs(i)
+            if term or trunc or unstable {
+                info.final_obs = o
+                o = self.reset(i)
+            }
+            out.obs.push(o); out.rewards.push(r); out.dones.push(term or unstable); out.truncated.push(trunc); out.infos.push(info)
+        }
+        out
+    }
+}
+
+# ---------------------------------------------------------------- vectorising single environments
+
+struct VecEnv {
+    make = nil            # fn(k) -> single env (reset() / step(action) -> {obs, reward, done, truncated?})
+    n: int = 1
+    envs = []
+    num_envs: int = 0
+    obs_dim: int = 0
+    act_dim: int = 0
+    n_actions: int = 0
+    act_space = nil
+    fn init(self) {
+        for k in 0..self.n { self.envs.push(self.make(k)) }
+        self.num_envs = self.n
+        let e = self.envs[0]
+        self.obs_dim = e.obs_dim
+        self.act_dim = e.act_dim
+        self.n_actions = e.n_actions
+        self.act_space = e.act_space
+    }
+    fn reset_all(self) { self.envs.map(|e| e.reset()) }
+    fn step(self, actions) {
+        let out = {"obs": [], "rewards": [], "dones": [], "truncated": [], "infos": []}
+        for i in 0..self.num_envs {
+            let r = self.envs[i].step(actions[i])
+            let info = r.get("info", {})
+            let o = r.obs
+            let trunc = r.get("truncated", false)
+            if r.done or trunc { info.final_obs = o; o = self.envs[i].reset() }
+            out.obs.push(o); out.rewards.push(r.reward); out.dones.push(r.done); out.truncated.push(trunc); out.infos.push(info)
+        }
+        out
+    }
+}
+
+# ---------------------------------------------------------------- analytic environments
+#
+# Small physics problems with closed-form dynamics: fast, deterministic under nn::seed, and
+# runnable everywhere (no MuJoCo build), so algorithms can be tested and compared quickly.
+
+# Torque-limited pendulum swing-up (continuous actions in [-1, 1] -> ±2 N·m).
+struct PendulumEnv {
+    max_steps: int = 200
+    dt: float = 0.05
+    th: float = 0.0
+    thdot: float = 0.0
+    t: int = 0
+    obs_dim: int = 3
+    act_dim: int = 1
+    n_actions: int = 0
+    act_space = nil
+    fn init(self) { self.act_space = Box(low: [-2.0], high: [2.0]) }
+    fn _obs(self) { [cos(self.th), sin(self.th), self.thdot / 8.0] }
+    fn reset(self) {
+        self.th = (nn::uniform() * 2.0 - 1.0) * PI
+        self.thdot = nn::uniform() * 2.0 - 1.0
+        self.t = 0
+        self._obs()
+    }
+    fn step(self, a) {
+        let u = clamp(a[0], -1.0, 1.0) * 2.0
+        let ang = atan2(sin(self.th), cos(self.th))
+        let cost = ang * ang + 0.1 * self.thdot * self.thdot + 0.001 * u * u
+        self.thdot = clamp(self.thdot + (3.0 * 10.0 / 2.0 * sin(self.th) + 3.0 * u) * self.dt, -8.0, 8.0)
+        self.th += self.thdot * self.dt
+        self.t += 1
+        {"obs": self._obs(), "reward": -cost, "done": false, "truncated": self.t >= self.max_steps}
+    }
+}
+
+# Classic cart-pole balancing with two discrete actions (push left / right).
+struct CartPoleEnv {
+    max_steps: int = 200
+    x: float = 0.0
+    xd: float = 0.0
+    th: float = 0.0
+    thd: float = 0.0
+    t: int = 0
+    obs_dim: int = 4
+    act_dim: int = 0
+    n_actions: int = 2
+    act_space = nil
+    fn init(self) { self.act_space = Discrete(n: 2) }
+    fn _obs(self) { [self.x, self.xd, self.th, self.thd] }
+    fn reset(self) {
+        self.x = (nn::uniform() - 0.5) * 0.1; self.xd = (nn::uniform() - 0.5) * 0.1
+        self.th = (nn::uniform() - 0.5) * 0.1; self.thd = (nn::uniform() - 0.5) * 0.1
+        self.t = 0
+        self._obs()
+    }
+    fn step(self, a) {
+        let f = if a == 1 { 10.0 } else { -10.0 }
+        let ct = cos(self.th)
+        let st = sin(self.th)
+        let temp = (f + 0.05 * self.thd * self.thd * st) / 1.1
+        let thacc = (9.8 * st - ct * temp) / (0.5 * (4.0 / 3.0 - 0.1 * ct * ct / 1.1))
+        let xacc = temp - 0.05 * thacc * ct / 1.1
+        self.x += 0.02 * self.xd; self.xd += 0.02 * xacc
+        self.th += 0.02 * self.thd; self.thd += 0.02 * thacc
+        self.t += 1
+        let fell = abs(self.x) > 2.4 or abs(self.th) > 0.2095
+        {"obs": self._obs(), "reward": 1.0, "done": fell, "truncated": not fell and self.t >= self.max_steps}
+    }
+}
+
+# ---------------------------------------------------------------- MJX (batched, accelerator)
+
+# MuJoCo XLA environments: all `envs` copies are stepped in one jit-compiled, vmapped call in a
+# JAX worker (GPU/TPU when JAX has one, else CPU). Same task functions and vector protocol as
+# MujocoEnv; e.qpos(i) / e.qvel(i) read the batched state. Needs `pip install mujoco-mjx`.
+# Not supported here: per-environment domain randomisation, sensors and body queries (use
+# MujocoEnv for those), and models with features MJX doesn't implement.
+struct MjxEnv {
+    model: str
+    envs: int = 64
+    frame_skip: int = 5
+    max_steps: int = 1000
+    obs = nil
+    reward = nil
+    done = nil
+    reset_noise: float = 0.01
+    seed: int = 0
+    python: str = "python3"
+    engine: str = "mjx"
+    device: str = ""
+    worker = nil
+    st = nil
+    steps = []
+    num_envs: int = 0
+    obs_dim: int = 0
+    act_dim: int = 0
+    act_space = nil
+    fn init(self) {
+        if not (self.engine in ["mjx", "warp"]) { error(f"MjxEnv: engine must be \"mjx\" or \"warp\", got '{self.engine}'") }
+        let req = {"op": "mjx_init", "model": self.model, "envs": self.envs, "frame_skip": self.frame_skip,
+                   "seed": self.seed, "reset_noise": self.reset_noise, "engine": self.engine}
+        if self.device != "" { req["device"] = self.device }
+        self.worker = proc::start(self.python, [nn::python_backend(), if self.engine == "warp" { "warp" } else { "jax" }], {"interactive": true})
+        self.st = self._call(req)
+        self.device = self.st.device
+        self.num_envs = self.envs
+        self.act_dim = self.st.nu
+        self.act_space = Box(low: self.st.ctrlrange.map(|r| r[0]), high: self.st.ctrlrange.map(|r| r[1]))
+        self.steps = [0; self.envs]
+        self.obs_dim = len(self._obs(0))
+    }
+    fn _call(self, req) {
+        self.worker.send(req)
+        let r = self.worker.recv(600[s])
+        if r == nil { error(f"MjxEnv: the JAX worker stopped: {self.worker.read_stderr()}") }
+        if "error" in r { error(f"MjxEnv: {r.error}") }
+        r
+    }
+    fn qpos(self, i) { self.st.qpos[i] }
+    fn qvel(self, i) { self.st.qvel[i] }
+    fn time(self, i) { self.st.time[i] }
+    fn _obs(self, i) { if self.obs != nil { self.obs(self, i) } else { self.qpos(i) + self.qvel(i) } }
+    fn reset_all(self) {
+        self.st = self._call({"op": "mjx_reset"})
+        self.steps = [0; self.envs]
+        range(0, self.envs).map(|i| self._obs(i))
+    }
+    fn step(self, actions) {
+        self.st = self._call({"op": "mjx_step", "ctrl": actions.map(|a| self.act_space.scale(a))})
+        let out = {"obs": [], "rewards": [], "dones": [], "truncated": [], "infos": []}
+        let ends = []
+        for i in 0..self.envs {
+            self.steps[i] += 1
+            let r = 0.0
+            let info = {}
+            if self.reward != nil {
+                if type(self.reward) == "fn" { r = float(self.reward(self, i, actions[i])) }
+                else { let rr = self.reward.eval(self, i, actions[i]); r = rr[0]; info.reward_terms = rr[1] }
+            }
+            let term = self.done != nil and self.done(self, i)
+            let trunc = not term and self.steps[i] >= self.max_steps
+            if term or trunc { info.final_obs = self._obs(i); ends.push(i) }
+            out.obs.push(self._obs(i)); out.rewards.push(r); out.dones.push(term); out.truncated.push(trunc); out.infos.push(info)
+        }
+        if len(ends) > 0 {
+            self.st = self._call({"op": "mjx_reset", "indices": ends})
+            for i in ends { self.steps[i] = 0; out.obs[i] = self._obs(i) }
+        }
+        out
+    }
+    fn close(self) { if self.worker != nil { self.worker.shutdown(2[s]); self.worker = nil } }
+}

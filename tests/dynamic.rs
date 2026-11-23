@@ -209,7 +209,7 @@ fn firmware_link_node_talks_to_a_host_node_over_udp() {
         &board,
         format!(
             r#"import "std/link" as link
-let n = link.node("board", domain: {domain}, transport: "udp")
+let n = link.node("board", domain: {domain}, transport: "udp", security: "off")
 let temp = n.advertise("/board/temp", "[K]", reliable: true)
 n.serve("/board/double", |x| x * 2)
 let cmds = []
@@ -230,7 +230,7 @@ n.close()
         &host,
         format!(
             r#"import "std/link" as link
-let n = link.node("host", domain: {domain}, transport: "udp")
+let n = link.node("host", domain: {domain}, transport: "udp", security: "off")   # plaintext Link v1 on both sides
 let temps = []
 n.subscribe("/board/temp", "[K]", |v, m| temps.push(v), reliable: true)
 let cmd = n.advertise("/host/cmd", "str")
@@ -315,7 +315,7 @@ fn uart_link_node_reaches_the_network_through_the_bridge() {
         &board,
         format!(
             r#"import "std/link" as link
-let n = link.node("mcu", domain: {domain}, transport: "uart", port: "{a_name}")
+let n = link.node("mcu", domain: {domain}, transport: "uart", port: "{a_name}", security: "off")
 let temp = n.advertise("/mcu/temp", "[K]", reliable: true)
 n.serve("/mcu/double", |x| x * 2)
 let cmds = []
@@ -335,7 +335,7 @@ print("mcu got:", cmds)
         &host,
         format!(
             r#"import "std/link" as link
-let n = link.node("base", domain: {domain}, transport: "udp")
+let n = link.node("base", domain: {domain}, transport: "udp", security: "off")   # plaintext Link v1 on both sides
 let temps = []
 n.subscribe("/mcu/temp", "[K]", |v, m| temps.push(v), reliable: true)
 let cmd = n.advertise("/base/cmd", "str")
@@ -377,6 +377,175 @@ n.close()
     assert_eq!(
         String::from_utf8_lossy(&fw_out.stdout),
         "mcu got: [\"go\"]\n"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn link_id(home: &Path) -> String {
+    let out = Command::new(env!("CARGO_BIN_EXE_tulpa"))
+        .args(["link", "id"])
+        .env("TULPA_LINK_HOME", home)
+        .output()
+        .expect("tulpa link id");
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    text.lines()
+        .find_map(|l| l.strip_prefix("key "))
+        .unwrap_or_else(|| panic!("no key in {text}"))
+        .trim()
+        .to_string()
+}
+
+/// Encrypted Tulpa Link between a firmware node (the C implementation, its identity
+/// provisioned into the image with --link-identity) and a host node (the Rust implementation
+/// over snow): Noise_XX handshake, sealed topic traffic and a service call; an identity the
+/// board doesn't trust gets nothing.
+#[cfg(target_os = "linux")]
+#[test]
+fn firmware_link_node_is_encrypted_end_to_end_with_a_host_node() {
+    if !have_clang() {
+        return;
+    }
+    let dir = work("udp_sec");
+    let (hb, hh, hx) = (
+        dir.join("board-id"),
+        dir.join("host-id"),
+        dir.join("stranger-id"),
+    );
+    let (board_key, host_key, _) = (link_id(&hb), link_id(&hh), link_id(&hx));
+    let domain = 110 + std::process::id() % 30;
+    let board = dir.join("board.rav");
+    std::fs::write(
+        &board,
+        format!(
+            r#"import "std/link" as link
+let n = link.node("board", domain: {domain}, transport: "udp", trust: ["{host_key}"])
+let temp = n.advertise("/board/temp", "[K]", reliable: true)
+n.serve("/board/double", |x| x * 2)
+let cmds = []
+n.subscribe("/host/cmd", "str", |v, m| cmds.push([v, n.security().peers.map(|p| p.name)]))
+for i in 0..120 {{
+    temp.publish((290 + i) * 1[K])
+    link.spin_for(25[ms], 5[ms])
+    if len(cmds) > 0 and i > 60 {{ break }}
+}}
+let sec = n.security()
+print("board:", sec.mode, sec.key == "{board_key}", cmds)
+n.close()
+"#
+        ),
+    )
+    .unwrap();
+    let host = dir.join("host.rav");
+    std::fs::write(
+        &host,
+        format!(
+            r#"import "std/link" as link
+let n = link.node("host", domain: {domain}, transport: "udp", trust: ["{board_key}"])
+let temps = []
+n.subscribe("/board/temp", "[K]", |v, m| temps.push(v), reliable: true)
+let cmd = n.advertise("/host/cmd", "str")
+link.spin_for(900[ms], 5[ms])
+print("double:", n.call("/board/double", 21, 2[s]))
+cmd.publish("go")
+link.spin_for(400[ms], 5[ms])
+let sec = n.security()
+print(len(temps) > 5, temps == sorted(temps), sec.peers.map(|p| [p.name, p.key == "{board_key}"]))
+n.close()
+"#
+        ),
+    )
+    .unwrap();
+    let exe = dir.join("prog");
+    let (code, _, err) = tulpa(&[
+        "build",
+        "--target",
+        "linux",
+        "--exe",
+        "--dynamic",
+        board.to_str().unwrap(),
+        "-o",
+        exe.to_str().unwrap(),
+        "--link-identity",
+        hb.join("identity.key").to_str().unwrap(),
+    ]);
+    assert_eq!(code, 0, "{err}");
+    assert!(err.contains("link identity"), "{err}");
+    // the private key is in the object, not left behind in the IR
+    let private = std::fs::read_to_string(hb.join("identity.key")).unwrap();
+    let private = private
+        .lines()
+        .find_map(|l| l.strip_prefix("private "))
+        .unwrap()
+        .to_uppercase();
+    let ll = std::fs::read_to_string(dir.join("prog.ll")).unwrap();
+    assert!(!ll.contains("tulpa_link_identity") && !ll.contains(&private[..16]));
+
+    let fw = Command::new(&exe)
+        .env("TULPA_LINK_HOME", dir.join("unused-home")) // must not fall back to a key file
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_tulpa"))
+        .args(["run", host.to_str().unwrap()])
+        .env("TULPA_LINK_HOME", &hh)
+        .env_remove("TULPA_LINK")
+        .output()
+        .unwrap();
+    let fw_out = fw.wait_with_output().unwrap();
+    let (hout, herr) = (
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr),
+    );
+    assert!(
+        out.status.success(),
+        "host: {herr}\nboard: {}",
+        String::from_utf8_lossy(&fw_out.stderr)
+    );
+    assert_eq!(
+        hout, "double: 42\ntrue true [[\"board\", true]]\n",
+        "{herr}"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&fw_out.stdout),
+        "board: required true [[\"go\", [\"host\"]]]\n",
+        "{}",
+        String::from_utf8_lossy(&fw_out.stderr)
+    );
+    assert!(!dir.join("unused-home").join("identity.key").exists());
+
+    // an identity the board doesn't trust: the handshake is refused, nothing gets through
+    let stranger = dir.join("stranger.rav");
+    std::fs::write(
+        &stranger,
+        format!(
+            r#"import "std/link" as link
+let n = link.node("stranger", domain: {domain}, transport: "udp", trust: "any")
+link.spin_for(700[ms], 5[ms])
+let r = "none"
+try {{ r = str(n.call("/board/double", 1, 1[s])) }} catch e {{ r = "refused" }}
+print(r, len(n.peers()))   # half-open handshakes aside, no traffic got through
+n.close()
+"#
+        ),
+    )
+    .unwrap();
+    let fw = Command::new(&exe)
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_tulpa"))
+        .args(["run", stranger.to_str().unwrap()])
+        .env("TULPA_LINK_HOME", &hx)
+        .env_remove("TULPA_LINK")
+        .output()
+        .unwrap();
+    let _ = fw.wait_with_output();
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "refused 0\n",
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
     );
     let _ = std::fs::remove_dir_all(&dir);
 }

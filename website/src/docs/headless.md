@@ -21,7 +21,7 @@ python -m tulpa_bridge doctor
 
 ```text
 tulpa:   /path/to/Tulpa/target/release/tulpa
-version: tulpa 3.5.0
+version: tulpa 3.6.0
 stdlib:  /path/to/Tulpa/stdlib
 mujoco:  4.0.1
 cosim:   ok (tulpa ↔ 127.0.0.1:35881: 100 physics steps, sim t=0.200s)

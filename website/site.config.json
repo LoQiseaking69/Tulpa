@@ -5,13 +5,13 @@
   "url": "https://loqiseaking69.github.io/Tulpa",
   "org": "HermiTech",
   "tulpa": {
-    "version": "3.5.0",
-    "release": "v3.5.0",
+    "version": "3.6.0",
+    "release": "v3.6.0",
     "repo": "https://github.com/LoQiseaking69/Tulpa",
-    "releases": "https://github.com/LoQiseaking69/Tulpa/releases/tag/v3.5.0"
+    "releases": "https://github.com/LoQiseaking69/Tulpa/releases/tag/v3.6.0"
   },
   "hermisim": {
-    "version": "2.4.0",
+    "version": "2.5.0",
     "repo": "https://github.com/LoQiseaking69/dotRAV_IDE",
     "releases": "https://github.com/LoQiseaking69/dotRAV_IDE/releases/latest"
   },
@@ -19,18 +19,18 @@
   "editBranch": "main",
   "siteDir": "website",
   "android": {
-    "version": "1.5.1",
-    "tag": "field-v1.5.1",
-    "apk": "TulpaField-1.5.1.apk",
-    "download": "https://github.com/LoQiseaking69/Tulpa/releases/download/field-v1.5.1/TulpaField-1.5.1.apk",
+    "version": "1.6.0",
+    "tag": "field-v1.6.0",
+    "apk": "TulpaField-1.6.0.apk",
+    "download": "https://github.com/LoQiseaking69/Tulpa/releases/download/field-v1.6.0/TulpaField-1.6.0.apk",
     "releases": "https://github.com/LoQiseaking69/Tulpa/releases?q=field",
     "cert": "BC:21:75:A5:1D:B6:56:42:10:25:82:4C:2F:8A:0D:20:DD:48:9F:06:76:4A:DD:BB:18:30:26:39:E3:08:E8:CF"
   },
   "ios": {
-    "version": "1.5.1",
-    "ipa": "TulpaField-1.5.1.ipa",
-    "download": "https://github.com/LoQiseaking69/Tulpa/releases/download/field-v1.5.1/TulpaField-1.5.1.ipa",
-    "source": "https://github.com/LoQiseaking69/Tulpa/releases/download/field-v1.5.1/altstore-source.json",
+    "version": "1.6.0",
+    "ipa": "TulpaField-1.6.0.ipa",
+    "download": "https://github.com/LoQiseaking69/Tulpa/releases/download/field-v1.6.0/TulpaField-1.6.0.ipa",
+    "source": "https://github.com/LoQiseaking69/Tulpa/releases/download/field-v1.6.0/altstore-source.json",
     "readme": "https://github.com/LoQiseaking69/Tulpa/blob/main/ios/README.md"
   },
   "tutor": {

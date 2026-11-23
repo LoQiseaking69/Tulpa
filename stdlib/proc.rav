@@ -1,0 +1,289 @@
+# std/proc — supervision, worker pools and message-passing workers on top of `proc::`.
+#
+#   import "std/proc" as sp
+#   let sup = sp.Supervisor(restart: "on-failure", max_restarts: 5, window: 60[s])
+#   sup.add("camera", "python3", ["camera_node.py"])
+#   every!(100[ms], { sup.tick() })              # restarts crashed children with backoff
+#
+#   let pool = sp.Pool(size: 4)                    # run many commands, at most 4 at a time
+#   let results = pool.map(files.map(|f| ["gzip", ["-k", f]]))
+#
+#   let w = sp.Worker("python3", ["solver.py"])    # JSON-lines request/response
+#   print(w.call({"op": "ik", "target": [0.3, 0.1, 0.2]}))
+#
+# Everything here goes through proc::, so the process policy (proc::policy) applies.
+
+fn _secs(t) { if type(t) == "quantity" { t.si() } else { float(t) } }
+
+# One supervised child.
+struct Child {
+    name: str
+    cmd: str
+    args = []
+    opts = {}
+    process = nil
+    restarts: int = 0
+    history = []          # restart timestamps (s, monotonic since supervisor start)
+    next_start: float = 0.0
+    last_code = nil
+    gave_up: bool = false
+    done: bool = false     # exited and the policy says not to restart
+}
+
+struct Supervisor {
+    restart = "on-failure"   # "always" | "on-failure" | "never"
+    max_restarts: int = 5    # within `window`; exceeding it gives up on the child
+    window = 60.0            # seconds or a time quantity
+    backoff = 0.5            # first restart delay (s), doubled per consecutive restart
+    max_backoff = 30.0
+    children = {}
+    t0 = nil
+    on_event = nil           # fn(name, event, detail)
+
+    fn _now(self) {
+        if self.t0 == nil { self.t0 = millis() }
+        (millis() - self.t0) / 1000.0
+    }
+    fn _event(self, name, ev, detail = nil) { if self.on_event != nil { self.on_event(name, ev, detail) } }
+
+    fn add(self, name, cmd, args = [], opts = {}) {
+        if name in self.children { error(f"supervisor: duplicate child '{name}'") }
+        if not (self.restart in ["always", "on-failure", "never"]) {
+            error(f"supervisor: restart must be always, on-failure or never (got {self.restart})")
+        }
+        let c = Child(name: name, cmd: cmd, args: args, opts: opts)
+        self.children[name] = c
+        self._start(c)
+        c
+    }
+    fn _start(self, c) {
+        c.process = proc::start(c.cmd, c.args, c.opts)
+        self._event(c.name, "started", c.process.pid())
+    }
+    # Check every child once; restart those that exited, per policy. Returns running count.
+    fn tick(self) {
+        let now = self._now()
+        let running = 0
+        for name in keys(self.children) {
+            let c = self.children[name]
+            if c.gave_up or c.done { continue }
+            if c.process != nil {
+                let code = c.process.poll()
+                if code == nil { running += 1; continue }
+                c.last_code = code
+                c.process = nil
+                self._event(name, "exited", code)
+                let want = self.restart == "always" or (self.restart == "on-failure" and code != 0)
+                if not want { c.done = true; continue }
+                c.history = c.history.filter(|t| now - t < _secs(self.window))
+                if len(c.history) >= self.max_restarts {
+                    c.gave_up = true
+                    self._event(name, "gave_up", len(c.history))
+                    continue
+                }
+                let delay = min(_secs(self.backoff) * pow(2, len(c.history)), _secs(self.max_backoff))
+                c.next_start = now + delay
+                c.history.push(now)
+            }
+            if c.process == nil and now >= c.next_start {
+                c.restarts += 1
+                self._start(c)
+                running += 1
+            }
+        }
+        running
+    }
+    fn status(self) {
+        let out = {}
+        for name in keys(self.children) {
+            let c = self.children[name]
+            out[name] = {"running": c.process != nil and c.process.running(), "restarts": c.restarts,
+                         "last_code": c.last_code, "gave_up": c.gave_up, "done": c.done,
+                         "pid": if c.process != nil { c.process.pid() } else { nil }}
+        }
+        out
+    }
+    # Graceful stop of everything: terminate, wait `grace`, then kill.
+    fn stop(self, grace = 2.0) {
+        for name in keys(self.children) {
+            let c = self.children[name]
+            c.gave_up = true
+            if c.process != nil { c.process.shutdown(grace); c.process = nil; self._event(name, "stopped") }
+        }
+    }
+}
+
+# Runs jobs ([cmd, args] or [cmd, args, opts]) with at most `size` processes at once.
+struct Pool {
+    size: int = 4
+    poll_ms: int = 2
+    fn map(self, jobs) {
+        if self.size < 1 { error("pool: size must be at least 1") }
+        let results = [nil; len(jobs)]
+        let active = []          # [index, process]
+        let next = 0
+        while next < len(jobs) or len(active) > 0 {
+            while next < len(jobs) and len(active) < self.size {
+                let j = jobs[next]
+                let opts = if len(j) > 2 { j[2] } else { {} }
+                active.push([next, proc::start(j[0], if len(j) > 1 { j[1] } else { [] }, opts)])
+                next += 1
+            }
+            let still = []
+            for a in active {
+                let r = a[1].wait(0)
+                if r == nil { still.push(a) } else { results[a[0]] = r }
+            }
+            active = still
+            if len(active) > 0 { sleep_ms(self.poll_ms) }
+        }
+        results
+    }
+}
+
+# A long-lived child speaking one JSON document per line on stdin/stdout.
+struct Worker {
+    cmd: str
+    args = []
+    opts = {}
+    timeout = 10.0
+    process = nil
+    fn start(self) {
+        let o = dict(self.opts)
+        o["interactive"] = true
+        self.process = proc::start(self.cmd, self.args, o)
+        self
+    }
+    fn call(self, request) {
+        if self.process == nil { self.start() }
+        if not self.process.running() { error(f"worker '{self.cmd}' is not running (exit {self.process.poll()}): {self.process.read_stderr()}") }
+        self.process.send(request)
+        let reply = self.process.recv(self.timeout)
+        if reply == nil { error(f"worker '{self.cmd}': no reply within {self.timeout} s") }
+        reply
+    }
+    fn stop(self, grace = 1.0) { if self.process != nil { let r = self.process.shutdown(grace); self.process = nil; r } }
+}
+
+# ---------------------------------------------------------------- remote execution over Tulpa Link
+#
+#   # on the machine that runs the work (a lab PC, a robot's companion computer)
+#   let node = link.node("lab-pc", transport: "udp")
+#   let ex = sp.serve_exec(node, allow: ["python3", "ros2"], keys: [alice_key])
+#   loop { link.spin_for(20[ms]) }
+#
+#   # anywhere on the network
+#   let me = link.node("laptop", transport: "udp")
+#   let lab = sp.Remote(node: me, target: "lab-pc")
+#   print(lab.run("python3", ["-c", "print(6 * 7)"]).stdout)
+#   let job = lab.start("python3", ["train.py"])        # long-running work
+#   while lab.poll(job).running { link.spin_for(500[ms]) }
+#
+# Requests and output travel inside Tulpa Link's authenticated end-to-end encryption, so the
+# server refuses to start unless the node is secure. Who may run what:
+#   * only peers whose authenticated key is in `keys` (default: any peer the node's keyring
+#     trusts, which is already required to talk to a secure node at all);
+#   * only programs in `allow` (always required; intersected with the local process policy);
+#   * with the given timeout, resource limits and a cap on returned output (datagrams carry at
+#     most 64 KiB, so output beyond `max_output` per stream is truncated and flagged).
+
+struct ExecServer {
+    node
+    allow = []
+    keys = nil
+    timeout = 60.0
+    max_output: int = 24000
+    limits = {}
+    env = {}
+    jobs = {}
+    next_job: int = 1
+    log = []
+    fn _authorize(self, caller, cmd) {
+        if caller.key == nil { error("remote exec: caller is not authenticated") }
+        if self.keys != nil and not (caller.key in self.keys) {
+            error(f"remote exec: key {caller.key[0..16]}… is not authorised on this node")
+        }
+        # Exact match only: a bare name resolves through this node's PATH, a path must be listed as is.
+        if not (cmd in self.allow) { error(f"remote exec: '{cmd}' is not allowed on this node") }
+        self.log.push({"peer": caller.peer, "key": caller.key, "cmd": cmd, "time": millis()})
+    }
+    fn _opts(self, req) {
+        let o = {"timeout": min(_secs(req.get("timeout", self.timeout)), _secs(self.timeout)), "max_output": self.max_output}
+        # Peers can't set the environment (LD_PRELOAD and friends would bypass the allow list).
+        if "env" in req { error("remote exec: peers can't set the environment; use env: on serve_exec") }
+        for k in ["cwd", "stdin"] { if k in req { o[k] = req[k] } }
+        if len(keys(self.env)) > 0 { o["env"] = self.env }
+        if len(keys(self.limits)) > 0 { o["limits"] = self.limits }
+        o
+    }
+    fn run(self, req, caller) {
+        self._authorize(caller, req.cmd)
+        let r = proc::run(req.cmd, req.get("args", []), self._opts(req))
+        {"code": r.code, "signal": r.signal, "ok": r.ok, "timed_out": r.timed_out, "stdout": r.stdout,
+         "stderr": r.stderr, "truncated": r.truncated, "duration": r.duration}
+    }
+    fn start(self, req, caller) {
+        self._authorize(caller, req.cmd)
+        let o = self._opts(req)
+        o.remove("timeout")
+        let id = self.next_job
+        self.next_job += 1
+        self.jobs[id] = {"p": proc::start(req.cmd, req.get("args", []), o), "owner": caller.key, "deadline": millis() + _secs(req.get("timeout", self.timeout)) * 1000}
+        id
+    }
+    fn _job(self, req, caller) {
+        let j = self.jobs.get(req.job)
+        if j == nil { error(f"remote exec: no job {req.job}") }
+        if j.owner != caller.key { error("remote exec: that job belongs to another peer") }
+        j
+    }
+    fn poll(self, req, caller) {
+        let j = self._job(req, caller)
+        if j.p.running() and millis() > j.deadline { j.p.kill() }
+        let code = j.p.poll()
+        {"running": code == nil, "code": code, "stdout": j.p.read(), "stderr": j.p.read_stderr()}
+    }
+    fn kill(self, req, caller) {
+        let j = self._job(req, caller)
+        let r = j.p.shutdown(1.0)
+        self.jobs.remove(req.job)
+        {"code": r.code, "signal": r.signal}
+    }
+}
+
+# Exposes /proc/<node name>/{run,start,poll,kill} on `node`. Refuses to run on an insecure node.
+fn serve_exec(node, allow = [], keys = nil, timeout = 60.0, max_output = 24000, limits = {}, env = {}) {
+    if node.security().mode != "required" {
+        error("serve_exec: remote execution needs a secure node (security: \"required\")")
+    }
+    if len(allow) == 0 { error("serve_exec: give the programs peers may run (allow: [...])") }
+    let s = ExecServer(node: node, allow: allow, keys: keys, timeout: timeout, max_output: max_output, limits: limits, env: env)
+    let base = f"/proc/{node.name}"
+    node.serve_with_caller(base + "/run", |req, c| s.run(req, c))
+    node.serve_with_caller(base + "/start", |req, c| s.start(req, c))
+    node.serve_with_caller(base + "/poll", |req, c| s.poll(req, c))
+    node.serve_with_caller(base + "/kill", |req, c| s.kill(req, c))
+    s
+}
+
+# Client for a node running serve_exec.
+struct Remote {
+    node
+    target: str
+    margin = 2.0
+    fn _call(self, op, req, timeout) { self.node.call(f"/proc/{self.target}/{op}", req, timeout * 1[s]) }
+    fn run(self, cmd, args = [], opts = {}) {
+        let req = dict(opts)
+        req["cmd"] = cmd
+        req["args"] = args.map(|a| str(a))
+        self._call("run", req, _secs(opts.get("timeout", 60.0)) + self.margin)
+    }
+    fn start(self, cmd, args = [], opts = {}) {
+        let req = dict(opts)
+        req["cmd"] = cmd
+        req["args"] = args.map(|a| str(a))
+        self._call("start", req, self.margin)
+    }
+    fn poll(self, job) { self._call("poll", {"job": job}, self.margin) }
+    fn kill(self, job) { self._call("kill", {"job": job}, self.margin + 1.0) }
+}

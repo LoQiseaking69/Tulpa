@@ -2,6 +2,7 @@ package dev.hermitech.tulpafield
 
 import android.app.Application
 import android.system.Os
+import dev.hermitech.tulpafield.core.LinkIdentity
 import dev.hermitech.tulpafield.core.ReplManager
 import dev.hermitech.tulpafield.core.RunManager
 import dev.hermitech.tulpafield.core.SensorBridge
@@ -27,6 +28,7 @@ class TulpaFieldApp : Application() {
         Os.setenv("TULPA_PATH", workspace.stdlib.absolutePath, true)
         TulpaNative.init(TulpaHost::class.java)
         TulpaHost.init(this)
+        LinkIdentity.install(this)          // Keystore-wrapped Tulpa Link identity
         settings = Settings(this)
         sensors = SensorBridge(this)
         runner = RunManager(sensors)

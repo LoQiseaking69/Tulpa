@@ -1,6 +1,6 @@
 # Tulpa libraries
 
-Tulpa has five native modules (written in Rust, always available, since 3.2) and a `std/`
+Tulpa has seven native modules (written in Rust, always available, since 3.2) and a `std/`
 library of modules written in Tulpa (3.2, the Driver SDK in 3.3, and autonomy, middleware and
 simulation in 3.4). Together they make it possible to write a full robot stack in Tulpa:
 learning controllers, wire protocols, hardware models and board design. .RAV IDE's Morty project
@@ -8,19 +8,24 @@ learning controllers, wire protocols, hardware models and board design. .RAV IDE
 
 | Module | Kind | What it's for |
 |---|---|---|
-| `nn::` | native | Tensors with reverse-mode autodiff, MLPs, Adam/SGD, running scalers, Gaussian policies |
+| `nn::` | native | Tensors with reverse-mode autodiff, MLPs, Adam/SGD, running scalers, Gaussian policies, ONNX export |
 | `pack::` | native | Python-`struct`-style binary packing, `f32` arrays, CRC-16/32, COBS |
 | `json::` | native | JSON encode/decode, files |
 | `tlm::` | native | Telemetry for .RAV IDE's live plots, events and artifact links |
 | `cosim::` | native | Drive a physics engine (.RAV IDE/MuJoCo) in lock-step over TCP |
+| `mujoco::` | native (`--features mujoco`) | MuJoCo through its C API: MJCF/URDF, parallel environments, snapshots, Jacobians, contacts ([guide](robotics.md)) |
+| `proc::` | native | Processes: run, start, pipelines, timeouts, signals, resource limits, process policy ([guide](processes.md)) |
+| `std/mujoco` | Tulpa | Typed, unit-aware robot simulation over the native or co-simulation backend ([guide](robotics.md)) |
+| `std/gym` | Tulpa | RL environments: MuJoCo (vectorised), MJX (GPU-batched), reward terms, domain randomisation, curricula, analytic tasks ([guide](rl.md)) |
+| `std/proc` | Tulpa | Supervisors with restart policies, worker pools, JSON-lines workers, remote execution over Link ([guide](processes.md#remote-execution-over-tulpa-link)) |
 | `std/rtl` | Tulpa | Cycle-accurate RTL simulation with VCD waveforms |
 | `std/eda` | Tulpa | Schematic capture as code: ERC, power budgets in units, netlist/BOM export |
-| `std/rl` | Tulpa | Gaussian actor-critic, GAE, PPO on top of `nn::` |
+| `std/rl` | Tulpa | PPO, SAC, TD3, DQN, replay, training loop, experiments, deployment, ONNX export, JAX/PyTorch backends ([guide](rl.md)) |
 | `std/lipm` | Tulpa | Linear inverted pendulum, ZMP, capture point, support polygons |
 | `std/topics` | Tulpa | ROS-style typed publish/subscribe built on signals |
 | `std/frame` | Tulpa | COBS + CRC-16 packet framing for UART/BLE/sockets |
 | `std/plan` | Tulpa | Autonomy: behavior trees, GOAP planning, HTN decomposition, utility choice, missions (3.4) |
-| `std/link` | Tulpa + native | Tulpa Link middleware: unit-typed topics, services, parameters, discovery, QoS (3.4) |
+| `std/link` | Tulpa + native | Tulpa Link middleware: unit-typed topics, services, parameters, discovery, QoS (3.4); end-to-end encryption, caller-authenticated services |
 | `std/world`, `std/emu` | Tulpa | Deterministic 2-D physics; emulated MPU-6050 / PCA9685 / MCP3008 with fault injection (3.4) |
 | `std/verify` | Tulpa | Bounded exhaustive exploration of event orders; determinism checks (3.4) |
 | `std/driver` | Tulpa | Driver SDK: `Driver`/`Imu`/`Thermometer`/`Rangefinder`/`Adc`/`PwmController` interfaces, bit helpers, `Regmap` (3.3) |

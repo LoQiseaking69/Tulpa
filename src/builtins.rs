@@ -272,7 +272,9 @@ const GLOBALS: &[(&str, NativeFn)] = &[
     }),
     ("write_file", |_, a| {
         arity("write_file", &a, 2, 2)?;
-        std::fs::write(s_arg("write_file", &a[0])?, a[1].to_string())
+        let path = s_arg("write_file", &a[0])?;
+        make_parent(&path)?;
+        std::fs::write(path, a[1].to_string())
             .map(|_| Value::Nil)
             .map_err(|e| e.to_string())
     }),
@@ -382,6 +384,8 @@ const MODULES: &[&str] = &[
     "json",
     "cosim",
     "tlm",
+    "mujoco",
+    "proc",
 ];
 
 pub fn module_exists(m: &str) -> bool {
@@ -422,6 +426,8 @@ pub fn path(m: &str, name: &str) -> Option<Value> {
             .map(|(n, f)| Value::Builtin(n, *f)),
         ("pack" | "json" | "tlm" | "cosim", _) => crate::stdx::path(m, name),
         ("tlink", _) => crate::link::path(name),
+        ("mujoco", _) => crate::mujoco::path(name),
+        ("proc", _) => crate::proc::path(name),
         _ => devices::path(m, name),
     }
 }
@@ -905,13 +911,25 @@ fn b_sleep(i: I, a: Vec<Value>) -> Res {
     unwrap_ctrl(i.sleep_secs(s).map(|_| Value::Nil))
 }
 
+/// write_file / append_file create missing parent directories (run folders, logs/).
+fn make_parent(path: &str) -> Result<(), String> {
+    match std::path::Path::new(path).parent() {
+        Some(d) if !d.as_os_str().is_empty() && !d.exists() => {
+            std::fs::create_dir_all(d).map_err(|e| format!("cannot create {}: {e}", d.display()))
+        }
+        _ => Ok(()),
+    }
+}
+
 fn b_append_file(_: I, a: Vec<Value>) -> Res {
     use std::io::Write;
     arity("append_file", &a, 2, 2)?;
+    let path = s_arg("append_file", &a[0])?;
+    make_parent(&path)?;
     let mut f = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(s_arg("append_file", &a[0])?)
+        .open(path)
         .map_err(|e| e.to_string())?;
     f.write_all(a[1].to_string().as_bytes())
         .map_err(|e| e.to_string())?;
@@ -1572,6 +1590,8 @@ pub fn module_members(m: &str) -> Vec<&'static str> {
         "json" => vec!["encode", "decode", "load", "save"],
         "tlm" => vec!["enabled", "plot", "event", "status", "artifact"],
         "cosim" => vec!["connect", "available"],
+        "mujoco" => crate::mujoco::NAMES.to_vec(),
+        "proc" => crate::proc::NAMES.to_vec(),
         "tlink" => crate::link::names(),
         "math" | "std" => GLOBALS.iter().map(|(n, _)| *n).collect(),
         _ => crate::host::names(m),

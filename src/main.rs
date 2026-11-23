@@ -22,6 +22,9 @@ USAGE:
                                                   prove, check, build and flash a `tulpa new` project
     tulpa link graph|echo <topic> [--domain N] [--for SECS]   inspect a live Tulpa Link network
     tulpa link bridge <serial-port> [--baud N] [--domain N]   join a board's UART link node to it
+    tulpa link id|trust|revoke|rotate                  Tulpa Link identity and trusted keys
+    tulpa pkg init|add|install|update|publish|search|...   packages (`tulpa pkg` for the list)
+    tulpa registry serve [--root DIR] [--port N]       run a community package registry
     tulpa graph <file>...                         print Mermaid diagrams of every state machine
     tulpa emit-llvm <file> [--target T] [-o out.ll]  LLVM IR for the program
     tulpa build <file> [--target T] [-o out]      native object + C header (needs clang)
@@ -483,6 +486,44 @@ fn deploy(args: &[String], o: &Opts) -> ExitCode {
     }
 }
 
+/// `tulpa link id | trust <key> [label] | untrust <key> | revoke <key> [reason] | rotate |
+/// trusted | revoked`: Tulpa Link identity and keyring management (see docs/link.md#security).
+fn link_keys(words: &[String]) -> Option<ExitCode> {
+    use tulpa::link_sec as ls;
+    let w: Vec<&str> = words.iter().map(String::as_str).collect();
+    let fail = |e: String| {
+        eprintln!("tulpa link: {e}");
+        Some(ExitCode::from(1))
+    };
+    let key = |k: &str| ls::unhex32(k);
+    let r: Result<(), String> = match w.as_slice() {
+        ["id"] | ["identity"] => ls::load_identity(None, true).map(|id| {
+            println!("key {}", ls::hex(&id.public));
+            println!("fingerprint {}", ls::fingerprint(&id.public));
+            println!("file {}", id.source);
+        }),
+        ["trust", k, label @ ..] => key(k).and_then(|k| ls::trust_key(k, &label.join(" "))).map(|_| println!("trusted {}", &k[..16.min(k.len())])),
+        ["untrust", k] => key(k).and_then(ls::untrust_key).map(|found| println!("{}", if found { "removed" } else { "not in the keyring" })),
+        ["revoke", k, why @ ..] => key(k).and_then(|k| ls::revoke_key(k, &why.join(" "))).map(|_| println!("revoked {}", &k[..16.min(k.len())])),
+        ["rotate"] => ls::rotate_identity(None).map(|(old, new)| {
+            println!("old key {} (kept as identity.key.old)", ls::hex(&old));
+            println!("new key {}", ls::hex(&new));
+            println!("peers must `tulpa link trust` the new key; revoke the old one with `tulpa link revoke {}`", ls::hex(&old));
+        }),
+        ["trusted"] | ["revoked"] => {
+            for (k, l) in ls::read_keys(w[0]) {
+                println!("{} {}", ls::hex(&k), l);
+            }
+            Ok(())
+        }
+        _ => return None,
+    };
+    match r {
+        Ok(()) => Some(ExitCode::SUCCESS),
+        Err(e) => fail(e),
+    }
+}
+
 /// `tulpa link graph` / `tulpa link echo <topic>`: joins the UDP network as an observer.
 fn link_tool(args: &[String], o: &Opts) -> ExitCode {
     let mut domain = 0u32;
@@ -497,6 +538,9 @@ fn link_tool(args: &[String], o: &Opts) -> ExitCode {
             "--baud" => baud = it.next().and_then(|v| v.parse().ok()).unwrap_or(115200),
             w => words.push(w.to_string()),
         }
+    }
+    if let Some(code) = link_keys(&words) {
+        return code;
     }
     if let [cmd, port] = words.as_slice() {
         if cmd == "bridge" {
@@ -753,11 +797,15 @@ fn native(rest: &[String], build: bool) -> ExitCode {
     let mut dynamic = false;
     let mut target_name: Option<String> = None;
     let mut opt: Option<String> = None;
+    let mut link_identity: Option<String> = std::env::var("TULPA_LINK_IDENTITY")
+        .ok()
+        .filter(|s| !s.is_empty());
     let mut it = rest[1..].iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "-o" => out = it.next().cloned(),
             "--dynamic" => dynamic = true,
+            "--link-identity" => link_identity = it.next().cloned(),
             "--shared" => shared = true,
             "--exe" => exe = true,
             "--sim" => sim_hal = true,
@@ -943,6 +991,32 @@ fn native(rest: &[String], build: bool) -> ExitCode {
     } else {
         report.header(&guard)
     };
+    // --link-identity: provision a Tulpa Link identity into the firmware image (the VM's secure
+    // nodes use it). The key goes into the object only; the .ll left on disk doesn't keep it.
+    let public_ir = report.ir.clone();
+    if let Some(path) = &link_identity {
+        if !use_dyn {
+            eprintln!("tulpa: --link-identity applies to programs on the Tulpa VM (--dynamic)");
+            return ExitCode::from(2);
+        }
+        match tulpa::link_sec::load_identity(Some(std::path::Path::new(path)), false) {
+            Ok(id) => {
+                let k = id.private_key_for_provisioning();
+                let bytes: String = k.iter().map(|b| format!("\\{b:02X}")).collect();
+                report.ir.push_str(&format!(
+                    "\n@tulpa_link_identity = dso_local constant [32 x i8] c\"{bytes}\", align 16\n"
+                ));
+                eprintln!(
+                    "  link identity {} provisioned from {path}",
+                    tulpa::link_sec::fingerprint(&id.public)
+                );
+            }
+            Err(e) => {
+                eprintln!("tulpa: {e}");
+                return ExitCode::from(1);
+            }
+        }
+    }
     if let Err(e) =
         std::fs::write(&ll, &report.ir).and_then(|_| std::fs::write(&header, header_text))
     {
@@ -1010,7 +1084,11 @@ fn native(rest: &[String], build: bool) -> ExitCode {
     if shared {
         cmd.arg("-lm");
     }
-    match cmd.status() {
+    let compiled = cmd.status();
+    if link_identity.is_some() {
+        let _ = std::fs::write(&ll, &public_ir); // keep the private key out of the IR file
+    }
+    match compiled {
         Ok(s) if s.success() => {}
         Ok(_) => {
             eprintln!("tulpa: {cc} failed compiling {ll}");
@@ -1570,6 +1648,27 @@ fn real_main() -> ExitCode {
             prove_files(&files, &o, trials, strict, json)
         }
         Some("link") => link_tool(&rest[1..], &o),
+        Some(cmd @ ("pkg" | "registry")) => {
+            let r = if cmd == "pkg" {
+                tulpa::pkg::main(&rest[1..])
+            } else {
+                tulpa::pkg::registry_main(&rest[1..])
+            };
+            match r {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!(
+                        "{}",
+                        if e.starts_with("usage:") {
+                            e
+                        } else {
+                            format!("tulpa {cmd}: {e}")
+                        }
+                    );
+                    ExitCode::from(1)
+                }
+            }
+        }
         Some("deploy") => deploy(&rest[1..], &o),
         Some("bundle") => bundle(&rest[1..]),
         Some("graph") => graph_files(&rest[1..], &o),

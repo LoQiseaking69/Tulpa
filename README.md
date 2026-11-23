@@ -25,7 +25,7 @@ abstractions, and native hardware integration.
 | Primary domain | Robotics, mechatronics, embedded systems, physical computing |
 | Execution | Tree-walking interpreter, bytecode VM, LLVM native compilation (host executables and RP2040 / ESP32 / Cortex-M / RISC-V firmware), the Tulpa VM for firmware (the whole language on a microcontroller), standalone bundles |
 | Autonomy | Behavior trees, goal planning (GOAP), task decomposition (HTN), utility decisions, mission orchestration with replanning (`std/plan`) |
-| Middleware | Tulpa Link: broker-less nodes, unit-typed topics, services, parameters, QoS, simulated and UDP transports (`std/link`) |
+| Middleware | Tulpa Link: broker-less nodes, unit-typed topics, services, parameters, QoS, simulated and UDP transports, authenticated end-to-end encryption by default on the network (`std/link`) |
 | Engineering model | Units, contracts, invariants, state machines, reactive rules, timing constraints |
 | Hardware integration | GPIO, I2C, SPI, UART, PWM, Servo, PID, CAN, Bluetooth LE |
 | Verification | Static proofs of contracts and invariants (`tulpa prove`), runtime contracts, contract fuzzing, safety monitors, exhaustive exploration, deterministic physics and chip emulation, record/replay |
@@ -248,7 +248,10 @@ The `std/` library provides higher-level engineering functionality implemented i
 |---|---|
 | `std/rtl` | Cycle-accurate RTL simulation and VCD waveform output |
 | `std/eda` | Board-as-code: electrical rule checking, power budgets, netlists, and BOM generation |
-| `std/rl` | Proximal Policy Optimization (PPO) on top of `nn::` |
+| `std/rl` | Reinforcement learning: PPO, SAC, TD3, DQN, experiments, deployment, ONNX export |
+| `std/gym` | RL environments: vectorised MuJoCo, MJX (GPU), rewards, domain randomisation, curricula |
+| `std/mujoco` | Typed, unit-aware robot simulation over native MuJoCo or co-simulation |
+| `std/proc` | Process supervisors, worker pools, remote execution over secure Link nodes |
 | `std/lipm` | Linear inverted pendulum: capture point and Zero Moment Point (ZMP) |
 | `std/topics` | ROS-style publish/subscribe messaging |
 | `std/frame` | COBS + CRC packet framing |
@@ -402,7 +405,7 @@ same way through `tulpa::embed` (run/REPL/analysis API) and `tulpa::host` (host-
 ## Install
 
 Download a release package from [Releases](https://github.com/LoQiseaking69/Tulpa/releases).
-The `release` workflow builds them on every `v*` tag. The latest release is **v3.5.0**.
+The `release` workflow builds them on every `v*` tag. The latest release is **v3.6.0**.
 
 - **Linux** (x86_64, arm64 for Raspberry Pi 3/4/5, armv7): download
   `tulpa-<version>-<target>.tar.gz`, unpack it, and run `./install.sh`, or
@@ -561,6 +564,10 @@ Its source is in [`website/`](website/README.md). The guides below are rendered 
 - [Simulation and verification](docs/simulation.md): physics, emulated chips, exploration,
   and `tulpa deploy`.
 - [Proving safety](docs/safety.md): `tulpa prove` and what it guarantees.
+- [Robot simulation with MuJoCo](docs/robotics.md): `std/mujoco`, the native and co-simulation backends.
+- [Processes and subprocesses](docs/processes.md): `proc::`, `std/proc`, the process policy, remote execution.
+- [Packages and the registry](docs/packages.md): `tulpa pkg`, `tulpa registry`, publishing and security.
+- [Reinforcement learning](docs/rl.md): `std/rl`, `std/gym`, backends, experiments and deployment.
 
 ## Project layout
 
@@ -575,6 +582,10 @@ src/llvm.rs        LLVM IR generator: structs, devices, machines, monitors (tulp
 src/native.rs      targets, firmware project scaffolding, import flattening
 src/prove.rs       static prover (tulpa prove)
 src/link.rs        Tulpa Link transport core (tlink::), wrapped by std/link
+src/link_sec.rs    Link security: Noise_XX sessions, keyring, replay window, rekeying
+src/tls.rs         TLS 1.3 client (rustls) for TCP channels (cosim::)
+src/pkg/           tulpa pkg / tulpa registry: semver, resolver, archives, signing, scan, HTTP
+registry/          the public static registry (published with the website)
 src/lower.rs       lowering passes before native codegen (match → if chains)
 src/bundle.rs      standalone executables that carry the runtime and the program
 src/dyncode.rs     T-code: the program image the firmware VM executes
@@ -585,9 +596,11 @@ src/units.rs       dimensional analysis (SI base vector, unit parser, conversion
 src/builtins.rs    standard library, kin:: module, string/list/dict methods, formatting
 src/nn.rs          nn:: tensors, reverse-mode autodiff, layers, optimisers
 src/stdx.rs        pack:: json:: tlm:: cosim::
+src/mujoco.rs      mujoco:: (native MuJoCo, --features mujoco) over native/mujoco/tulpa_mj.c
+src/proc.rs        proc:: processes, pipelines, process policy
 src/embed.rs       embedding API for host apps (run, REPL sessions, cancel, editor analysis)
 src/host.rs        registry for host-provided native modules (e.g. phone:: in Tulpa Field)
-stdlib/            std/ library written in Tulpa (rtl, eda, rl, lipm, topics, frame, driver, drivers/, plan, link, world, emu, verify)
+stdlib/            std/ library written in Tulpa (rtl, eda, rl, lipm, topics, frame, driver, drivers/, plan, link, world, emu, verify, mujoco, proc)
 src/devices/       GPIO/I2C/SPI/UART/PWM/Servo/PID/CAN/BLE; sim.rs, linux.rs, tape.rs (record/replay)
 examples/          runnable programs with expected.txt (checked by cargo test)
 tests/             Rust tests (run under both tiers), Tulpa-level tests, firmware/ QEMU scripts
@@ -637,6 +650,22 @@ differential-tested against the interpreter.
   which `tulpa build --target <board>` uses for programs outside the static subset; a Tulpa
   Link node in firmware over UDP (ESP32, Linux) and UART, with `tulpa link bridge`; `pack::`
   and `json::` in firmware; licensed under the Business Source License 1.1.
+- **3.6:** the robotics ecosystem.
+  - **MuJoCo:** native MuJoCo (`mujoco::`, `--features mujoco`) and the typed, unit-aware
+    `std/mujoco` API over native and co-simulation backends. Co-simulation protocol 2 runs in
+    .RAV IDE and Tulpa Field (whose build includes the core's `mujoco::`).
+  - **Tooling:** the robotics LSP (MJCF/URDF-aware diagnostics, completion, hover,
+    go-to-definition), and the robotics workspaces in .RAV IDE and Tulpa Field.
+  - **Processes:** `proc::` and `std/proc`, with a tighten-only process policy and remote
+    execution over secure Link nodes.
+  - **Tulpa Link security:** Noise_XX end-to-end encryption on host and firmware nodes, pinned
+    keys, replay protection, rekeying, revocation, Keystore-backed identities on Android, and
+    TLS 1.3 / mutual TLS for co-simulation.
+  - **Packages and the community registry:** `tulpa pkg` and `tulpa registry`, with signed
+    releases, lockfiles, a security scan, advisories and per-platform native builds.
+  - **Reinforcement learning:** PPO, SAC, TD3 and DQN (`std/rl`) on vectorised MuJoCo, MJX and
+    MuJoCo Warp environments (`std/gym`), plus domain randomisation, curricula, experiments,
+    ONNX export, and JAX/PyTorch backends.
 - **Tulpa Field:** the Android IDE, the `phone::` host module, and the `tulpa::embed` /
   `tulpa::host` embedding API.
 
@@ -644,10 +673,8 @@ differential-tested against the interpreter.
 - CAN-FD and ISO-TP (UDS diagnostics) on top of the CAN layer.
 - BLE peripheral (GATT server) mode, so a Raspberry Pi can act as a sensor.
 - Static and VM code in one firmware image (a native control loop calling into a VM program).
-- Encryption and authentication for Tulpa Link.
 - More reference drivers (BMP280, VL53L0X, INA219) and a board-support package for STM32.
 - Publishing the VS Code extension to the Marketplace and Open VSX.
-- A package registry for Tulpa modules.
 
 ## License
 

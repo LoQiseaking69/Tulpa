@@ -206,3 +206,25 @@ void tulpa_hal_panic(const char *msg) {
     exit(70);
 }
 #endif
+
+#if defined(__linux__) || defined(__APPLE__)
+/* ------------------------------------------------------------------ secure randomness */
+
+#include <fcntl.h>
+#include <unistd.h>
+#ifndef O_CLOEXEC
+#define O_CLOEXEC 0
+#endif
+int tulpa_hal_random(uint8_t *out, size_t n) {
+    int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return -1;
+    size_t got = 0;
+    while (got < n) {
+        ssize_t r = read(fd, out + got, n - got);
+        if (r <= 0) { close(fd); return -1; }
+        got += (size_t)r;
+    }
+    close(fd);
+    return 0;
+}
+#endif

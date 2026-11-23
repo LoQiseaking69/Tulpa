@@ -322,3 +322,13 @@ void tulpa_hal_console_write(const char *s, size_t n) {
 }
 
 void tulpa_hal_panic(const char *msg) { esp_system_abort(msg); }
+
+/* ------------------------------------------------------------------ secure randomness */
+
+#include "esp_random.h"
+/* The hardware RNG; ESP-IDF seeds it from RF noise when Wi-Fi or Bluetooth is on and from the
+ * bootloader's entropy source otherwise (see esp_random()'s documentation). */
+int tulpa_hal_random(uint8_t *out, size_t n) {
+    esp_fill_random(out, n);
+    return 0;
+}

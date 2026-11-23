@@ -73,6 +73,26 @@
         "repo": "docs/safety.md"
       },
       {
+        "slug": "robotics",
+        "title": "Robot simulation (MuJoCo)",
+        "repo": "docs/robotics.md"
+      },
+      {
+        "slug": "rl",
+        "title": "Reinforcement learning",
+        "repo": "docs/rl.md"
+      },
+      {
+        "slug": "processes",
+        "title": "Processes & remote execution",
+        "repo": "docs/processes.md"
+      },
+      {
+        "slug": "packages",
+        "title": "Packages & registry",
+        "repo": "docs/packages.md"
+      },
+      {
         "slug": "cli",
         "file": "cli.md",
         "title": "CLI reference"

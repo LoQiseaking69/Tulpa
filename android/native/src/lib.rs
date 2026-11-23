@@ -798,3 +798,54 @@ pub extern "system" fn Java_dev_hermitech_tulpafield_core_TulpaNative_simVersion
 ) -> jstring {
     out(&mut env, &sim::version())
 }
+
+/// One co-simulation protocol request on a loaded model (`{"result"}` / `{"error"}`).
+#[no_mangle]
+pub extern "system" fn Java_dev_hermitech_tulpafield_core_TulpaNative_simCall(
+    mut env: JNIEnv,
+    _: JClass,
+    h: jlong,
+    method: JString,
+    params: JString,
+) -> jstring {
+    let m = jstr(&mut env, &method);
+    let p = if params.is_null() {
+        String::new()
+    } else {
+        jstr(&mut env, &params)
+    };
+    out(&mut env, &sim::call(h as u64, &m, &p).to_string())
+}
+
+/// Problems and element names of an MJCF/URDF file (the core's robotics language server).
+#[no_mangle]
+pub extern "system" fn Java_dev_hermitech_tulpafield_core_TulpaNative_modelCheck(
+    mut env: JNIEnv,
+    _: JClass,
+    path: JString,
+) -> jstring {
+    let p = jstr(&mut env, &path);
+    out(&mut env, &sim::model_check(&p).to_string())
+}
+
+/// Installs the Tulpa Link identity (32-byte X25519 private key, unwrapped from the Android
+/// Keystore by the app) and returns its public key in hex, or "" when the key is malformed.
+#[no_mangle]
+pub extern "system" fn Java_dev_hermitech_tulpafield_core_TulpaNative_linkSetIdentity(
+    mut env: JNIEnv,
+    _: JClass,
+    key: jni::objects::JByteArray,
+) -> jstring {
+    let mut bytes = env.convert_byte_array(&key).unwrap_or_default();
+    let r = if bytes.len() == 32 {
+        let mut k = [0u8; 32];
+        k.copy_from_slice(&bytes);
+        tulpa::link_sec::set_host_identity(k);
+        k.fill(0);
+        tulpa::link_sec::host_public_key().unwrap_or_default()
+    } else {
+        String::new()
+    };
+    bytes.fill(0);
+    out(&mut env, &r)
+}

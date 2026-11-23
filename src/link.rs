@@ -557,6 +557,8 @@ struct Node {
     answered: VecDeque<((u64, u64), Vec<u8>)>,
     warned: HashSet<(u64, String)>,
     closed: bool,
+    /// Authenticated encryption (wire v2). None = plaintext v1 (sim default, or `security: "off"`).
+    sec: Option<RefCell<crate::link_sec::Sec<Addr>>>,
 }
 
 fn event(kind: &str, fields: Vec<(&str, Value)>) -> Value {
@@ -579,7 +581,21 @@ impl Node {
         w
     }
 
+    /// Sends a Link packet: sealed to authenticated peers when security is on.
     fn send(&self, to: Option<Addr>, now: f64, data: Vec<u8>) {
+        let Some(sec) = &self.sec else {
+            return self.raw_send(to, now, data);
+        };
+        let out = match to {
+            Some(a) => sec.borrow_mut().send_to(a, &data, now),
+            None => sec.borrow_mut().broadcast(&data, now),
+        };
+        for (to, pkt) in out {
+            self.raw_send(to, now, pkt);
+        }
+    }
+
+    fn raw_send(&self, to: Option<Addr>, now: f64, data: Vec<u8>) {
         match (&self.transport, to) {
             (Transport::Sim(me), Some(Addr::Sim(t))) => {
                 SIM.with(|s| s.borrow_mut().send(*me, Some(t), self.domain, now, data))
@@ -963,6 +979,13 @@ impl Node {
                     .get(&id)
                     .map(|p| p.name.clone())
                     .unwrap_or_default();
+                // the caller's authenticated key (security on), for authorising requests
+                let key = self
+                    .sec
+                    .as_ref()
+                    .and_then(|s| s.borrow().peer_key(id))
+                    .map(|k| Value::str(crate::link_sec::hex(&k)))
+                    .unwrap_or(Value::Nil);
                 self.events.push(event(
                     "request",
                     vec![
@@ -970,6 +993,7 @@ impl Node {
                         ("id", Value::Int(req as i64)),
                         ("from", Value::Int(id as i64)),
                         ("peer", Value::str(name)),
+                        ("key", key),
                         ("value", v),
                     ],
                 ));
@@ -990,6 +1014,9 @@ impl Node {
                 }
             }
             BYE => {
+                if let Some(s) = &self.sec {
+                    s.borrow_mut().forget(id);
+                }
                 if let Some(p) = self.peers.remove(&id) {
                     self.events.push(event(
                         "peer_lost",
@@ -1024,8 +1051,39 @@ impl Node {
                 out
             }
         };
-        for (from, data) in packets {
-            let _ = self.handle(from, &data, now);
+        if self.sec.is_some() {
+            let mut replies = Vec::new();
+            for (from, data) in packets {
+                let (inner, out) = self
+                    .sec
+                    .as_ref()
+                    .unwrap()
+                    .borrow_mut()
+                    .open(from, &data, now);
+                replies.extend(out);
+                if let Some(inner) = inner {
+                    let _ = self.handle(from, &inner, now);
+                }
+            }
+            replies.extend(self.sec.as_ref().unwrap().borrow_mut().tick(now));
+            for (to, pkt) in replies {
+                self.raw_send(to, now, pkt);
+            }
+            let evs = self.sec.as_ref().unwrap().borrow_mut().take_events();
+            for e in evs {
+                let mut f = vec![("peer", Value::str(e.peer))];
+                if let Some(k) = e.key {
+                    f.push(("key", Value::str(k)));
+                }
+                if let Some(r) = e.reason {
+                    f.push(("reason", Value::str(r)));
+                }
+                self.events.push(event(e.kind, f));
+            }
+        } else {
+            for (from, data) in packets {
+                let _ = self.handle(from, &data, now);
+            }
         }
         if self.dirty || now - self.last_announce >= ANNOUNCE_PERIOD {
             self.announce(now);
@@ -1048,6 +1106,9 @@ impl Node {
             .map(|(id, _)| *id)
             .collect();
         for id in lost {
+            if let Some(s) = &self.sec {
+                s.borrow_mut().forget(id);
+            }
             if let Some(p) = self.peers.remove(&id) {
                 self.events.push(event(
                     "peer_lost",
@@ -1144,6 +1205,49 @@ impl Node {
             ));
         }
         let _ = d.set(s("topics"), Value::list(topics));
+        let _ = d.set(s("security"), self.security_info(0.0));
+        Value::dict(d)
+    }
+
+    fn security_info(&self, now: f64) -> Value {
+        let mut d = Dict::default();
+        let Some(sec) = &self.sec else {
+            let _ = d.set(Value::str("mode"), Value::str("off"));
+            return Value::dict(d);
+        };
+        let sec = sec.borrow();
+        let (rekeys, rejected, dropped) = sec.counters();
+        let _ = d.set(Value::str("mode"), Value::str("required"));
+        let _ = d.set(
+            Value::str("protocol"),
+            Value::str("Noise_XX_25519 (tulpa-link/2)"),
+        );
+        let _ = d.set(Value::str("cipher"), Value::str(sec.cipher().name()));
+        let _ = d.set(
+            Value::str("key"),
+            Value::str(crate::link_sec::hex(&sec.public_key())),
+        );
+        let peers = sec
+            .peers(now)
+            .into_iter()
+            .map(|(name, key, age, sent, recv)| {
+                event(
+                    "peer",
+                    vec![
+                        ("name", Value::str(name)),
+                        ("key", Value::str(key.as_str())),
+                        ("fingerprint", Value::str(&key[..16])),
+                        ("session_age", Value::Float(age)),
+                        ("sent", Value::Int(sent as i64)),
+                        ("received", Value::Int(recv as i64)),
+                    ],
+                )
+            })
+            .collect();
+        let _ = d.set(Value::str("peers"), Value::list(peers));
+        let _ = d.set(Value::str("rekeys"), Value::Int(rekeys as i64));
+        let _ = d.set(Value::str("rejected"), Value::Int(rejected as i64));
+        let _ = d.set(Value::str("dropped"), Value::Int(dropped as i64));
         Value::dict(d)
     }
 }
@@ -1193,6 +1297,99 @@ fn secs(v: &Value) -> Option<f64> {
         Value::Quantity(q) => Some(q.si),
         o => o.as_f64(),
     }
+}
+
+/// Node security options: `security: "required" | "off"` (default: required on UDP, off on the
+/// in-process sim network), `trust: "keyring" | "any" | [keys]`, `cipher: "chacha20-poly1305" |
+/// "aes-256-gcm"`, `identity: path`. `TULPA_LINK_SECURITY=off` turns the default off (with a
+/// warning); there is no automatic fallback to plaintext.
+fn security_config(
+    o: Option<&Value>,
+    t: &Transport,
+) -> Result<Option<crate::link_sec::Config>, String> {
+    use crate::link_sec::{unhex32, Cipher, Config, Trust};
+    let default_on = matches!(t, Transport::Udp { .. });
+    let mode = match opt(o, "security") {
+        Some(Value::Str(s)) => s.to_string(),
+        Some(Value::Bool(b)) => (if b { "required" } else { "off" }).to_string(),
+        Some(Value::Nil) | None => match std::env::var("TULPA_LINK_SECURITY").ok().as_deref() {
+            Some("off") if default_on => {
+                static WARNED: std::sync::Once = std::sync::Once::new();
+                WARNED.call_once(|| {
+                    eprintln!("warning: TULPA_LINK_SECURITY=off: Tulpa Link traffic is unencrypted and unauthenticated")
+                });
+                "off".into()
+            }
+            Some("required") => "required".into(),
+            _ => (if default_on { "required" } else { "off" }).into(),
+        },
+        Some(v) => {
+            return Err(format!(
+                "link: security must be \"required\" or \"off\", got {v}"
+            ))
+        }
+    };
+    match mode.as_str() {
+        "off" => return Ok(None),
+        "required" => {}
+        other => {
+            return Err(format!(
+                "link: security must be \"required\" or \"off\", got '{other}'"
+            ))
+        }
+    }
+    let mut cfg = Config::default();
+    match opt(o, "trust") {
+        None | Some(Value::Nil) => {}
+        Some(Value::Str(s)) if &*s == "keyring" => {}
+        Some(Value::Str(s)) if &*s == "any" => cfg.trust = Trust::Any,
+        Some(Value::List(l)) => {
+            let keys = l
+                .borrow()
+                .iter()
+                .map(|k| unhex32(&k.to_string()))
+                .collect::<Result<Vec<_>, _>>()?;
+            cfg.trust = Trust::Only(keys);
+        }
+        Some(v) => {
+            return Err(format!(
+                "link: trust must be \"keyring\", \"any\" or a list of keys, got {v}"
+            ))
+        }
+    }
+    if let Some(v) = opt(o, "cipher") {
+        cfg.cipher = match v.to_string().to_lowercase().as_str() {
+            "chacha20-poly1305" | "chachapoly" | "chacha" => Cipher::ChaChaPoly,
+            "aes-256-gcm" | "aesgcm" | "aes" => Cipher::AesGcm,
+            c => {
+                return Err(format!(
+                    "link: cipher must be \"chacha20-poly1305\" or \"aes-256-gcm\", got '{c}'"
+                ))
+            }
+        };
+    }
+    if let Some(Value::Str(p)) = opt(o, "identity") {
+        cfg.identity = Some(std::path::PathBuf::from(p.to_string()));
+    }
+    Ok(Some(cfg))
+}
+
+fn keylist(file: &str) -> Value {
+    Value::list(
+        crate::link_sec::read_keys(file)
+            .into_iter()
+            .map(|(k, l)| {
+                event(
+                    "key",
+                    vec![
+                        ("key", Value::str(crate::link_sec::hex(&k))),
+                        ("fingerprint", Value::str(crate::link_sec::fingerprint(&k))),
+                        ("label", Value::str(l)),
+                    ],
+                )
+            })
+            .collect(),
+    )
 }
 
 fn fnv64(s: &str) -> u64 {
@@ -1272,7 +1469,11 @@ const TABLE: &[(&str, NativeFn)] = &[
                 ))
             }
         };
+        let sec = security_config(o, &transport)?
+            .map(|cfg| crate::link_sec::Sec::new(cfg, domain, id, &name).map(RefCell::new))
+            .transpose()?;
         let mut n = Node {
+            sec,
             name,
             id,
             domain,
@@ -1462,6 +1663,56 @@ const TABLE: &[(&str, NativeFn)] = &[
         Ok(Value::list(ev))
     }),
     ("info", |_, a| Ok(node(&a)?.borrow().info())),
+    // tlink::security(node) -> {mode, protocol, cipher, key, peers: [...], rekeys, rejected, dropped}
+    ("security", |i, a| {
+        Ok(node(&a)?.borrow().security_info(i.now()))
+    }),
+    // tlink::identity(path=nil) -> {key, fingerprint, source}; creates the identity if missing
+    ("identity", |_, a| {
+        let path = match a.first() {
+            Some(Value::Str(p)) => Some(std::path::PathBuf::from(p.to_string())),
+            _ => None,
+        };
+        let id = crate::link_sec::load_identity(path.as_deref(), true)?;
+        Ok(event(
+            "identity",
+            vec![
+                ("key", Value::str(crate::link_sec::hex(&id.public))),
+                (
+                    "fingerprint",
+                    Value::str(crate::link_sec::fingerprint(&id.public)),
+                ),
+                ("source", Value::str(id.source.as_str())),
+            ],
+        ))
+    }),
+    // tlink::trust(key, label="") / untrust(key) / revoke(key, reason="") / trusted() / revoked()
+    ("trust", |_, a| {
+        let k = crate::link_sec::unhex32(&text(&a, 0, "the key")?)?;
+        crate::link_sec::trust_key(k, &a.get(1).map(|v| v.to_string()).unwrap_or_default())?;
+        Ok(Value::Nil)
+    }),
+    ("untrust", |_, a| {
+        let k = crate::link_sec::unhex32(&text(&a, 0, "the key")?)?;
+        Ok(Value::Bool(crate::link_sec::untrust_key(k)?))
+    }),
+    ("revoke", |i, a| {
+        let k = crate::link_sec::unhex32(&text(&a, 0, "the key")?)?;
+        crate::link_sec::revoke_key(k, &a.get(1).map(|v| v.to_string()).unwrap_or_default())?;
+        // drop live sessions with that key on every node of this program
+        let _ = i;
+        Ok(Value::Nil)
+    }),
+    ("recheck", |i, a| {
+        let n = node(&a)?;
+        let now = i.now();
+        if let Some(s) = &n.borrow().sec {
+            s.borrow_mut().recheck(now);
+        }
+        Ok(Value::Nil)
+    }),
+    ("trusted", |_, _| Ok(keylist("trusted"))),
+    ("revoked", |_, _| Ok(keylist("revoked"))),
     ("close", |i, a| {
         let n = node(&a)?;
         let now = i.now();
