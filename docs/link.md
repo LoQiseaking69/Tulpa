@@ -233,14 +233,39 @@ cryptographic algorithm of its own.
 Not protected: who talks to whom, and when (traffic analysis); node names in beacons; and
 anything that happens on a compromised node.
 
-### Firmware and migration
+### Firmware
 
-The firmware VM's node still speaks plaintext Link v1, and asking it for `security: "required"`
-is an error, not a silent fallback. Host nodes that talk to firmware (directly or through
-`tulpa link bridge`) need `security: "off"`, or set `TULPA_LINK_SECURITY=off` for a whole run,
-which prints a warning. UDP programs written before Link security now encrypt by default. Nodes
-sharing an identity (the same user on one machine) keep working unchanged. Nodes on other
-machines need `tulpa link trust` once, or `security: "off"`.
+The firmware VM's node speaks the same wire v2 as the host: Noise_XX_25519_ChaChaPoly_BLAKE2s
+handshakes, sealed packets, the replay window and rekeying, so a board and a host node encrypt
+end to end, directly over UDP or through `tulpa link bridge` on a UART. It is tested against
+the host implementation.
+
+- **Defaults.** UDP and UART nodes are secure by default, as on the host. The sim network stays
+  plaintext. `security: "off"` (on both sides) keeps plaintext Link v1.
+- **Primitives.** Vendored, unmodified: [Monocypher](https://monocypher.org) 4.0.2 for X25519
+  and RFC 8439 ChaCha20-Poly1305, and the BLAKE2 reference implementation for BLAKE2s
+  (`runtime/dyn/crypto.c`, regenerated from pinned commits by `vendor-crypto.sh`). Firmware
+  nodes use ChaCha20-Poly1305 only; AES-GCM is host-only.
+- **Randomness.** Ephemeral keys come from `tulpa_hal_random()`: the OS on Linux, the hardware
+  RNG on ESP32 (`esp_fill_random`), `pico_rand` on RP2040/RP2350. A custom HAL port without it
+  can't start a secure node.
+- **Identity.** A board has no key file, so its identity is provisioned into the image:
+
+  ```sh
+  TULPA_LINK_HOME=keys/rover tulpa link id                # create the board's key once
+  tulpa build rover.rav --target rp2040 --dynamic --link-identity keys/rover/identity.key
+  tulpa link trust <the key it printed> rover             # on the computers it talks to
+  ```
+
+  `TULPA_LINK_IDENTITY=<file>` does the same for builds driven by CMake (the ESP-IDF project
+  template). The key goes into the object file only, not into the `.ll` left next to it. On
+  Linux builds without a provisioned key, the node uses the key file as on the host.
+- **Trust.** `trust: [keys]` and `trust: "any"` work as on the host. On Linux the keyring files
+  (`trusted`, `revoked`) apply too. On a microcontroller, list the keys it should accept.
+
+UDP programs written before Link security encrypt by default. Nodes sharing an identity (the
+same user on one machine) keep working unchanged. Nodes on other machines need `tulpa link trust`
+once, or `security: "off"`.
 
 ### TLS 1.3 for TCP channels
 
@@ -268,9 +293,10 @@ print(sim.security())     # {transport: "tls", version: "TLSv1_3", cipher: "TLS1
 
 `import "std/link"` works in firmware. A program that uses it runs on the
 [Tulpa VM for firmware](embedded.md#the-whole-language-on-a-microcontroller), which contains a
-C implementation of the node: the same wire format, discovery, schemas, reliable and latched
-delivery, services and parameters. It is tested against the host implementation in both
-directions (a firmware node and a host node exchanging a reliable topic and a service call).
+C implementation of the node: the same wire format, encryption (see [Firmware](#firmware)),
+discovery, schemas, reliable and latched delivery, services and parameters. It is tested against
+the host implementation in both directions (a firmware node and a host node exchanging a
+reliable topic and a service call, encrypted and in plaintext).
 
 | Board | Transport | How it reaches the fleet |
 |---|---|---|
@@ -280,16 +306,23 @@ directions (a firmware node and a host node exchanging a reliable topic and a se
 | the simulated board (`--target sim`) | `"sim"` (the default) | the in-process network, with `link.network(latency:, loss:, seed:)` |
 
 ```
-# firmware (Pico): a node on UART0
+# firmware (Pico): a node on UART0, encrypted
 let node = link.node("rover", transport: "uart", port: "uart0", baud: 115200)
 let speed = node.advertise("/rover/speed", "[m/s]", reliable: true)
 ```
 
 ```
+# build it with an identity (here: your own, so the board and your computer trust each other
+# with no further setup; give each board its own key for a fleet, see Firmware above)
+tulpa build rover.rav --target rp2040 --dynamic --link-identity ~/.tulpa/link/identity.key
+
 # the computer at the other end of the cable
 tulpa link bridge /dev/ttyUSB0 --baud 115200 --domain 0
 tulpa link echo /rover/speed
 ```
+
+The bridge only forwards datagrams, so the session runs between the board and the computer's
+node: the bridge can't read or forge the traffic.
 
 The bridge is a Linux tool. It forwards every packet from the board to the UDP domain and every
 packet it receives on the domain to the board, so the board's node appears in `tulpa link

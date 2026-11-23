@@ -128,6 +128,10 @@ uses them for:
   `[s]`, and so on.
 - **Go to definition.** Jumps from a name to its element in the MJCF or URDF file.
 
+Tulpa Field has the same workspace on the phone (Sim tab ▸ Robotics): the model tree with
+validation from this language server, actuator and joint sliders, physics options, snapshots,
+trajectory recording with CSV export, and the experiment browser.
+
 .RAV IDE adds a **Robotics** panel and menu:
 - **Model:** a tree of joints, actuators, sensors, bodies and sites, plus **Validate**.
 - **Control:** sliders for joints and actuators.
@@ -140,7 +144,7 @@ uses them for:
 | Platform | native | cosim |
 |---|---|---|
 | Linux, macOS, Windows | yes (`--features mujoco`) | yes |
-| Android (Tulpa Field) | yes: `core-mujoco`, on by default in `android/native`; tested on the host, not yet on devices | yes: the on-device co-simulator, protocol 2 |
+| Android (Tulpa Field) | yes: `core-mujoco`, on by default in `android/native`; tested on the host and in CI's emulator smoke test | yes: the on-device co-simulator, protocol 2 |
 | iOS | opt-in `core-mujoco` feature of `ios/native`, not yet built for devices | yes: the on-device co-simulator, or a remote one |
 | Microcontrollers | no (`mujoco::` is host-only, like `nn::` and `cosim::`) | no |
 

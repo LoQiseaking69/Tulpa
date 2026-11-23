@@ -269,7 +269,7 @@ impl Registry {
         let entry = json!({
             "version": ver, "sha256": sha, "sig": sig, "publisher": publisher, "channel": m.version.channel(),
             "deps": deps, "tulpa": m.tulpa.to_string(), "kind": m.kind, "capabilities": m.capabilities,
-            "platforms": m.platforms, "published": now(), "yanked": false, "path": rel, "scan": report.to_json(),
+            "platforms": m.platforms, "targets": a.native_targets(), "published": now(), "yanked": false, "path": rel, "scan": report.to_json(),
             "size": archive.len(),
         });
         let mut vs = versions;

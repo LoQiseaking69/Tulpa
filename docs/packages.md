@@ -165,5 +165,35 @@ registries serve installs, search (`search.json`) and advisories. Publishing to 
 - **IDE integration.** The IDEs call `tulpa pkg search|info|install|list --json`.
 - **Firmware.** Packages that declare `firmware` in `platforms` are bundled into firmware by
   `tulpa bundle` / `tulpa deploy` like any other import.
-- **Native code.** Packages that need native code declare `native`. They're flagged on publish
-  and get no special treatment beyond that: there are no per-platform binary builds yet.
+- **Native code.** Packages that need native code declare `native` and are flagged on publish.
+  See per-platform builds below.
+
+### Per-platform native builds
+
+A package carries native builds in `native/<os>-<arch>/`, one folder per target (os `linux`,
+`macos`, `windows`, `android`, `ios`; arch `x86_64`, `aarch64`, `armv7`, `x86`, `riscv64`):
+
+```
+fastik/
+  tulpa.json          "capabilities": ["native", "proc"]
+  main.rav            fn solve(x) { proc::run(proc::native("fastik", "solver"), [str(x)]) }
+  native/linux-x86_64/solver
+  native/linux-aarch64/solver
+  native/macos-aarch64/solver
+  native/windows-x86_64/solver.exe
+```
+
+- **One signed release.** All targets ship in the one archive, so the publisher signature and
+  the lockfile hash cover every build. The index lists the release's `targets`.
+- **Install keeps one.** `tulpa pkg install` extracts only `native/<this machine>/` (marked
+  executable). `--platform <os>-<arch>` or `TULPA_PKG_PLATFORM` installs for another machine,
+  such as a Raspberry Pi or an Android device. A package with native builds but none for the
+  platform is refused, and the error lists the targets it has.
+- **Finding the build.** `proc::native(package, program)` returns the path of the installed
+  build for this machine (`.exe` added on Windows). `proc::platform().target` is this
+  machine's `<os>-<arch>`.
+- **Checks.** Native builds need the `native` capability, which `--deny native` refuses at
+  install. Folder names must be valid targets.
+- **Building them.** Build each target on its own runner (a CI matrix over Linux, macOS and
+  Windows, or cross-compilers), collect the outputs into `native/<target>/`, then
+  `tulpa pkg publish` once.

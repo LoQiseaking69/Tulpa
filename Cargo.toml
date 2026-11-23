@@ -1,6 +1,6 @@
 [package]
 name = "tulpa"
-version = "3.5.0"
+version = "3.6.0"
 edition = "2021"
 description = "Tulpa: a Python-flavoured, Rust-powered scripting language for device integration and robotics"
 license = "BUSL-1.1"

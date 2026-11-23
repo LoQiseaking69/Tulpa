@@ -29,9 +29,10 @@ Release packages are built by the `release` workflow on every `v*` tag and attac
 | VS Code | `tulpa-lang-<version>.vsix` | `code --install-extension tulpa-lang-<version>.vsix` |
 
 > [!NOTE]
-> The latest release is **v3.5.0**: the whole language on microcontrollers (the Tulpa VM for
-> firmware) and Tulpa Link nodes in firmware, on top of autonomy (`std/plan`), Tulpa Link,
-> `tulpa prove`, the physics and chip-emulation libraries, bundles and `tulpa deploy`.
+> The latest release is **v3.6.0**: the robotics ecosystem: native MuJoCo and `std/mujoco`,
+> reinforcement learning (`std/rl`, `std/gym`), processes, encrypted Tulpa Link (also in
+> firmware), and packages with the community registry, on top of the firmware VM, autonomy,
+> `tulpa prove` and the rest of 3.5.
 
 ## Build Tulpa from source
 

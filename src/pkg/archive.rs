@@ -28,6 +28,26 @@ pub const KINDS: &[&str] = &[
 ];
 pub const CAPABILITIES: &[&str] = &["proc", "net", "fs", "sim", "hw", "native"];
 pub const PLATFORMS: &[&str] = &["desktop", "android", "ios", "firmware"];
+
+/// Native builds in a package live in `native/<os>-<arch>/`; an install keeps only the one for
+/// the platform it installs for.
+pub const NATIVE_DIR: &str = "native/";
+const TARGET_OS: &[&str] = &["linux", "macos", "windows", "android", "ios"];
+const TARGET_ARCH: &[&str] = &["x86_64", "aarch64", "armv7", "x86", "riscv64"];
+
+/// This machine's native target, e.g. `linux-x86_64`, `macos-aarch64`, `android-aarch64`.
+pub fn host_platform() -> String {
+    let arch = match std::env::consts::ARCH {
+        "arm" => "armv7",
+        a => a,
+    };
+    format!("{}-{arch}", std::env::consts::OS)
+}
+
+pub fn valid_target(t: &str) -> bool {
+    t.split_once('-')
+        .is_some_and(|(os, arch)| TARGET_OS.contains(&os) && TARGET_ARCH.contains(&arch))
+}
 const MAX_FILE: usize = 8 << 20;
 const MAX_PKG: usize = 64 << 20;
 
@@ -272,6 +292,67 @@ pub fn safe_rel(p: &str) -> bool {
 }
 
 impl Archive {
+    /// The native targets this archive carries (`native/<target>/...`), sorted.
+    pub fn native_targets(&self) -> Vec<String> {
+        let mut t: Vec<String> = self
+            .files
+            .keys()
+            .filter_map(|k| {
+                k.strip_prefix(NATIVE_DIR)?
+                    .split_once('/')
+                    .map(|(t, _)| t.to_string())
+            })
+            .collect();
+        t.dedup();
+        t
+    }
+
+    /// The files to install on `platform`: everything outside `native/`, plus
+    /// `native/<platform>/`. A package with native builds but none for `platform` is refused.
+    pub fn for_platform(&self, platform: &str) -> Result<Archive, String> {
+        let targets = self.native_targets();
+        if !targets.is_empty() && !targets.iter().any(|t| t == platform) {
+            return Err(format!(
+                "{} {} has native builds for {} but not for {platform}",
+                self.manifest.name,
+                self.manifest.version,
+                targets.join(", ")
+            ));
+        }
+        let keep = format!("{NATIVE_DIR}{platform}/");
+        Ok(Archive {
+            manifest: self.manifest.clone(),
+            files: self
+                .files
+                .iter()
+                .filter(|(k, _)| !k.starts_with(NATIVE_DIR) || k.starts_with(&keep))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+        })
+    }
+
+    fn check_native(&self) -> Result<(), String> {
+        let targets = self.native_targets();
+        if let Some(bad) = targets.iter().find(|t| !valid_target(t)) {
+            return Err(format!(
+                "native/{bad}/: unknown target (use <os>-<arch>: os {}, arch {})",
+                TARGET_OS.join("|"),
+                TARGET_ARCH.join("|")
+            ));
+        }
+        if self
+            .files
+            .keys()
+            .any(|k| k.starts_with(NATIVE_DIR) && k[NATIVE_DIR.len()..].split_once('/').is_none())
+        {
+            return Err("files directly in native/ must go in native/<os>-<arch>/".into());
+        }
+        if !targets.is_empty() && !self.manifest.capabilities.iter().any(|c| c == "native") {
+            return Err("the package ships native builds (native/<target>/): declare the \"native\" capability".into());
+        }
+        Ok(())
+    }
+
     pub fn from_dir(dir: &Path) -> Result<Archive, String> {
         let manifest = Manifest::load(dir)?;
         let mut files = BTreeMap::new();
@@ -286,7 +367,9 @@ impl Archive {
                 manifest.entry
             ));
         }
-        Ok(Archive { manifest, files })
+        let a = Archive { manifest, files };
+        a.check_native()?;
+        Ok(a)
     }
 
     pub fn to_bytes(&self) -> Vec<u8> {
@@ -325,7 +408,9 @@ impl Archive {
             }
             files.insert(k.clone(), unb64(v.as_str().ok_or("bad file entry")?)?);
         }
-        Ok(Archive { manifest, files })
+        let a = Archive { manifest, files };
+        a.check_native()?;
+        Ok(a)
     }
 
     /// Writes the files under `dest` (which must not exist yet).
@@ -339,6 +424,13 @@ impl Archive {
             let p = tmp.join(rel);
             std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
             std::fs::write(&p, data).map_err(|e| format!("cannot write {}: {e}", p.display()))?;
+            #[cfg(unix)]
+            if rel.starts_with(NATIVE_DIR) {
+                // native builds are programs and shared libraries
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755))
+                    .map_err(|e| e.to_string())?;
+            }
         }
         let _ = std::fs::remove_dir_all(dest);
         std::fs::rename(&tmp, dest).map_err(|e| e.to_string())

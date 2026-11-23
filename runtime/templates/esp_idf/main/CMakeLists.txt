@@ -7,6 +7,8 @@ idf_component_register(
 # Compile app.rav for this chip. Xtensa chips (esp32, esp32s2, esp32s3) need Espressif's clang:
 #   python $IDF_PATH/tools/idf_tools.py install esp-clang
 # tulpa finds it in ~/.espressif automatically (or set TULPA_CLANG).
+# Encrypted Tulpa Link nodes need an identity in the image: export
+#   TULPA_LINK_IDENTITY=/path/to/identity.key   (made with `tulpa link id`) before building.
 find_program(TULPA tulpa REQUIRED)
 set(APP_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../app.rav)
 set(APP_OBJ ${CMAKE_CURRENT_BINARY_DIR}/app.o)

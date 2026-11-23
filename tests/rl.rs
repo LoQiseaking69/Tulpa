@@ -281,6 +281,48 @@ agent.close()
 }
 
 #[test]
+fn torch_backend_trains_sac_td3_and_dqn_through_the_same_protocol() {
+    if !python_has("torch") {
+        eprintln!("torch not installed: skipped");
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("tulpa_rl_torch_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = run(&format!(
+        "{TASKS}
+nn::seed(8)
+for algo in [\"sac\", \"td3\"] {{
+    let agent = rl.make(algo, backend: \"torch\", obs_dim: 2, act_dim: 1, hidden: [32, 32], batch: 32, warmup: 64, lr: 3e-3, gamma: 0.0, seed: 8)
+    let env = gym.VecEnv(make: |k| Reach(), n: 1)
+    let before = rl.evaluate(agent, env, 30).mean_return
+    rl.train(agent, env, steps: 700)
+    let after = rl.evaluate(agent, env, 30).mean_return
+    let o = [0.25, -0.5]
+    let a1 = agent.act(o, true)[0]
+    agent.save(\"{d}/\" + algo)
+    agent.export_onnx(\"{d}/\" + algo + \".onnx\")
+    let raw = agent.policy_net().forward(nn::tensor([o])).flat()[0]
+    let deployed = if algo == \"sac\" {{ (exp(2.0 * raw) - 1.0) / (exp(2.0 * raw) + 1.0) }} else {{ raw }}   # SAC deploys tanh(mean)
+    print(algo, agent.info.framework, after > before, after > -0.05, abs(deployed - a1) < 1e-4)
+    agent.close()
+}}
+let q = rl.make(\"dqn\", backend: \"torch\", obs_dim: 1, n_actions: 2, hidden: [32], batch: 32, warmup: 64, lr: 3e-3, gamma: 0.0, seed: 8)
+let env = gym.VecEnv(make: |k| Sign(), n: 1)
+rl.train(q, env, steps: 800)
+print(\"dqn\", rl.evaluate(q, env, 40).mean_return > 0.85)
+q.close()
+",
+        d = dir.display()
+    ));
+    assert_eq!(
+        out, "sac torch true true true\ntd3 torch true true true\ndqn true\n",
+        "{out}"
+    );
+    assert!(dir.join("sac.onnx").exists() && dir.join("td3.onnx").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn make_validates_algorithm_and_backend() {
     let e = tulpa::run_captured_in(
         "import \"std/rl\"\nrl.make(\"a2c\")",
@@ -338,6 +380,41 @@ import "std/rl"
 nn::seed(2)
 let f = |e, i, a| -e.qpos(i)[0] * e.qpos(i)[0]
 let mjx = gym.MjxEnv(model: "examples/mujoco/pendulum.xml", envs: 3, frame_skip: 10, reset_noise: 0.0, max_steps: 8, reward: f)
+let nat = gym.MujocoEnv(model: "examples/mujoco/pendulum.xml", envs: 3, frame_skip: 10, reset_noise: 0.0, reset_key: -1, max_steps: 8, reward: f)
+mjx.reset_all()
+nat.reset_all()
+let worst = 0.0
+let finals = 0
+for t in 0..12 {
+    let acts = [[0.8], [-0.4], [0.1]]
+    let a = mjx.step(acts)
+    let b = nat.step(acts)
+    for i in 0..3 {
+        worst = max(worst, abs(a.obs[i][0] - b.obs[i][0]) + abs(a.rewards[i] - b.rewards[i]))
+        if a.truncated[i] { finals += 1 }
+    }
+}
+print(worst < 1e-4, finals, mjx.obs_dim, mjx.act_space.high)
+let s = rl.train(rl.SAC(obs_dim: 2, act_dim: 1, hidden: [8], batch: 16, warmup: 32), mjx, steps: 150)
+print(s.episodes >= 3)
+mjx.close()
+"#);
+    assert_eq!(out, "true 3 2 [2.0]\ntrue\n", "{out}");
+}
+
+#[cfg(feature = "mujoco")]
+#[test]
+fn warp_engine_matches_native_mujoco_and_trains() {
+    if !python_has("mujoco_warp") {
+        eprintln!("mujoco-warp not installed: skipped");
+        return;
+    }
+    let out = run(r#"
+import "std/gym"
+import "std/rl"
+nn::seed(2)
+let f = |e, i, a| -e.qpos(i)[0] * e.qpos(i)[0]
+let mjx = gym.MjxEnv(engine: "warp", model: "examples/mujoco/pendulum.xml", envs: 3, frame_skip: 10, reset_noise: 0.0, max_steps: 8, reward: f)
 let nat = gym.MujocoEnv(model: "examples/mujoco/pendulum.xml", envs: 3, frame_skip: 10, reset_noise: 0.0, reset_key: -1, max_steps: 8, reward: f)
 mjx.reset_all()
 nat.reset_all()

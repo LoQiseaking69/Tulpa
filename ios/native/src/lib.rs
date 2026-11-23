@@ -186,8 +186,10 @@ pub extern "C" fn tf_init(action: Option<ActionCb>) {
     }));
 }
 
+/// # Safety
+/// `p` is NULL or a string returned by this library, not yet freed.
 #[no_mangle]
-pub extern "C" fn tf_string_free(p: *mut c_char) {
+pub unsafe extern "C" fn tf_string_free(p: *mut c_char) {
     if !p.is_null() {
         drop(unsafe { CString::from_raw(p) });
     }
@@ -240,9 +242,12 @@ pub extern "C" fn tf_set_env(name: *const c_char, value: *const c_char) {
 // ---------------------------------------------------------------------------- running
 
 /// Runs a program to completion. Returns NULL on success or an owned error message.
+///
+/// # Safety
+/// The strings are NUL-terminated (or NULL); `argv` is NULL or points at `argc` such strings.
 #[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn tf_run(
+pub unsafe extern "C" fn tf_run(
     source: *const c_char,
     file: *const c_char,
     base_dir: *const c_char,
@@ -468,8 +473,11 @@ pub extern "C" fn tf_modules() -> *mut c_char {
 // ---------------------------------------------------------------------------- sensors
 
 /// Kinds match `phone::kind` (1 accel … 12 steps).
+///
+/// # Safety
+/// `values` is NULL or points at `n` floats.
 #[no_mangle]
-pub extern "C" fn tf_push_sensor(kind: i32, values: *const f32, n: i32) {
+pub unsafe extern "C" fn tf_push_sensor(kind: i32, values: *const f32, n: i32) {
     if values.is_null() || n <= 0 {
         return;
     }

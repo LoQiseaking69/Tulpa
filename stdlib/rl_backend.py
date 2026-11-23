@@ -1,4 +1,4 @@
-"""Tulpa RL training backend worker (JAX or PyTorch).
+"""Tulpa RL training backend worker (JAX or PyTorch), and batched MJX / MuJoCo Warp simulation.
 
 Tulpa's std/rl drives this process over JSON lines on stdin/stdout (rl.Remote). The experience
 replay, environments, exploration schedule and experiment logging stay in Tulpa; this worker
@@ -11,13 +11,15 @@ Requests: {"op": "init", "algo": "sac"|"td3"|"dqn", "config": {...}, "seed": n}
           {"op": "weights"}            -> policy network layers [[W, b], ...] (for ONNX export)
           {"op": "save"|"load", "path": p}   (pickle: load only checkpoints you wrote)
           {"op": "info"}
-          {"op": "mjx_init", "model": path, "envs": n, "frame_skip": k, "seed": s, "reset_noise": x}
+          {"op": "mjx_init", "model": path, "envs": n, "frame_skip": k, "seed": s, "reset_noise": x,
+           "engine": "mjx" | "warp", "device": "cuda:0" | "cpu" (warp; default: CUDA if present)}
           {"op": "mjx_reset", "indices": [i, ...]}   (all environments when omitted)
           {"op": "mjx_step", "ctrl": [[...] * envs]}  -> batched qpos/qvel/time after k steps
 Each request gets one JSON reply line; errors come back as {"error": "..."}.
 
 The mjx_* ops batch environments with MuJoCo XLA (MJX): every environment is stepped in one
-vmapped, jit-compiled call on JAX's default device (GPU/TPU when present, else CPU).
+vmapped, jit-compiled call on JAX's default device (GPU/TPU when present, else CPU). With
+"engine": "warp" (worker started as `rl_backend.py warp`) they run on MuJoCo Warp instead.
 """
 import json
 import os
@@ -415,6 +417,55 @@ class MjxBatch:
                 "ctrlrange": self.mj.actuator_ctrlrange.tolist(), "device": str(self.jax.devices()[0])}
 
 
+class WarpBatch:
+    """The same batch protocol on MuJoCo Warp (NVIDIA Warp kernels; CUDA when available, else
+    the CPU)."""
+
+    def __init__(self, req):
+        import mujoco
+        import warp as wp
+        import mujoco_warp as mjw
+        wp.config.quiet = True
+        self.wp, self.mjw = wp, mjw
+        self.device = req.get("device") or ("cuda:0" if wp.is_cuda_available() else "cpu")
+        wp.set_device(self.device)
+        self.mj = mujoco.MjModel.from_xml_path(req["model"])
+        self.n = int(req.get("envs", 1))
+        self.k = int(req.get("frame_skip", 1))
+        self.noise = float(req.get("reset_noise", 0.0))
+        self.rng = np.random.default_rng(int(req.get("seed", 0)))
+        self.m = mjw.put_model(self.mj)
+        self.d = mjw.make_data(self.mj, nworld=self.n)
+        self.reset(None)
+
+    def reset(self, idx):
+        sel = range(self.n) if idx is None else [int(i) for i in idx]
+        qpos, qvel = self.d.qpos.numpy(), self.d.qvel.numpy()
+        time, ctrl = self.d.time.numpy(), self.d.ctrl.numpy()
+        for i in sel:
+            qpos[i] = self.mj.qpos0 + self.noise * self.rng.standard_normal(self.mj.nq)
+            qvel[i] = self.noise * self.rng.standard_normal(self.mj.nv)
+            time[i] = 0.0
+            ctrl[i] = 0.0
+        self.d.qpos.assign(qpos)
+        self.d.qvel.assign(qvel)
+        self.d.time.assign(time)
+        self.d.ctrl.assign(ctrl)
+        self.mjw.forward(self.m, self.d)
+        return self.state()
+
+    def step(self, ctrl):
+        self.d.ctrl.assign(np.asarray(ctrl, dtype=np.float32).reshape(self.n, self.mj.nu))
+        for _ in range(self.k):
+            self.mjw.step(self.m, self.d)
+        return self.state()
+
+    def state(self):
+        return {"qpos": self.d.qpos.numpy().tolist(), "qvel": self.d.qvel.numpy().tolist(),
+                "time": self.d.time.numpy().tolist(), "nq": self.mj.nq, "nv": self.mj.nv, "nu": self.mj.nu,
+                "ctrlrange": self.mj.actuator_ctrlrange.tolist(), "device": self.device}
+
+
 # ===================================================================== main loop
 
 def main():
@@ -429,7 +480,10 @@ def main():
         proto.flush()
 
     try:
-        Agent, info = jax_backend() if BACKEND == "jax" else torch_backend()
+        if BACKEND == "warp":  # simulation only: no training framework needed
+            Agent, info = None, {"framework": "warp"}
+        else:
+            Agent, info = jax_backend() if BACKEND == "jax" else torch_backend()
     except ImportError as e:
         reply({"error": f"{BACKEND} is not installed: {e}"})
         return
@@ -449,7 +503,7 @@ def main():
             elif op == "info":
                 out = info
             elif op == "mjx_init":
-                batch = MjxBatch(req)
+                batch = WarpBatch(req) if req.get("engine") == "warp" else MjxBatch(req)
                 out = batch.state()
             elif op in ("mjx_reset", "mjx_step"):
                 if batch is None:

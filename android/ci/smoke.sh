@@ -110,6 +110,13 @@ search morty; tap "Morty — humanoid balance (3D co-sim)"; sleep 2; tap "Run"; 
 tap "Run"; sleep 2; has "MORTY online" && echo "ok: Morty online" || { echo "!! Morty did not start"; texts; FAIL=1; }
 tap "Sim"; sleep 6; shot 18-sim-morty-later
 tap "Stop" || true; sleep 2
+# ---- robotics workspace on the open model: validation, physics options over protocol 2 ----
+tap "Sim"; sleep 2; tap "Robotics"; sleep 3; alive; shot 18b-robotics-model
+has "Validation" && echo "ok: robotics workspace validates the model" || echo "!! robotics workspace not shown"
+tap "Physics"; sleep 2; alive; shot 18c-robotics-physics
+has "Timestep" && echo "ok: physics options read over protocol 2" || echo "!! physics options not shown"
+adb shell input keyevent 4; sleep 2
+alive
 tap "Home"; sleep 2; shot 19-home-continue
 alive
 adb logcat -d | grep -A30 "FATAL EXCEPTION" && { echo "!! crash in log"; FAIL=1; }

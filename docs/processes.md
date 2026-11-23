@@ -62,8 +62,13 @@ binary) and returns a `Process`.
 
 ## Introspection
 
+`proc::native(package, program)` finds an installed package's native build of `program`
+for this machine (see [per-platform builds](packages.md#per-platform-native-builds));
+`proc::platform()` includes `target`, the `<os>-<arch>` name packages use.
+
 The functions are `proc::pid() ppid() cwd() env(name, default) environ() which(name)
-platform()`. `platform()` returns `{os, family, arch, can_spawn, signals, limits, cpus}`.
+platform() native(package, program)`. `platform()` returns `{target, os, family, arch,
+can_spawn, signals, limits, cpus}`.
 
 ## Process policy
 

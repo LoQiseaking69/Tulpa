@@ -72,6 +72,7 @@ fn flags(args: &[String]) -> Flags {
         "--tls-key",
         "--version",
         "--key",
+        "--platform",
     ];
     let mut i = 0;
     while i < args.len() {
@@ -349,6 +350,21 @@ fn install_from_lock(p: &Project, lock: &J, f: &Flags) -> Result<(), String> {
             }
         }
     }
+    let platform = f
+        .opts
+        .get("platform")
+        .cloned()
+        .or_else(|| {
+            std::env::var("TULPA_PKG_PLATFORM")
+                .ok()
+                .filter(|s| !s.is_empty())
+        })
+        .unwrap_or_else(archive::host_platform);
+    if !archive::valid_target(&platform) {
+        return Err(format!(
+            "unknown platform '{platform}' (<os>-<arch>, e.g. linux-x86_64)"
+        ));
+    }
     let modules = p.root.join(MODULES);
     std::fs::create_dir_all(&modules).map_err(|e| e.to_string())?;
     let mut keep = Vec::new();
@@ -364,7 +380,11 @@ fn install_from_lock(p: &Project, lock: &J, f: &Flags) -> Result<(), String> {
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or(J::Null);
-        if current["sha256"] == e["sha256"] && verify_installed(&dest).is_ok() {
+        if current["sha256"] == e["sha256"]
+            && (current["platform"].is_null()
+                || current["platform"].as_str() == Some(platform.as_str()))
+            && verify_installed(&dest).is_ok()
+        {
             continue;
         }
         let bytes = fetch_verified(e, f.has("offline"))?;
@@ -376,11 +396,12 @@ fn install_from_lock(p: &Project, lock: &J, f: &Flags) -> Result<(), String> {
             ));
         }
         a.manifest.compatible()?;
+        let a = a.for_platform(&platform)?;
         a.extract(&dest)?;
         std::fs::write(
             &marker,
             serde_json::to_vec_pretty(
-                &json!({"name": n, "version": v, "sha256": e["sha256"], "files": file_hashes(&a)}),
+                &json!({"name": n, "version": v, "sha256": e["sha256"], "platform": platform, "files": file_hashes(&a)}),
             )
             .unwrap(),
         )
@@ -437,7 +458,7 @@ const USAGE: &str = "usage: tulpa pkg <command>
   init [name]                     create tulpa.json
   add <name>[@req] [--registry R] add a dependency and install
   remove <name>                   remove a dependency
-  install [--locked] [--offline] [--deny caps]
+  install [--locked] [--offline] [--deny caps] [--platform os-arch]
                                   install exactly what tulpa.lock says (resolving if needed)
   update [name]                   re-resolve to the newest allowed versions
   list | tree                     installed packages

@@ -513,3 +513,80 @@ fn tampered_archives_and_malicious_advisories_are_refused() {
     let e = w.fail("carol", &app, &["pkg", "audit"]);
     assert!(e.contains("TULPA-2026-0001"), "{e}");
 }
+
+#[cfg(unix)]
+#[test]
+fn per_platform_native_builds_install_only_the_matching_target() {
+    let w = world("native", false);
+    let host = tulpa::pkg::archive::host_platform();
+    let other = if host == "linux-aarch64" {
+        "linux-x86_64"
+    } else {
+        "linux-aarch64"
+    };
+    let src = "fn double(x) { let r = proc::run(proc::native(\"fastik\", \"solver\"), [str(x)]); int(r.stdout.trim()) }\n";
+    let pkg = w.package(
+        "fastik",
+        "1.0.0",
+        serde_json::json!({"capabilities": ["native", "proc"]}),
+        src,
+    );
+    let put = |target: &str, body: &str| {
+        let d = pkg.join("native").join(target);
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("solver");
+        std::fs::write(&f, body).unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    put(&host, "#!/bin/sh\necho $(($1 * 2))\n");
+    put(other, "#!/bin/sh\necho wrong-target\n");
+    let out = w.ok("alice", &pkg, &["pkg", "publish"]);
+    assert!(out.contains("fastik"), "{out}");
+    let index: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(w.dir.join("registry/index/fa/fastik.json"))
+            .or_else(|_| std::fs::read(w.dir.join("registry/index/fastik.json")))
+            .unwrap_or_default(),
+    )
+    .unwrap_or(serde_json::Value::Null);
+    if !index.is_null() {
+        let t = &index["versions"][0]["targets"];
+        assert!(t.as_array().unwrap().len() == 2, "{t}");
+    }
+    let app = w.app(serde_json::json!({"fastik": "*"}), serde_json::json!({}));
+    w.ok("carol", &app, &["pkg", "install"]);
+    let inst = app.join("tulpa_modules/fastik/native");
+    assert!(inst.join(&host).join("solver").is_file());
+    assert!(
+        !inst.join(other).exists(),
+        "other targets must not be installed"
+    );
+    std::fs::write(
+        app.join("main.rav"),
+        "import \"fastik\"\nprint(fastik.double(21))\n",
+    )
+    .unwrap();
+    assert_eq!(w.ok("carol", &app, &["run", "main.rav"]).trim(), "42");
+    // a platform the package has no build for is refused, naming the ones it has
+    let _ = std::fs::remove_dir_all(app.join("tulpa_modules"));
+    let e = w.fail(
+        "carol",
+        &app,
+        &["pkg", "install", "--platform", "windows-x86_64"],
+    );
+    assert!(
+        e.contains("has native builds for") && e.contains("not for windows-x86_64"),
+        "{e}"
+    );
+    // native builds must sit under native/<os>-<arch>/ and need the capability
+    let bad = w.package(
+        "badnative",
+        "0.1.0",
+        serde_json::json!({"capabilities": ["native"]}),
+        "fn x() { 1 }\n",
+    );
+    std::fs::create_dir_all(bad.join("native/beos-m68k")).unwrap();
+    std::fs::write(bad.join("native/beos-m68k/tool"), "x").unwrap();
+    let e = w.fail("alice", &bad, &["pkg", "publish"]);
+    assert!(e.contains("unknown target"), "{e}");
+}

@@ -405,7 +405,7 @@ same way through `tulpa::embed` (run/REPL/analysis API) and `tulpa::host` (host-
 ## Install
 
 Download a release package from [Releases](https://github.com/LoQiseaking69/Tulpa/releases).
-The `release` workflow builds them on every `v*` tag. The latest release is **v3.5.0**.
+The `release` workflow builds them on every `v*` tag. The latest release is **v3.6.0**.
 
 - **Linux** (x86_64, arm64 for Raspberry Pi 3/4/5, armv7): download
   `tulpa-<version>-<target>.tar.gz`, unpack it, and run `./install.sh`, or
@@ -650,33 +650,29 @@ differential-tested against the interpreter.
   which `tulpa build --target <board>` uses for programs outside the static subset; a Tulpa
   Link node in firmware over UDP (ESP32, Linux) and UART, with `tulpa link bridge`; `pack::`
   and `json::` in firmware; licensed under the Business Source License 1.1.
+- **3.6:** the robotics ecosystem.
+  - **MuJoCo:** native MuJoCo (`mujoco::`, `--features mujoco`) and the typed, unit-aware
+    `std/mujoco` API over native and co-simulation backends. Co-simulation protocol 2 runs in
+    .RAV IDE and Tulpa Field (whose build includes the core's `mujoco::`).
+  - **Tooling:** the robotics LSP (MJCF/URDF-aware diagnostics, completion, hover,
+    go-to-definition), and the robotics workspaces in .RAV IDE and Tulpa Field.
+  - **Processes:** `proc::` and `std/proc`, with a tighten-only process policy and remote
+    execution over secure Link nodes.
+  - **Tulpa Link security:** Noise_XX end-to-end encryption on host and firmware nodes, pinned
+    keys, replay protection, rekeying, revocation, Keystore-backed identities on Android, and
+    TLS 1.3 / mutual TLS for co-simulation.
+  - **Packages and the community registry:** `tulpa pkg` and `tulpa registry`, with signed
+    releases, lockfiles, a security scan, advisories and per-platform native builds.
+  - **Reinforcement learning:** PPO, SAC, TD3 and DQN (`std/rl`) on vectorised MuJoCo, MJX and
+    MuJoCo Warp environments (`std/gym`), plus domain randomisation, curricula, experiments,
+    ONNX export, and JAX/PyTorch backends.
 - **Tulpa Field:** the Android IDE, the `phone::` host module, and the `tulpa::embed` /
   `tulpa::host` embedding API.
-
-### In progress (feat/robotics-ecosystem)
-- Native MuJoCo (`mujoco::`, `--features mujoco`) and the typed `std/mujoco` API over native and
-  co-simulation backends, with co-simulation protocol 2 in .RAV IDE and Tulpa Field (whose
-  build now includes the core's `mujoco::` by default). Robotics LSP: MJCF/URDF-aware
-  diagnostics, completion, hover and go-to-definition.
-- Processes and subprocesses (`proc::`, `std/proc`) with a tighten-only process policy, and
-  remote execution over secure Link nodes (`serve_exec`, key and program allow lists).
-- Tulpa Link security: Noise_XX authenticated end-to-end encryption on UDP by default
-  (pinned keys, replay protection, rekeying, revocation, `tulpa link id/trust/revoke/rotate`),
-  and TLS 1.3 (with mutual TLS) for co-simulation. Firmware nodes stay plaintext v1 for now.
-- Packages and the community registry: `tulpa pkg` (semver resolution, `tulpa.lock` with
-  SHA-256 + Ed25519 publisher signatures, channels, rollback, verify, audit) and
-  `tulpa registry serve` (signed publishing, ownership, reviews, issues, advisories, docs,
-  capability-checked security scan). See docs/packages.md.
-- Reinforcement learning: SAC, TD3, DQN and PPO (`std/rl`) on vectorised MuJoCo environments
-  with reward terms, domain randomisation, sim-to-real noise/latency and curricula
-  (`std/gym`); GPU-batched MJX environments (`gym.MjxEnv`); experiments, checkpoints,
-  deployment, ONNX export; JAX/PyTorch training backends. See docs/rl.md.
 
 ### Planned
 - CAN-FD and ISO-TP (UDS diagnostics) on top of the CAN layer.
 - BLE peripheral (GATT server) mode, so a Raspberry Pi can act as a sensor.
 - Static and VM code in one firmware image (a native control loop calling into a VM program).
-- Encryption for firmware Link nodes (the host side is done).
 - More reference drivers (BMP280, VL53L0X, INA219) and a board-support package for STM32.
 - Publishing the VS Code extension to the Marketplace and Open VSX.
 

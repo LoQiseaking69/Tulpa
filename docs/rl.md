@@ -56,10 +56,10 @@ the off-policy agents use.
   work exactly as with `nn`. Export rebuilds the policy as an `nn::MLP` from the worker's
   weights.
 
-The JAX worker is tested against the same tasks as the native agents. The PyTorch worker
-implements the same protocol but wasn't exercised in the environment this was built in (no
-PyTorch wheel was available there). Each update sends its batch as JSON, so expect the Python
-backends to beat `nn` only with large networks or GPUs.
+Both workers are tested against the same tasks as the native agents: the JAX worker with TD3,
+the PyTorch worker with SAC, TD3 and DQN, including checkpoints and ONNX export. Each update
+sends its batch as JSON, so expect the Python backends to beat `nn` only with large networks or
+GPUs.
 
 ## Environments
 
@@ -120,7 +120,8 @@ Helpers for task functions: `e.qpos(i)`, `e.qvel(i)`, `e.observe(i)`, `e.sensor(
 ### `gym.MjxEnv`: GPU-batched simulation
 
 `gym.MjxEnv` runs the same MJCF model on [MJX](https://mujoco.readthedocs.io/en/stable/mjx.html)
-in a JAX worker process. All environments step together in one jitted, vmapped `mjx.step`, on a
+or, with `engine: "warp"`, on [MuJoCo Warp](https://github.com/google-deepmind/mujoco_warp), in a
+worker process. All environments step together in one jitted, vmapped `mjx.step`, on a
 GPU or TPU if JAX finds one, otherwise on the CPU. It has the same vector-environment interface
 as `gym.MujocoEnv`, so `rl.train` and every agent work with it unchanged.
 
@@ -138,7 +139,9 @@ env.close()
 | `envs`, `frame_skip`, `max_steps` | As for `gym.MujocoEnv` |
 | `obs`, `reward`, `done` | Task functions, called as `f(env, i, ...)` |
 | `reset_noise`, `seed` | Initial-state noise and its seed |
-| `python` | Interpreter with `jax` and `mujoco-mjx` installed (default `python3`) |
+| `engine` | `"mjx"` (JAX, the default) or `"warp"` (NVIDIA Warp kernels) |
+| `device` | Warp only: `"cuda:0"`, `"cpu"`, ... (default: CUDA when present, else the CPU) |
+| `python` | Interpreter with `jax` and `mujoco-mjx`, or `warp-lang` and `mujoco-warp`, installed (default `python3`) |
 
 - **Helpers.** `e.qpos(i)`, `e.qvel(i)` and `e.time(i)`. Finished environments are reset in the
   worker, and `infos[i].final_obs` carries the last observation, as with `gym.MujocoEnv`.
@@ -146,10 +149,13 @@ env.close()
   helpers, and no observation/action noise or delay. Use `gym.MujocoEnv` when you need those.
 - **When it pays off.** MJX is built for large batches on an accelerator. On the CPU, or with a
   few dozen environments, `gym.MujocoEnv(envs:)` is usually faster.
-- **Checked against native MuJoCo.** The same actions give the same states as `gym.MujocoEnv`
-  (to about 1e-7 on the CPU), and SAC trains on it (tested).
+- **Checked against native MuJoCo.** With either engine, the same actions give the same states
+  as `gym.MujocoEnv` (to about 1e-7 on the CPU), and SAC trains on it (tested).
+- **Warp on the CPU.** Warp compiles its kernels on first use (tens of seconds, cached after
+  that). It's meant for NVIDIA GPUs; the CPU path is for development and tests.
 
-Setup: `pip install jax mujoco-mjx`, or `pip install "jax[cuda12]" mujoco-mjx` for NVIDIA GPUs.
+Setup: `pip install jax mujoco-mjx` (or `"jax[cuda12]"` for NVIDIA GPUs), or
+`pip install warp-lang mujoco-warp` for the Warp engine.
 
 ### Other environments
 
@@ -196,7 +202,6 @@ runs/<name>/config.json          hyperparameters + seed
 
 ## Not included
 
-- **MuJoCo Warp.** GPU-batched simulation uses MJX (`gym.MjxEnv`). MuJoCo Warp isn't integrated.
 - **End-to-end JAX training.** With `gym.MjxEnv`, reward and observation functions run in Tulpa
   and each step's states cross the process boundary, so the simulation is batched but the
   training loop isn't fused into one JAX program.

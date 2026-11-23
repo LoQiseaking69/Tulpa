@@ -361,6 +361,8 @@ struct MjxEnv {
     reset_noise: float = 0.01
     seed: int = 0
     python: str = "python3"
+    engine: str = "mjx"
+    device: str = ""
     worker = nil
     st = nil
     steps = []
@@ -368,11 +370,13 @@ struct MjxEnv {
     obs_dim: int = 0
     act_dim: int = 0
     act_space = nil
-    device: str = ""
     fn init(self) {
-        self.worker = proc::start(self.python, [nn::python_backend(), "jax"], {"interactive": true})
-        self.st = self._call({"op": "mjx_init", "model": self.model, "envs": self.envs, "frame_skip": self.frame_skip,
-                              "seed": self.seed, "reset_noise": self.reset_noise})
+        if not (self.engine in ["mjx", "warp"]) { error(f"MjxEnv: engine must be \"mjx\" or \"warp\", got '{self.engine}'") }
+        let req = {"op": "mjx_init", "model": self.model, "envs": self.envs, "frame_skip": self.frame_skip,
+                   "seed": self.seed, "reset_noise": self.reset_noise, "engine": self.engine}
+        if self.device != "" { req["device"] = self.device }
+        self.worker = proc::start(self.python, [nn::python_backend(), if self.engine == "warp" { "warp" } else { "jax" }], {"interactive": true})
+        self.st = self._call(req)
         self.device = self.st.device
         self.num_envs = self.envs
         self.act_dim = self.st.nu

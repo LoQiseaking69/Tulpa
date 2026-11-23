@@ -24,7 +24,7 @@ type Res = Result<Value, String>;
 
 pub const NAMES: &[&str] = &[
     "run", "start", "pipeline", "shell", "tulpa", "pid", "ppid", "cwd", "env", "environ", "which",
-    "platform", "policy", "allowed",
+    "platform", "native", "policy", "allowed",
 ];
 
 pub fn path(name: &str) -> Option<Value> {
@@ -1081,9 +1081,43 @@ const FNS: &[(&str, NativeFn)] = &[
         let n = s_arg(a.first(), "proc::which(name)")?;
         Ok(which(&n).map(Value::str).unwrap_or(Value::Nil))
     }),
+    // native(package, program) -> path of an installed package's native build for this machine
+    // (tulpa_modules/<package>/native/<os>-<arch>/<program>[.exe]); run it with proc::run.
+    ("native", |_, a: Vec<Value>| {
+        let pkg = s_arg(a.first(), "proc::native(package, program)")?;
+        let prog = s_arg(a.get(1), "proc::native(package, program)")?;
+        if !crate::pkg::archive::valid_name(&pkg) || !crate::pkg::archive::safe_rel(&prog) {
+            return Err(format!(
+                "proc::native: invalid package '{pkg}' or program '{prog}'"
+            ));
+        }
+        let target = crate::pkg::archive::host_platform();
+        let mut seen = None;
+        for root in crate::stdx_path::roots() {
+            let dir = root.join(&pkg);
+            if !dir.join("tulpa.json").is_file() {
+                continue;
+            }
+            seen = Some(dir.clone());
+            let base = dir.join("native").join(&target).join(&prog);
+            for p in [base.clone(), base.with_extension("exe")] {
+                if p.is_file() {
+                    return Ok(Value::str(p.display().to_string()));
+                }
+            }
+        }
+        Err(match seen {
+            Some(d) => format!(
+                "proc::native: {pkg} has no native build of '{prog}' for {target} ({})",
+                d.display()
+            ),
+            None => format!("proc::native: package '{pkg}' isn't installed (tulpa pkg add {pkg})"),
+        })
+    }),
     ("platform", |_, _| {
         let p = with_policy(|p| p.clone());
         Ok(dict(vec![
+            ("target", Value::str(crate::pkg::archive::host_platform())),
             ("os", Value::str(std::env::consts::OS)),
             ("family", Value::str(std::env::consts::FAMILY)),
             ("arch", Value::str(std::env::consts::ARCH)),

@@ -29,6 +29,8 @@ What sets it apart from .RAV IDE (the desktop studio):
 | | |
 |---|---|
 | **3D simulation + co-simulation** | MuJoCo 4 on the device with an OpenGL ES 3 view (orbit, pan, pinch, push, reset). `cosim::connect()` programs drive it with .RAV IDE's protocol (including protocol 2: fields, snapshots, Jacobians, mass matrix, contacts, scene, physics options), so .RAV IDE workspaces (`ravide.json`) run unchanged; or point them at a desktop .RAV IDE. `std/mujoco` programs also get the in-process native backend, with the same MuJoCo |
+| **Robotics workspace** | Sim tab ▸ Robotics: the model tree with validation (the core's MJCF/URDF language server), actuator and joint sliders, physics options (timestep, gravity, integrator, solver iterations), exact snapshots, trajectory recording with replay and CSV export, and an `rl.Experiment` browser with metric charts |
+| **Secure Tulpa Link** | The phone's Link identity is an X25519 key wrapped by a non-exportable Android Keystore key, so secure `std/link` nodes authenticate as this device. Settings shows the public key to trust on other machines, and rotates it |
 | **Welcome page** | continue the last file, quick starts, highlights and recent projects |
 | **`phone::` host module** | accelerometer, gyro, magnetometer, orientation, tilt, shake, light, barometer/altitude, proximity, battery, steps and GPS as unit-checked quantities; vibration, torch, speech, tones, toasts, notifications as actuators |
 | **Live instruments** | `tlm::plot` charts, `phone::gauge` readouts, `tlm::event` markers and shareable artifacts on the Run screen |
