@@ -142,4 +142,26 @@
       else if (!typing && (e.key === '/' || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k'))) { e.preventDefault(); open(); }
     });
   }
+
+  // Background animation shared with the HermiTech site: 40 particles drifting
+  // on a fixed layer behind the page; paused when the tab is hidden.
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && !document.querySelector('.bg-fx')) {
+    const layer = document.createElement('div');
+    layer.className = 'bg-fx';
+    layer.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 40; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      const size = Math.random() * 3 + 2;
+      p.style.left = (Math.random() * 100).toFixed(2) + '%';
+      p.style.top = (Math.random() * 100).toFixed(2) + '%';
+      p.style.width = size + 'px';
+      p.style.height = size + 'px';
+      p.style.animationDuration = (Math.random() * 3 + 2).toFixed(2) + 's';
+      p.style.animationDelay = (-Math.random() * 5).toFixed(2) + 's';
+      layer.appendChild(p);
+    }
+    document.body.prepend(layer);
+    document.addEventListener('visibilitychange', () => layer.classList.toggle('idle', document.hidden));
+  }
 })();

@@ -39,6 +39,20 @@ body {
     radial-gradient(900px 500px at -10% 10%, rgba(0, 229, 255, 0.07), transparent 60%);
   background-repeat: no-repeat;
 }
+/* Shared HermiTech × Tulpa background animation: HermiTech's grid and drifting
+   particles over Tulpa's colour. Identical on hermitech's site. */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 240, 255, 0.03) 0px, rgba(0, 240, 255, 0.03) 1px, transparent 1px, transparent 20px),
+    repeating-linear-gradient(0deg, rgba(0, 240, 255, 0.03) 0px, rgba(0, 240, 255, 0.03) 1px, transparent 1px, transparent 20px); }
+.bg-fx { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.bg-fx .particle { position: absolute; width: 5px; height: 5px; border-radius: 50%; background-color: #00f0ff; box-shadow: 0 0 6px rgba(0, 240, 255, 0.6); animation: particles 3s ease-in-out infinite; }
+.bg-fx.idle .particle { animation-play-state: paused; }
+@keyframes particles {
+  0% { opacity: 0; transform: translateY(0) rotate(0deg); }
+  50% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-100px) rotate(360deg); }
+}
 img { max-width: 100%; height: auto; display: block; }
 a { color: #8fb7ff; text-decoration: none; }
 a:hover { color: #b9d1ff; }
