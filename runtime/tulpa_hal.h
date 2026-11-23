@@ -155,6 +155,14 @@ int tulpa_hal_pwm_init(tulpa_pwm_t *p);                   /* p->chip, p->channel
 int tulpa_hal_pwm_apply(tulpa_pwm_t *p);                  /* period_ns, duty_ns, enabled */
 
 uint64_t tulpa_hal_micros(void);                          /* monotonic, since boot */
+/* Fills `out` from a cryptographically secure source (the OS, or the chip's hardware RNG).
+ * Returns 0, or -1 if none is available. Needed by encrypted Tulpa Link nodes; optional for a
+ * custom port (declared weak: without it, secure nodes refuse to start). */
+int tulpa_hal_random(uint8_t *out, size_t n)
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__((weak))
+#endif
+    ;
 void tulpa_hal_delay_us(uint64_t us);
 void tulpa_hal_console_write(const char *s, size_t n);
 void tulpa_hal_panic(const char *msg)

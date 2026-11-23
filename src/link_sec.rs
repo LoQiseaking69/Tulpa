@@ -68,6 +68,14 @@ impl std::fmt::Debug for Identity {
     }
 }
 
+impl Identity {
+    /// The private key, for `tulpa build --link-identity` only: it is compiled into a firmware
+    /// image for a device that has no file system to keep a key file on.
+    pub fn private_key_for_provisioning(&self) -> [u8; 32] {
+        self.private
+    }
+}
+
 impl Drop for Identity {
     fn drop(&mut self) {
         // best-effort wipe; volatile so the compiler keeps it

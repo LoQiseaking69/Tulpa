@@ -797,11 +797,15 @@ fn native(rest: &[String], build: bool) -> ExitCode {
     let mut dynamic = false;
     let mut target_name: Option<String> = None;
     let mut opt: Option<String> = None;
+    let mut link_identity: Option<String> = std::env::var("TULPA_LINK_IDENTITY")
+        .ok()
+        .filter(|s| !s.is_empty());
     let mut it = rest[1..].iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "-o" => out = it.next().cloned(),
             "--dynamic" => dynamic = true,
+            "--link-identity" => link_identity = it.next().cloned(),
             "--shared" => shared = true,
             "--exe" => exe = true,
             "--sim" => sim_hal = true,
@@ -987,6 +991,32 @@ fn native(rest: &[String], build: bool) -> ExitCode {
     } else {
         report.header(&guard)
     };
+    // --link-identity: provision a Tulpa Link identity into the firmware image (the VM's secure
+    // nodes use it). The key goes into the object only; the .ll left on disk doesn't keep it.
+    let public_ir = report.ir.clone();
+    if let Some(path) = &link_identity {
+        if !use_dyn {
+            eprintln!("tulpa: --link-identity applies to programs on the Tulpa VM (--dynamic)");
+            return ExitCode::from(2);
+        }
+        match tulpa::link_sec::load_identity(Some(std::path::Path::new(path)), false) {
+            Ok(id) => {
+                let k = id.private_key_for_provisioning();
+                let bytes: String = k.iter().map(|b| format!("\\{b:02X}")).collect();
+                report.ir.push_str(&format!(
+                    "\n@tulpa_link_identity = dso_local constant [32 x i8] c\"{bytes}\", align 16\n"
+                ));
+                eprintln!(
+                    "  link identity {} provisioned from {path}",
+                    tulpa::link_sec::fingerprint(&id.public)
+                );
+            }
+            Err(e) => {
+                eprintln!("tulpa: {e}");
+                return ExitCode::from(1);
+            }
+        }
+    }
     if let Err(e) =
         std::fs::write(&ll, &report.ir).and_then(|_| std::fs::write(&header, header_text))
     {
@@ -1054,7 +1084,11 @@ fn native(rest: &[String], build: bool) -> ExitCode {
     if shared {
         cmd.arg("-lm");
     }
-    match cmd.status() {
+    let compiled = cmd.status();
+    if link_identity.is_some() {
+        let _ = std::fs::write(&ll, &public_ir); // keep the private key out of the IR file
+    }
+    match compiled {
         Ok(s) if s.success() => {}
         Ok(_) => {
             eprintln!("tulpa: {cc} failed compiling {ll}");

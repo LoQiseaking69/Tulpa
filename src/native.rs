@@ -21,6 +21,7 @@ pub const DYN_C: &str = concat!(
     include_str!("../runtime/dyn/builtins.c"),
     include_str!("../runtime/dyn/methods.c"),
     include_str!("../runtime/dyn/devices.c"),
+    include_str!("../runtime/dyn/crypto.c"),
     include_str!("../runtime/dyn/link.c"),
     include_str!("../runtime/dyn/stdx.c"),
     include_str!("../runtime/dyn/table.c"),

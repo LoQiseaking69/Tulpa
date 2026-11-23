@@ -24,6 +24,7 @@
 #include "hardware/pwm.h"
 #include "hardware/spi.h"
 #include "hardware/uart.h"
+#include "pico/rand.h"
 #include "pico/stdlib.h"
 
 #ifndef TULPA_I2C0_SDA
@@ -243,3 +244,18 @@ void tulpa_hal_console_write(const char *s, size_t n) {
 }
 
 void tulpa_hal_panic(const char *msg) { panic("%s", msg); }
+
+/* ------------------------------------------------------------------ secure randomness */
+
+/* pico_rand (Pico SDK 1.5+) mixes the ring oscillator, timers and bus counters; on RP2350 it
+ * uses the TRNG. */
+int tulpa_hal_random(uint8_t *out, size_t n) {
+    while (n) {
+        uint64_t r = get_rand_64();
+        size_t k = n < 8 ? n : 8;
+        memcpy(out, &r, k);
+        out += k;
+        n -= k;
+    }
+    return 0;
+}
