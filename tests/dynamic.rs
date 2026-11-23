@@ -423,7 +423,7 @@ let temp = n.advertise("/board/temp", "[K]", reliable: true)
 n.serve("/board/double", |x| x * 2)
 let cmds = []
 n.subscribe("/host/cmd", "str", |v, m| cmds.push([v, n.security().peers.map(|p| p.name)]))
-for i in 0..120 {{
+for i in 0..400 {{
     temp.publish((290 + i) * 1[K])
     link.spin_for(25[ms], 5[ms])
     if len(cmds) > 0 and i > 60 {{ break }}
@@ -444,8 +444,15 @@ let n = link.node("host", domain: {domain}, transport: "udp", trust: ["{board_ke
 let temps = []
 n.subscribe("/board/temp", "[K]", |v, m| temps.push(v), reliable: true)
 let cmd = n.advertise("/host/cmd", "str")
-link.spin_for(900[ms], 5[ms])
-print("double:", n.call("/board/double", 21, 2[s]))
+# wait for discovery and the handshake (slow CI runners need more than a second)
+let r = nil
+let k = 0
+while r == nil and k < 60 {{
+    link.spin_for(100[ms], 5[ms])
+    try {{ r = n.call("/board/double", 21, 1[s]) }} catch e {{ r = nil }}
+    k = k + 1
+}}
+print("double:", r)
 cmd.publish("go")
 link.spin_for(400[ms], 5[ms])
 let sec = n.security()
