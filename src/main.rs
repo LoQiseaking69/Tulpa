@@ -23,6 +23,7 @@ USAGE:
     tulpa link graph|echo <topic> [--domain N] [--for SECS]   inspect a live Tulpa Link network
     tulpa link bridge <serial-port> [--baud N] [--domain N]   join a board's UART link node to it
     tulpa link id|trust|revoke|rotate                  Tulpa Link identity and trusted keys
+    tulpa depin id|sign|verify|ledger|payout|emission  DePIN device identity, envelopes, settlement
     tulpa pkg init|add|install|update|publish|search|...   packages (`tulpa pkg` for the list)
     tulpa registry serve [--root DIR] [--port N]       run a community package registry
     tulpa graph <file>...                         print Mermaid diagrams of every state machine
@@ -1648,6 +1649,23 @@ fn real_main() -> ExitCode {
             prove_files(&files, &o, trials, strict, json)
         }
         Some("link") => link_tool(&rest[1..], &o),
+        Some("depin") => match tulpa::depin::cli(&rest[1..]) {
+            Ok(out) => {
+                println!("{out}");
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!(
+                    "{}",
+                    if e.starts_with("usage:") {
+                        e
+                    } else {
+                        format!("tulpa depin: {e}")
+                    }
+                );
+                ExitCode::from(1)
+            }
+        },
         Some(cmd @ ("pkg" | "registry")) => {
             let r = if cmd == "pkg" {
                 tulpa::pkg::main(&rest[1..])

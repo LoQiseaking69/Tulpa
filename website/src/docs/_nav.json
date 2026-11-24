@@ -68,6 +68,11 @@
         "repo": "docs/depin.md"
       },
       {
+        "slug": "fleet",
+        "title": "Fleet operations & ROS 2",
+        "repo": "docs/fleet.md"
+      },
+      {
         "slug": "simulation",
         "title": "Simulation & verification",
         "repo": "docs/simulation.md"

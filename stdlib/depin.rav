@@ -119,3 +119,62 @@ fn serve_verifier(node, ledger) {
     node.serve(f"/depin/{net}/summary", |_| ledger.summary())
     ledger
 }
+
+# ---------------------------------------------------------------- settlement (chain-neutral)
+#
+# A closed epoch becomes a payout tree: one leaf per recipient wallet, binary and fixed-width
+# (see depin::payout_leaf), so any chain can verify a claim. Tulpa never needs a chain: pick a
+# Settlement adapter. FileSettlement writes the batch for an external settler (for TLP, the
+# HermiTech settlement service posts it to the Solana rewards program); NullSettlement keeps
+# everything local. Write your own by implementing the interface.
+
+interface Settlement {
+    fn name(self) -> str
+    fn submit(self, batch, tree)
+}
+
+# Emission for an epoch in base units: allocation released in halving eras (depin::emission).
+fn emission(epoch, allocation, era_epochs = 104) { depin::emission(epoch, allocation, era_epochs) }
+
+# Splits `pool` across devices by score, then sums per owner wallet and builds the payout tree.
+# Returns {batch, device_rewards, tree}.
+fn payouts(ledger, batch, weights, pool) {
+    let per_dev = depin::rewards(score(batch.totals, weights), pool)
+    let owners = {}
+    for d in per_dev.keys() {
+        let o = ledger.device(d).owner
+        owners[o] = owners.get(o, 0) + per_dev[d]
+    }
+    {batch: batch, device_rewards: per_dev, tree: depin::payout_tree(batch.epoch, owners)}
+}
+
+struct NullSettlement impl Settlement {
+    submitted = []
+    fn name(self) -> str { "none" }
+    fn submit(self, batch, tree) { self.submitted.push({epoch: batch.epoch, root: tree.root, total: tree.total}); tree.root }
+}
+
+struct FileSettlement impl Settlement {
+    dir: str
+    fn name(self) -> str { "file" }
+    fn submit(self, batch, tree) {
+        let path = f"{self.dir}/epoch-{batch.epoch}.json"
+        json::save(path, {format: "tulpa-depin-settlement/1", batch: batch, payouts: tree})
+        path
+    }
+}
+
+# Settles a closed epoch through `adapter`: computes payouts and submits them.
+fn settle(adapter: Settlement, ledger, batch, weights, pool) {
+    let p = payouts(ledger, batch, weights, pool)
+    p["receipt"] = adapter.submit(batch, p.tree)
+    p
+}
+
+# A wallet whose key lives elsewhere (browser extension, phone wallet, hardware wallet):
+# sign depin.message(kind, payload) there, then wrap the base58 signature here.
+fn external_envelope(kind, payload, pubkey, sig) {
+    let e = {v: 1, kind: kind, payload: payload, signer: pubkey, sig: sig}
+    if not depin::verify(e) { error(f"depin: the signature from {pubkey} does not verify") }
+    e
+}

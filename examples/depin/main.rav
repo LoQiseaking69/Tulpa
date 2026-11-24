@@ -62,3 +62,12 @@ let p = led.proof(0, 0)
 print("proof ok:", depin.merkle_verify(p.leaf, p.proof, batch.root))
 print("flags:", led.flags().map(|f| f.flag))
 print("rejected:", led.summary().rejected)
+
+# settle through a chain-neutral adapter: rewards go to the owner wallet as one payout leaf
+let s = depin.settle(depin.NullSettlement(), led, batch, {gpu_ms: 1, storage_mb: 10}, 1000000)
+print("payout root:", s.tree.root, "total:", s.tree.total, "recipients:", s.tree.count)
+let c = s.tree.claims[owner.pubkey()]
+print("owner claim:", c.amount, "verifies:",
+      depin.merkle_verify(depin::payout_leaf(0, owner.pubkey(), c.amount), c.proof, s.tree.root))
+print("weekly emission, epoch 0 / 104 (base units):",
+      depin.emission(0, 500000000 * 1000000000), depin.emission(104, 500000000 * 1000000000))

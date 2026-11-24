@@ -51,6 +51,9 @@ pub const NAMES: &[&str] = &[
     "ledger",
     "ledger_load",
     "rewards",
+    "payout_leaf",
+    "payout_tree",
+    "emission",
     "unix_ms",
     "random_hex",
 ];
@@ -478,6 +481,172 @@ pub fn rewards(weights: &BTreeMap<String, u64>, pool: u64) -> BTreeMap<String, u
         left -= 1;
     }
     out
+}
+
+// ---------------------------------------------------------------------------- payouts
+
+/// Domain tag of a payout leaf. Kept byte-identical in the on-chain claim program.
+pub const PAYOUT_TAG: &[u8] = b"tulpa-depin/v1/payout";
+
+/// Payout leaf: SHA-256(0x00 || PAYOUT_TAG || epoch u64 LE || recipient 32 bytes || amount u64 LE).
+/// Fixed-width binary so a chain program can rebuild it without JSON.
+pub fn payout_leaf(epoch: u64, recipient: &[u8; 32], amount: u64) -> [u8; 32] {
+    let mut v = Vec::with_capacity(PAYOUT_TAG.len() + 48);
+    v.extend_from_slice(PAYOUT_TAG);
+    v.extend_from_slice(&epoch.to_le_bytes());
+    v.extend_from_slice(recipient);
+    v.extend_from_slice(&amount.to_le_bytes());
+    leaf_hash(&v)
+}
+
+/// Payout tree over `{recipient: amount}` (sorted by recipient address, zero amounts skipped).
+/// Returns {epoch, root, total, count, claims: {recipient: {amount, index, proof}}}.
+pub fn payout_tree(epoch: u64, payouts: &BTreeMap<String, u64>) -> Result<J, String> {
+    let mut rows = vec![];
+    for (r, a) in payouts {
+        if *a == 0 {
+            continue;
+        }
+        rows.push((
+            r.clone(),
+            *a,
+            payout_leaf(epoch, &key32(r, "payout recipient")?, *a),
+        ));
+    }
+    let leaves: Vec<[u8; 32]> = rows.iter().map(|r| r.2).collect();
+    let mut total: u64 = 0;
+    let mut claims = Map::new();
+    for (i, (r, a, l)) in rows.iter().enumerate() {
+        total = total
+            .checked_add(*a)
+            .ok_or("payout_tree: total overflows u64")?;
+        claims.insert(
+            r.clone(),
+            json!({"amount": a, "index": i, "leaf": hex(l),
+                "proof": proof_json(&merkle_proof(&leaves, i)?)}),
+        );
+    }
+    Ok(
+        json!({"epoch": epoch, "root": hex(&merkle_root(&leaves)), "total": total,
+        "count": rows.len(), "claims": claims}),
+    )
+}
+
+// ---------------------------------------------------------------------------- emission
+
+/// Declining emission: the allocation is released in eras of `era_epochs` epochs; era k
+/// releases allocation / 2^(k+1), spread evenly over its epochs (integer floor). The sum over
+/// all epochs never exceeds `allocation`. Mirrored exactly by the on-chain rewards program.
+pub fn emission(epoch: u64, allocation: u64, era_epochs: u64) -> u64 {
+    if era_epochs == 0 {
+        return 0;
+    }
+    let era = epoch / era_epochs;
+    if era >= 63 {
+        return 0;
+    }
+    (allocation >> (era + 1)) / era_epochs
+}
+
+/// Total released by epochs 0..=epoch.
+pub fn emitted_through(epoch: u64, allocation: u64, era_epochs: u64) -> u64 {
+    if era_epochs == 0 {
+        return 0;
+    }
+    let full = epoch / era_epochs;
+    let mut sum: u64 = 0;
+    for k in 0..full.min(63) {
+        sum += ((allocation >> (k + 1)) / era_epochs) * era_epochs;
+    }
+    sum + emission(epoch, allocation, era_epochs) * (epoch % era_epochs + 1)
+}
+
+// ---------------------------------------------------------------------------- CLI
+
+/// `tulpa depin ...`
+pub fn cli(args: &[String]) -> Result<String, String> {
+    const USAGE: &str = "usage: tulpa depin <command>
+  id [--key PATH]                       device address (creates the key on first use)
+  message KIND PAYLOAD_JSON             the exact bytes that are signed
+  sign KIND PAYLOAD_JSON [--key PATH]   sign with the device key, print the envelope
+  verify FILE|-                         check an envelope (JSON)
+  ledger FILE                           load an exported ledger (re-verifies everything), print a summary
+  payout EPOCH FILE                     payout tree for {recipient: amount} JSON: root, total, proofs
+  emission EPOCH [--allocation N] [--era N]   emission for an epoch (base units) and cumulative";
+    let mut key: Option<PathBuf> = None;
+    let mut allocation: u64 = 500_000_000 * 1_000_000_000;
+    let mut era: u64 = 104;
+    let mut words = vec![];
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--key" => key = it.next().map(PathBuf::from),
+            "--allocation" => allocation = it.next().and_then(|v| v.parse().ok()).ok_or(USAGE)?,
+            "--era" => era = it.next().and_then(|v| v.parse().ok()).ok_or(USAGE)?,
+            "-h" | "--help" => return Err(USAGE.into()),
+            w => words.push(w.to_string()),
+        }
+    }
+    let read = |f: &str| -> Result<String, String> {
+        if f == "-" {
+            let mut s = String::new();
+            std::io::Read::read_to_string(&mut std::io::stdin(), &mut s)
+                .map_err(|e| e.to_string())?;
+            Ok(s)
+        } else {
+            std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))
+        }
+    };
+    let parse = |s: &str| -> Result<J, String> {
+        serde_json::from_str(s).map_err(|e| format!("invalid JSON: {e}"))
+    };
+    let w: Vec<&str> = words.iter().map(String::as_str).collect();
+    match w.as_slice() {
+        ["id"] => {
+            let id = DeviceIdentity::load(key.as_deref(), true)?;
+            Ok(format!("{}\n  key: {}", id.pubkey(), id.source))
+        }
+        ["message", kind, payload] => {
+            Ok(String::from_utf8(message(kind, &parse(payload)?)).expect("utf8"))
+        }
+        ["sign", kind, payload] => {
+            let id = DeviceIdentity::load(key.as_deref(), false)?;
+            Ok(canonical(&id.sign_json(kind, &parse(payload)?)?))
+        }
+        ["verify", f] => {
+            let o = open(&parse(&read(f)?)?)?;
+            Ok(format!("ok: {} signed by {}", o.kind, o.signer))
+        }
+        ["ledger", f] => {
+            let l = Ledger::load(&parse(&read(f)?)?)?;
+            serde_json::to_string_pretty(&l.summary()).map_err(|e| e.to_string())
+        }
+        ["payout", epoch, f] => {
+            let epoch: u64 = epoch.parse().map_err(|_| USAGE.to_string())?;
+            let j = parse(&read(f)?)?;
+            let mut m = BTreeMap::new();
+            for (k, v) in j
+                .as_object()
+                .ok_or("payout: file must be {recipient: amount}")?
+            {
+                m.insert(
+                    k.clone(),
+                    v.as_u64()
+                        .ok_or("payout: amounts must be non-negative ints")?,
+                );
+            }
+            serde_json::to_string_pretty(&payout_tree(epoch, &m)?).map_err(|e| e.to_string())
+        }
+        ["emission", epoch] => {
+            let e: u64 = epoch.parse().map_err(|_| USAGE.to_string())?;
+            Ok(canonical(
+                &json!({"epoch": e, "emission": emission(e, allocation, era),
+                "cumulative": emitted_through(e, allocation, era), "allocation": allocation,
+                "era_epochs": era}),
+            ))
+        }
+        _ => Err(USAGE.into()),
+    }
 }
 
 // ---------------------------------------------------------------------------- ledger
@@ -1251,6 +1420,40 @@ const FNS: &[(&str, crate::value::NativeFn)] = &[
         }
         Ok(Value::dict(d))
     }),
+    // payout_leaf(epoch, recipient, amount) -> hex
+    ("payout_leaf", |_, a| {
+        let e = int_at(&a, 0, "depin::payout_leaf(epoch, recipient, amount)")?;
+        let r = key32(
+            &str_at(&a, 1, "depin::payout_leaf(epoch, recipient, amount)")?,
+            "recipient",
+        )?;
+        let n = int_at(&a, 2, "depin::payout_leaf(epoch, recipient, amount)")?;
+        Ok(Value::str(hex(&payout_leaf(e, &r, n))))
+    }),
+    // payout_tree(epoch, {recipient: amount}) -> {epoch, root, total, count, claims}
+    ("payout_tree", |_, a| {
+        let e = int_at(&a, 0, "depin::payout_tree(epoch, payouts)")?;
+        let w = to_json(a.get(1).unwrap_or(&Value::Nil))?;
+        let mut m = BTreeMap::new();
+        for (k, v) in w
+            .as_object()
+            .ok_or("depin::payout_tree: payouts must be a dict")?
+        {
+            m.insert(
+                k.clone(),
+                v.as_u64()
+                    .ok_or("depin::payout_tree: amounts must be ints")?,
+            );
+        }
+        Ok(from_json(&payout_tree(e, &m)?))
+    }),
+    // emission(epoch, allocation, era_epochs) -> base units released in that epoch
+    ("emission", |_, a| {
+        let e = int_at(&a, 0, "depin::emission(epoch, allocation, era_epochs)")?;
+        let al = int_at(&a, 1, "depin::emission(epoch, allocation, era_epochs)")?;
+        let er = int_at(&a, 2, "depin::emission(epoch, allocation, era_epochs)")?;
+        Ok(Value::Int(emission(e, al, er) as i64))
+    }),
     ("unix_ms", |_, _| {
         Ok(Value::Int(
             std::time::SystemTime::now()
@@ -1456,5 +1659,56 @@ mod tests {
         let mut bad = saved.clone();
         bad["open"]["0"][0]["payload"]["amount"] = json!(99);
         assert!(Ledger::load(&bad).is_err());
+    }
+
+    #[test]
+    fn emission_never_exceeds_allocation() {
+        let alloc = 500_000_000u64 * 1_000_000_000;
+        assert_eq!(emission(0, alloc, 104), alloc / 2 / 104);
+        assert_eq!(emission(104, alloc, 104), alloc / 4 / 104);
+        let mut sum = 0u64;
+        for e in 0..104 * 70 {
+            sum += emission(e, alloc, 104);
+            if e % 997 == 0 {
+                assert_eq!(sum, emitted_through(e, alloc, 104));
+            }
+        }
+        assert!(sum <= alloc && alloc - sum < alloc / 1_000_000, "{sum}");
+    }
+
+    #[test]
+    fn payout_tree_proofs_verify() {
+        let ids: Vec<String> = (1..=5u8)
+            .map(|i| DeviceIdentity::from_seed(&[i; 32], "t").unwrap().pubkey())
+            .collect();
+        let m: BTreeMap<String, u64> = ids
+            .iter()
+            .enumerate()
+            .map(|(i, k)| (k.clone(), i as u64 * 7))
+            .collect();
+        let t = payout_tree(3, &m).unwrap();
+        assert_eq!(t["count"], json!(4), "zero amount skipped");
+        assert_eq!(t["total"], json!(70));
+        let root = h32(t["root"].as_str().unwrap(), "r").unwrap();
+        for (k, c) in t["claims"].as_object().unwrap() {
+            let leaf = payout_leaf(3, &key32(k, "k").unwrap(), c["amount"].as_u64().unwrap());
+            let proof: Vec<([u8; 32], bool)> = c["proof"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|p| {
+                    (
+                        h32(p["hash"].as_str().unwrap(), "h").unwrap(),
+                        p["left"].as_bool().unwrap(),
+                    )
+                })
+                .collect();
+            assert!(merkle_verify(leaf, &proof, root));
+            assert!(!merkle_verify(
+                payout_leaf(4, &key32(k, "k").unwrap(), c["amount"].as_u64().unwrap()),
+                &proof,
+                root
+            ));
+        }
     }
 }

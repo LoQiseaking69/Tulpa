@@ -187,3 +187,58 @@ anyway, so they verify the same way whatever carried them: Link, HTTP or a file.
   audits and on hardware attestation in `claims`. A secure-element quote is the planned next
   step.
 - Reward figures computed here are arithmetic on claims. They aren't financial projections.
+
+## Settlement (chain-neutral)
+
+A closed epoch is settled in two steps.
+
+1. **Payouts.** `depin.payouts(ledger, batch, weights, pool)` splits `pool` across devices by
+   score. It then sums each owner wallet's share and builds the **payout tree**, which has one
+   leaf per recipient.
+2. **Submission.** An adapter submits the tree. `depin.settle(adapter, ledger, batch, weights,
+   pool)` does both steps.
+
+A payout leaf is fixed-width binary, so any chain can rebuild it without JSON:
+
+```
+SHA-256(0x00 ‖ "tulpa-depin/v1/payout" ‖ epoch u64 LE ‖ recipient (32 bytes) ‖ amount u64 LE)
+```
+
+The tree uses the same node rule as receipts. `depin::payout_leaf(epoch, recipient, amount)` and
+`depin::payout_tree(epoch, {recipient: amount})` return `{epoch, root, total, count, claims}`,
+and each claim carries its own `proof`.
+
+| Adapter | What it does |
+|---|---|
+| `depin.NullSettlement()` | keeps submissions in memory (simulation, tests) |
+| `depin.FileSettlement(dir: "...")` | writes `epoch-N.json` (`tulpa-depin-settlement/1`) for an external settler |
+| your own `struct X impl Settlement` | `name()` and `submit(batch, tree)`, for another chain or a database |
+
+The HermiTech TLP settlement service reads these batches and posts the root to the Solana
+rewards program. Recipients claim with their proof there. Nothing in Tulpa depends on TLP or
+Solana. A network can settle on any chain, or on none.
+
+**External wallets.** Browser, phone and hardware wallets sign `depin.message(kind, payload)`
+themselves. `depin.external_envelope(kind, payload, pubkey, sig)` wraps the result and verifies
+it.
+
+## Emission schedule
+
+`depin.emission(epoch, allocation, era_epochs = 104)` gives the base units released in an
+epoch. The allocation is released in halving eras: era *k* releases `allocation / 2^(k+1)`,
+split evenly over its `era_epochs` epochs. The total can never exceed `allocation`. The Solana
+rewards program uses the same formula as its on-chain cap. With TLP's proposed 500,000,000-token
+contributor allocation (9 decimals) and weekly epochs, epoch 0 releases 2,403,846.15 TLP, and
+the rate halves every 104 weeks.
+
+## Command line
+
+```
+tulpa depin id [--key PATH]                    device address (creates the key on first use)
+tulpa depin message KIND PAYLOAD_JSON          the exact bytes that are signed
+tulpa depin sign KIND PAYLOAD_JSON [--key P]   sign with the device key
+tulpa depin verify FILE|-                      check an envelope
+tulpa depin ledger FILE                        load an exported ledger (re-verified) and summarize it
+tulpa depin payout EPOCH FILE                  payout tree for {recipient: amount}
+tulpa depin emission EPOCH [--allocation N] [--era N]
+```

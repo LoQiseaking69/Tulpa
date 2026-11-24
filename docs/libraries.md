@@ -202,3 +202,7 @@ and building drivers for microcontrollers is in [Native and embedded targets](em
 
 Device identity (Ed25519, Solana-compatible addresses), signed envelopes, the verifier ledger
 (admission, receipts, epochs, Merkle roots) and exact reward splits. See [DePIN](depin.md).
+
+## `std/fleet` and `std/ros2`
+
+Robot-side fleet agent and operator console, and the ROS 2 bridge. See [Fleet operations](fleet.md).

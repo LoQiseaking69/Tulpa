@@ -1,0 +1,13 @@
+alice drive:   {"ok": true, "result": "speed 0.5 m/s"}
+bob drive:     operator lacks 'drive'
+mallory drive: unknown operator
+first:         true
+replayed:      replayed command
+[333 ms] amr-7 SAFE STOP: person in aisle
+bob e-stop:    true speed now 0 m/s
+drive stopped: e-stopped: person in aisle
+bob clear:     operator lacks 'estop.clear'
+alice clear:   false
+[660 ms] amr-7 SAFE STOP: supervision lost
+after silence: stopped = true - supervision lost | speed 0 m/s
+audit: ["operator lacks 'drive'", "unknown operator", "replayed command", "e-stopped: person in aisle", "operator lacks 'estop.clear'"]
