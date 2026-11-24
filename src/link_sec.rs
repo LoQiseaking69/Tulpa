@@ -176,7 +176,7 @@ fn write_private(path: &Path, contents: &str) -> Result<(), String> {
 }
 
 /// Atomically creates `path` only if it doesn't exist; Ok(false) if someone else created it first.
-fn create_private(path: &Path, contents: &str) -> Result<bool, String> {
+pub(crate) fn create_private(path: &Path, contents: &str) -> Result<bool, String> {
     let tmp = write_tmp(path, contents)?;
     let r = std::fs::hard_link(&tmp, path);
     let _ = std::fs::remove_file(&tmp);

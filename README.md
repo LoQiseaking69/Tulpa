@@ -561,6 +561,10 @@ Its source is in [`website/`](website/README.md). The guides below are rendered 
   projects, bundles, the runtime layers, and porting to a new board.
 - [Autonomy](docs/autonomy.md): behavior trees, planning, decomposition and missions.
 - [Tulpa Link](docs/link.md): the middleware, its QoS, tools and wire format.
+- [DePIN](docs/depin.md): `depin::` and `std/depin`, Ed25519 device identity, signed receipts, the
+  verifier ledger, Merkle settlement roots and exact reward splits.
+- [Ecosystem plan](docs/ecosystem_plan.md): the DePIN and fleet architecture, reuse audit and
+  implementation checklist.
 - [Simulation and verification](docs/simulation.md): physics, emulated chips, exploration,
   and `tulpa deploy`.
 - [Proving safety](docs/safety.md): `tulpa prove` and what it guarantees.
@@ -598,9 +602,10 @@ src/nn.rs          nn:: tensors, reverse-mode autodiff, layers, optimisers
 src/stdx.rs        pack:: json:: tlm:: cosim::
 src/mujoco.rs      mujoco:: (native MuJoCo, --features mujoco) over native/mujoco/tulpa_mj.c
 src/proc.rs        proc:: processes, pipelines, process policy
+src/depin.rs       depin:: device identity (Ed25519), signed envelopes, verifier ledger, Merkle roots, rewards
 src/embed.rs       embedding API for host apps (run, REPL sessions, cancel, editor analysis)
 src/host.rs        registry for host-provided native modules (e.g. phone:: in Tulpa Field)
-stdlib/            std/ library written in Tulpa (rtl, eda, rl, lipm, topics, frame, driver, drivers/, plan, link, world, emu, verify, mujoco, proc)
+stdlib/            std/ library written in Tulpa (rtl, eda, rl, lipm, topics, frame, driver, drivers/, plan, link, world, emu, verify, mujoco, proc, depin)
 src/devices/       GPIO/I2C/SPI/UART/PWM/Servo/PID/CAN/BLE; sim.rs, linux.rs, tape.rs (record/replay)
 examples/          runnable programs with expected.txt (checked by cargo test)
 tests/             Rust tests (run under both tiers), Tulpa-level tests, firmware/ QEMU scripts
@@ -668,6 +673,12 @@ differential-tested against the interpreter.
     ONNX export, and JAX/PyTorch backends.
 - **Tulpa Field:** the Android IDE, the `phone::` host module, and the `tulpa::embed` /
   `tulpa::host` embedding API.
+
+### In progress (3.7)
+- **DePIN:** `depin::` and `std/depin`: device identity, attestation with owner endorsement,
+  signed contribution receipts with replay, cap and duplicate-work protection, epoch Merkle
+  roots and exact reward splits, served over Tulpa Link. Next: Solana settlement programs,
+  fleet services and operator apps ([plan](docs/ecosystem_plan.md)).
 
 ### Planned
 - CAN-FD and ISO-TP (UDS diagnostics) on top of the CAN layer.

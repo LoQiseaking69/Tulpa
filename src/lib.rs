@@ -10,6 +10,7 @@
 pub mod ast;
 pub mod builtins;
 pub mod bundle;
+pub mod depin;
 pub mod devices;
 pub mod dyncode;
 pub mod embed;

@@ -63,6 +63,11 @@
         "repo": "docs/link.md"
       },
       {
+        "slug": "depin",
+        "title": "DePIN: identity & contributions",
+        "repo": "docs/depin.md"
+      },
+      {
         "slug": "simulation",
         "title": "Simulation & verification",
         "repo": "docs/simulation.md"

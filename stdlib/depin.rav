@@ -1,0 +1,121 @@
+# std/depin — device identity, attestations and verifiable contribution receipts for DePIN
+# networks, on top of the native `depin::` module.
+#
+#   import "std/depin"
+#   let dev = depin.Device(network: "hermi-compute", owner: wallet_pubkey)   # key in ~/.tulpa/depin
+#   let r = dev.receipt(epoch: 7, resource: "gpu_ms", amount: 1200, work_id: job.id)
+#
+#   let led = depin.ledger("hermi-compute", {gpu_ms: 3600000}, max_devices_per_owner: 8)
+#   led.accept(r)                 # {ok: true, leaf} or {ok: false, reason}
+#   let batch = led.close(7)      # {epoch, root, count, totals}: what a settlement program needs
+#   depin.rewards(depin.score(batch.totals, {gpu_ms: 1}), 1000000)
+#
+# Device keys are Ed25519, so `dev.pubkey()` is also a Solana address. Signed messages are
+# `tulpa-depin/v1\n<kind>\n<canonical json>` (see depin.message), which a wallet can sign with
+# signMessage and the Solana Ed25519 program can verify on chain.
+#
+# Over Tulpa Link, `depin.serve_verifier(node, ledger)` exposes admission and receipt intake as
+# services, and `depin.Device.join(node)` / `.submit(node, receipt)` use them. Telemetry and
+# control traffic stay on ordinary Link topics; only compact signed receipts reach the ledger.
+
+fn identity(path = nil, create = false) { depin::identity(path, create) }
+fn ephemeral(seed = nil) { depin::ephemeral(seed) }
+fn verify(envelope, signer = nil, kind = nil) { depin::verify(envelope, signer, kind) }
+fn open(envelope) { depin::open(envelope) }
+fn message(kind, payload) { depin::message(kind, payload) }
+fn rewards(weights, pool) { depin::rewards(weights, pool) }
+fn merkle_verify(leaf, proof, root) { depin::merkle_verify(leaf, proof, root) }
+
+# A verifier-side ledger. `resources` maps each resource name to the most one device may claim
+# per epoch (an integer in that resource's base unit).
+fn ledger(network, resources, max_devices_per_owner = 16, grace_epochs = 1, epoch = 0) {
+    depin::ledger({network: network, resources: resources,
+                   max_devices_per_owner: max_devices_per_owner,
+                   grace_epochs: grace_epochs, epoch: epoch})
+}
+fn load(state) { depin::ledger_load(state) }
+
+# Per-device weight from epoch totals: sum over resources of amount * weight[resource].
+# Resources without a weight count 0. Integer arithmetic only.
+fn score(totals, weights) {
+    let out = {}
+    for dev in totals.keys() {
+        let s = 0
+        for res in totals[dev].keys() { s += totals[dev][res] * weights.get(res, 0) }
+        out[dev] = s
+    }
+    out
+}
+
+# The owner's endorsement of a device, signed by a Tulpa identity. A browser or mobile wallet
+# produces the same envelope by signing depin.message("endorsement", payload) itself.
+fn endorse(owner_id, network, device, nonce) {
+    owner_id.sign("endorsement", {network: network, device: device,
+                                  owner: owner_id.pubkey(), nonce: nonce})
+}
+
+struct Device {
+    network: str
+    owner = nil            # owner wallet public key (base58)
+    id = nil               # DeviceIdentity; default: the key in ~/.tulpa/depin (created once)
+    claims = {}            # hardware/firmware facts included in the attestation
+    clock: bool = true     # seq from the wall clock (survives restarts); false: a plain counter
+    seq: int = 0
+
+    fn init(self) { if self.id == nil { self.id = depin::identity(nil, true) } }
+    fn pubkey(self) { self.id.pubkey() }
+
+    fn _next_seq(self) {
+        let n = self.seq + 1
+        if self.clock { let t = depin::unix_ms(); if t > n { n = t } }
+        self.seq = n
+        n
+    }
+
+    # Answer a ledger challenge.
+    fn attest(self, nonce, claims = nil) {
+        if self.owner == nil { error("depin.Device: set owner (the wallet that endorses this device)") }
+        self.id.sign("attestation", {network: self.network, device: self.pubkey(),
+                                     owner: self.owner, nonce: nonce,
+                                     claims: if claims == nil { self.claims } else { claims }})
+    }
+
+    # A signed claim that this device did `amount` units of `resource` work in `epoch`.
+    # `evidence` is an optional hash (e.g. depin::sha256 of the job output) for audits.
+    fn receipt(self, epoch, resource, amount, work_id, evidence = nil) {
+        let p = {network: self.network, device: self.pubkey(), epoch: epoch, seq: self._next_seq(),
+                 resource: resource, amount: amount, work_id: work_id}
+        if evidence != nil { p["evidence"] = evidence }
+        self.id.sign("receipt", p)
+    }
+
+    # Binds this device's Tulpa Link key (hex) to its DePIN identity, so peers that authenticate
+    # the Link session can map it to the on-chain identity.
+    fn bind_link(self, link_key_hex) {
+        self.id.sign("link-binding", {network: self.network, device: self.pubkey(), link_key: link_key_hex})
+    }
+
+    # Over Tulpa Link: get a challenge, attest, and ask the verifier to admit this device. The
+    # owner's endorsement comes from `endorse_fn(nonce)`, e.g. |n| depin.endorse(wallet, net, dev, n).
+    fn join(self, node, endorse_fn) {
+        let n = node.call(f"/depin/{self.network}/challenge", self.pubkey())
+        node.call(f"/depin/{self.network}/admit", {attestation: self.attest(n), endorsement: endorse_fn(n)})
+    }
+
+    fn submit(self, node, receipt) { node.call(f"/depin/{self.network}/receipt", receipt) }
+}
+
+# Serves /depin/<network>/{challenge, admit, receipt, summary} on a Link node.
+fn serve_verifier(node, ledger) {
+    let net = ledger.network()
+    node.serve(f"/depin/{net}/challenge", |device| ledger.challenge(device))
+    node.serve(f"/depin/{net}/admit", |req| {
+        let out = nil
+        try { out = {ok: true, device: ledger.admit(req.attestation, req.endorsement)} }
+        catch e { out = {ok: false, reason: str(e)} }
+        out
+    })
+    node.serve(f"/depin/{net}/receipt", |env| ledger.accept(env))
+    node.serve(f"/depin/{net}/summary", |_| ledger.summary())
+    ledger
+}
