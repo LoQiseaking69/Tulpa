@@ -2,7 +2,7 @@
   "title": "Tulpa",
   "tagline": "Code the physical world",
   "description": "Tulpa is a Python-flavoured, Rust-powered programming language for robotics and embedded systems, with a complete ecosystem around it: .RAV IDE for desktop simulation, Tulpa Field for Android and iOS, TulpaTutor for learning, and Tulpa AI, the agentic assistant for Tulpa developers.",
-  "url": "https://loqiseaking69.github.io/Tulpa",
+  "url": "https://tulpa-website.vercel.app",
   "org": "HermiTech",
   "company": {
     "name": "HermiTech",
