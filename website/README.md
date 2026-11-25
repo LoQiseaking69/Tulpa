@@ -1,7 +1,7 @@
 # Tulpa website & documentation
 
 This folder is the source of the Tulpa ecosystem website (Tulpa, .RAV IDE, Tulpa Field, TulpaTutor and Tulpa AI), published with GitHub Pages at
-**https://loqiseaking69.github.io/Tulpa/**. It holds the landing pages for
+**https://tulpa-website.vercel.app/**. It holds the landing pages for
 [Tulpa](../README.md) and [.RAV IDE](https://github.com/LoQiseaking69/dotRAV_IDE)
 and the documentation site.
 

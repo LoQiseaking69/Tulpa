@@ -19,7 +19,7 @@ use serde_json::{json, Value as J};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-pub const DEFAULT_REGISTRY: &str = "https://loqiseaking69.github.io/Tulpa/registry";
+pub const DEFAULT_REGISTRY: &str = "https://tulpa-website.vercel.app/registry";
 pub const LOCKFILE: &str = "tulpa.lock";
 pub const MODULES: &str = "tulpa_modules";
 

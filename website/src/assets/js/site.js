@@ -3,6 +3,9 @@
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const ROOT = window.SITE_ROOT || '';
+  const I = Object.assign({ copy: 'Copy', copied: 'Copied', loading: 'Loading…', noResults: 'No results for “{q}”' }, window.SITE_I18N || {});
+  // the build writes English "Copy" into code blocks; show the page language
+  $$('.copy').forEach((b) => { if (b.textContent.trim() === 'Copy') b.textContent = I.copy; });
 
   // ---------------------------------------------------------- copy buttons
   document.addEventListener('click', async (e) => {
@@ -16,7 +19,7 @@
       const ta = Object.assign(document.createElement('textarea'), { value: text });
       document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
     }
-    const old = btn.textContent; btn.textContent = 'Copied'; btn.classList.add('done');
+    const old = btn.textContent; btn.textContent = I.copied; btn.classList.add('done');
     setTimeout(() => { btn.textContent = old; btn.classList.remove('done'); }, 1400);
   });
 
@@ -94,9 +97,9 @@
   const close = () => { box.hidden = true; };
   function render() {
     const q = input.value.trim().toLowerCase();
-    if (!index) { results.innerHTML = '<li class="search-empty">Loading…</li>'; return; }
+    if (!index) { results.innerHTML = `<li class="search-empty">${escHtml(I.loading)}</li>`; return; }
     if (!q) {
-      items = index.filter((d) => !d.h && d.s !== 'Site').slice(0, 8);
+      items = index.filter((d) => !d.h && !d.site).slice(0, 8);
     } else {
       const terms = q.split(/\s+/);
       items = index.map((d) => {
@@ -112,7 +115,7 @@
       }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 12).map((r) => r.d);
     }
     sel = 0;
-    if (!items.length) { results.innerHTML = `<li class="search-empty">No results for “${escHtml(q)}”</li>`; return; }
+    if (!items.length) { results.innerHTML = `<li class="search-empty">${escHtml(I.noResults).replace('{q}', escHtml(q))}</li>`; return; }
     const terms = q ? q.split(/\s+/) : [];
     results.innerHTML = items.map((d, i) => {
       let ex = '';

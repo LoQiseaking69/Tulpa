@@ -71,7 +71,7 @@ and `-nightly` are dev; any other pre-release, such as `-beta` or `-rc`, is beta
 
 **Registry selection.** The registry used is the first of these that is set: `--registry`, the
 manifest's `registry`, `$TULPA_REGISTRY`, then the public registry at
-`https://loqiseaking69.github.io/Tulpa/registry`. A registry URL is `https://…`, `http://…`
+`https://tulpa-website.vercel.app/registry`. A registry URL is `https://…`, `http://…`
 (local development) or `file:///path`.
 
 ## How installs work

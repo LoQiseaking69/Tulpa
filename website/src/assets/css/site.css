@@ -512,3 +512,25 @@ body.is-docs .footer { margin-top: 0; }
 .dl-table th:first-child { width: 28%; }
 .dl-table th:last-child { width: 220px; }
 @media (max-width: 680px) { .dl-table th:first-child { width: auto; } .dl-table th:last-child { width: 150px; } }
+.bench .bench-fn { font: inherit; background: none; border: 0; padding: 0; color: inherit; }
+
+/* ------------------------------------------------------------ language menu + RTL */
+.lang-menu { position: relative; }
+.lang-menu summary { list-style: none; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line-2); color: var(--text-2); font: 500 13.5px var(--font); cursor: pointer; background: rgba(255, 255, 255, 0.03); }
+.lang-menu summary::-webkit-details-marker { display: none; }
+.lang-menu summary:hover, .lang-menu[open] summary { color: #fff; border-color: rgba(140, 170, 255, 0.4); }
+.lang-list { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 60; min-width: 150px; padding: 6px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface); box-shadow: 0 30px 80px -20px #000; display: grid; }
+.lang-list a { padding: 8px 10px; border-radius: 8px; color: var(--text-2); font-size: 14px; }
+.lang-list a:hover, .lang-list a[aria-current] { background: rgba(90, 107, 255, 0.16); color: #fff; }
+.lang-note { margin: 4px 0 18px; }
+@media (max-width: 1020px) { .lang-menu summary span { display: none; } }
+[dir="rtl"] .topbar-actions { margin-left: 0; margin-right: auto; }
+[dir="rtl"] .docs-side { border-right: 0; border-left: 1px solid var(--line); }
+[dir="rtl"] .side-group a[aria-current] { box-shadow: inset -2px 0 0 var(--indigo); }
+[dir="rtl"] .docs-toc ul { border-left: 0; border-right: 1px solid var(--line); }
+[dir="rtl"] .docs-toc a { padding: 4px 12px 4px 0; margin-left: 0; margin-right: -1px; border-left: 0; border-right: 1px solid transparent; }
+[dir="rtl"] .docs-toc a.active { border-right-color: var(--cyan); }
+[dir="rtl"] .feature-list li::before { order: 0; }
+[dir="rtl"] .prose .anchor { left: auto; right: -22px; }
+[dir="rtl"] .pager .next { text-align: left; }
+[dir="rtl"] pre, [dir="rtl"] code, [dir="rtl"] .code, [dir="rtl"] .window, [dir="rtl"] .install-line, [dir="rtl"] .window-out, [dir="rtl"] .bench, [dir="rtl"] table code { direction: ltr; text-align: left; unicode-bidi: isolate; }

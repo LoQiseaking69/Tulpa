@@ -37,6 +37,8 @@ jobs:
           cache: npm
           cache-dependency-path: website/package-lock.json
       - run: npm ci
+      - name: Translation coverage
+        run: python3 scripts/i18n.py && python3 scripts/docs_i18n.py check
       - name: Build and check links
         run: npm run check
       # GitHub Pages needs a public repository on this plan. While the repo is private the

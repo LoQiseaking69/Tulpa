@@ -22,7 +22,7 @@ bytecode VM, units, contracts, machines, signals, interfaces and the Driver SDK,
 into a device you can program, and carries **MuJoCo** for 3D co-simulation.
 
 **Download:** the signed APK is attached to each [`field-v*` release](https://github.com/LoQiseaking69/Tulpa/releases?q=field) (earlier: [`android-v*`](https://github.com/LoQiseaking69/Tulpa/releases?q=android)), next to the iOS IPA — see [Tulpa Field for iOS](../ios/README.md).
-Site: [loqiseaking69.github.io/Tulpa/android.html](https://loqiseaking69.github.io/Tulpa/android.html).
+Site: [tulpa-website.vercel.app/android.html](https://tulpa-website.vercel.app/android.html).
 
 What sets it apart from .RAV IDE (the desktop studio):
 

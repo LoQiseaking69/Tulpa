@@ -398,7 +398,7 @@ on the phone, offline, on Android and on iPhone/iPad. It turns the handset into 
 The signed APK and the iOS IPA are built by CI and attached together to `field-v*` releases (older
 Android-only builds are `android-v*`). The IPA installs without an Apple Developer account through
 AltStore, SideStore or Sideloadly with a free Apple ID ([iOS README](ios/README.md)). See the
-[Tulpa Field page](https://loqiseaking69.github.io/Tulpa/android.html) on the website. Screenshots, features and build
+[Tulpa Field page](https://tulpa-website.vercel.app/android.html) on the website. Screenshots, features and build
 instructions are in the [Tulpa Field README](android/README.md). Other hosts can embed the runtime the
 same way through `tulpa::embed` (run/REPL/analysis API) and `tulpa::host` (host-provided modules).
 
@@ -546,7 +546,7 @@ validated industrial control platform.
 ## Docs
 
 The full documentation, with search, a quick start, a CLI reference, an example gallery and the
-.RAV IDE guides, is on the **[Tulpa website](https://loqiseaking69.github.io/Tulpa/)**.
+.RAV IDE guides, is on the **[Tulpa website](https://tulpa-website.vercel.app/)**.
 Its source is in [`website/`](website/README.md). The guides below are rendered there directly.
 
 - [Language guide](docs/language_guide.md): syntax, types, units, structs, machines, reactive
