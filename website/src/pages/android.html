@@ -3,10 +3,10 @@
   <div class="wrap hero-grid">
     <div>
       <img src="assets/img/field-mark.png" alt="" width="64" height="64" style="border-radius:14px">
-      <span class="eyebrow" style="margin-top:18px"><span class="dot"></span>Tulpa Field {{android.version}} · Android 8.0+ · iOS 16+</span>
-      <h1>Tulpa in your pocket. <span class="grad">Real sensors, real physics.</span></h1>
-      <p class="sub">The whole Tulpa runtime runs on the phone, offline. Program the handset's own sensors and actuators, drive a MuJoCo robot and watch it in 3D, and learn from 35 runnable examples.</p>
-      <div class="cta-row">
+      <span data-t="android.tulpa_field_android_8_0" class="eyebrow" style="margin-top:18px"><span class="dot"></span>Tulpa Field {{android.version}} · Android 8.0+ · iOS 16+</span>
+      <h1 data-t="android.tulpa_in_your_pocket_real">Tulpa in your pocket. <span class="grad">Real sensors, real physics.</span></h1>
+      <p data-t="android.the_whole_tulpa_runtime_runs" class="sub">The whole Tulpa runtime runs on the phone, offline. Program the handset's own sensors and actuators, drive a MuJoCo robot and watch it in 3D, and learn from 35 runnable examples.</p>
+      <div data-t="android.download_apk_iphone_amp_ipad" class="cta-row">
         <a class="btn btn-primary" href="{{android.download}}">Download APK</a>
         <a class="btn btn-primary" href="#install-ios">iPhone &amp; iPad (IPA)</a>
         <a class="btn" href="docs/android.html">Install &amp; tour</a>
@@ -24,32 +24,32 @@
 <section class="section">
   <div class="wrap">
     <div class="section-head reveal">
-      <span class="kicker">Features</span>
-      <h2>A complete Tulpa workbench, sized for one hand.</h2>
+      <span data-t="android.features" class="kicker">Features</span>
+      <h2 data-t="android.a_complete_tulpa_workbench_sized">A complete Tulpa workbench, sized for one hand.</h2>
     </div>
     <div class="grid g3">
-      <a class="card reveal" href="docs/android-phone.html"><div class="ico c"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm3 17h2"/></svg></div><h3>Your phone is the device</h3><p><code>phone::accel()</code>, <code>tilt()</code>, <code>pressure()</code>, <code>location()</code> return unit-checked quantities. Vibration, torch, speech, tones and notifications are the actuators.</p></a>
-      <a class="card reveal" href="docs/android-sim.html"><div class="ico v"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 2 3 7v10l9 5 9-5V7zm0 0v20M3 7l9 5 9-5"/></svg></div><h3>MuJoCo + 3D co-simulation</h3><p>MuJoCo runs on the device. <code>cosim::connect()</code> programs drive a model in lock-step while an OpenGL ES view shows it live. Orbit, pinch, push, reset.</p></a>
-      <a class="card reveal" href="docs/android.html#the-editor"><div class="ico g"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m8 6-6 6 6 6m8-12 6 6-6 6"/></svg></div><h3>Touch-first editor</h3><p>Highlighting, live diagnostics, completion (including <code>module::</code> members), outline, go-to-definition, find/replace, undo and a symbol/unit key row.</p></a>
-      <a class="card reveal" href="docs/android.html#run-plots-and-gauges"><div class="ico a"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 15l4-4 3 3 6-7"/></svg></div><h3>Live instruments</h3><p><code>tlm::plot</code> charts, <code>phone::gauge</code> readouts, event markers and shareable artifacts while a program runs.</p></a>
-      <a class="card reveal" href="docs/android.html#machines-verify-and-the-repl"><div class="ico"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v5H4zm10 11h6v5h-6zM7 9v4a2 2 0 0 0 2 2h5"/></svg></div><h3>Machines &amp; verification</h3><p>Every <code>machine</code> drawn as a tappable graph. One tap fuzzes the file's contracts and shrinks failures to a minimal counterexample.</p></a>
-      <a class="card reveal" href="docs/android.html#learn"><div class="ico r"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5V21h16"/></svg></div><h3>Learn by running</h3><p>35 examples, including the full Morty humanoid stack, the Driver SDK, planning and Tulpa Link, and an in-app guide whose code blocks run with one tap.</p></a>
+      <a class="card reveal" href="docs/android-phone.html"><div class="ico c"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm3 17h2"/></svg></div><h3 data-t="android.your_phone_is_the_device">Your phone is the device</h3><p data-t="android.phone_accel_tilt_pressure_location"><code>phone::accel()</code>, <code>tilt()</code>, <code>pressure()</code>, <code>location()</code> return unit-checked quantities. Vibration, torch, speech, tones and notifications are the actuators.</p></a>
+      <a class="card reveal" href="docs/android-sim.html"><div class="ico v"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 2 3 7v10l9 5 9-5V7zm0 0v20M3 7l9 5 9-5"/></svg></div><h3 data-t="android.mujoco_3d_co_simulation">MuJoCo + 3D co-simulation</h3><p data-t="android.mujoco_runs_on_the_device">MuJoCo runs on the device. <code>cosim::connect()</code> programs drive a model in lock-step while an OpenGL ES view shows it live. Orbit, pinch, push, reset.</p></a>
+      <a class="card reveal" href="docs/android.html#the-editor"><div class="ico g"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m8 6-6 6 6 6m8-12 6 6-6 6"/></svg></div><h3 data-t="android.touch_first_editor">Touch-first editor</h3><p data-t="android.highlighting_live_diagnostics_completion">Highlighting, live diagnostics, completion (including <code>module::</code> members), outline, go-to-definition, find/replace, undo and a symbol/unit key row.</p></a>
+      <a class="card reveal" href="docs/android.html#run-plots-and-gauges"><div class="ico a"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 15l4-4 3 3 6-7"/></svg></div><h3 data-t="android.live_instruments">Live instruments</h3><p data-t="android.tlm_plot_charts_phone_gauge"><code>tlm::plot</code> charts, <code>phone::gauge</code> readouts, event markers and shareable artifacts while a program runs.</p></a>
+      <a class="card reveal" href="docs/android.html#machines-verify-and-the-repl"><div class="ico"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v5H4zm10 11h6v5h-6zM7 9v4a2 2 0 0 0 2 2h5"/></svg></div><h3 data-t="android.machines_amp_verification">Machines &amp; verification</h3><p data-t="android.every_machine_drawn_as_a">Every <code>machine</code> drawn as a tappable graph. One tap fuzzes the file's contracts and shrinks failures to a minimal counterexample.</p></a>
+      <a class="card reveal" href="docs/android.html#learn"><div class="ico r"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5V21h16"/></svg></div><h3 data-t="android.learn_by_running">Learn by running</h3><p data-t="android.35_examples_including_the_full">35 examples, including the full Morty humanoid stack, the Driver SDK, planning and Tulpa Link, and an in-app guide whose code blocks run with one tap.</p></a>
     </div>
   </div>
 </section>
 
 <section class="section alt">
   <div class="wrap">
-    <div class="section-head reveal"><span class="kicker">Gallery</span><h2>Captured on an Android 14 emulator by CI.</h2></div>
+    <div class="section-head reveal"><span data-t="android.gallery" class="kicker">Gallery</span><h2 data-t="android.captured_on_an_android_14">Captured on an Android 14 emulator by CI.</h2></div>
     <div class="phone-gallery">
-      <figure class="reveal"><img src="assets/img/android/home.jpg" alt="Welcome page" loading="lazy" data-zoom><figcaption>Welcome page</figcaption></figure>
-      <figure class="reveal"><img src="assets/img/android/sim.jpg" alt="3D co-simulation" loading="lazy" data-zoom><figcaption>MuJoCo co-simulation in 3D</figcaption></figure>
-      <figure class="reveal"><img src="assets/img/android/editor.jpg" alt="Editor" loading="lazy" data-zoom><figcaption>Editor and symbol bar</figcaption></figure>
-      <figure class="reveal"><img src="assets/img/android/run.jpg" alt="Gauges and plots" loading="lazy" data-zoom><figcaption>Gauges and live plots</figcaption></figure>
-      <figure class="reveal"><img src="assets/img/android/machines.jpg" alt="Machine inspector" loading="lazy" data-zoom><figcaption>Machine inspector</figcaption></figure>
-      <figure class="reveal"><img src="assets/img/android/verify.jpg" alt="Contract verification" loading="lazy" data-zoom><figcaption>Contract fuzzing</figcaption></figure>
-      <figure class="reveal"><img src="assets/img/android/guide.jpg" alt="In-app guide" loading="lazy" data-zoom><figcaption>Guide with runnable code</figcaption></figure>
-      <figure class="reveal"><img src="assets/img/android/sensors.jpg" alt="Sensors" loading="lazy" data-zoom><figcaption>Live sensor readings</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/android/home.jpg" alt="Welcome page" loading="lazy" data-zoom><figcaption data-t="android.welcome_page">Welcome page</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/android/sim.jpg" alt="3D co-simulation" loading="lazy" data-zoom><figcaption data-t="android.mujoco_co_simulation_in_3d">MuJoCo co-simulation in 3D</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/android/editor.jpg" alt="Editor" loading="lazy" data-zoom><figcaption data-t="android.editor_and_symbol_bar">Editor and symbol bar</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/android/run.jpg" alt="Gauges and plots" loading="lazy" data-zoom><figcaption data-t="android.gauges_and_live_plots">Gauges and live plots</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/android/machines.jpg" alt="Machine inspector" loading="lazy" data-zoom><figcaption data-t="android.machine_inspector">Machine inspector</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/android/verify.jpg" alt="Contract verification" loading="lazy" data-zoom><figcaption data-t="android.contract_fuzzing">Contract fuzzing</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/android/guide.jpg" alt="In-app guide" loading="lazy" data-zoom><figcaption data-t="android.guide_with_runnable_code">Guide with runnable code</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/android/sensors.jpg" alt="Sensors" loading="lazy" data-zoom><figcaption data-t="android.live_sensor_readings">Live sensor readings</figcaption></figure>
     </div>
   </div>
 </section>
@@ -57,15 +57,15 @@
 <section class="section">
   <div class="wrap split">
     <div class="reveal">
-      <span class="kicker">Co-simulation</span>
-      <h2>The same program on the desk and in the field.</h2>
-      <p style="color:var(--text-2)">Tulpa Field speaks .RAV IDE's co-simulation protocol. A program written against <code>cosim::</code> runs unchanged on the phone's own MuJoCo model, or drives a desktop .RAV IDE over Wi-Fi.</p>
+      <span data-t="android.co_simulation" class="kicker">Co-simulation</span>
+      <h2 data-t="android.the_same_program_on_the">The same program on the desk and in the field.</h2>
+      <p data-t="android.tulpa_field_speaks_rav_ide" style="color:var(--text-2)">Tulpa Field speaks .RAV IDE's co-simulation protocol. A program written against <code>cosim::</code> runs unchanged on the phone's own MuJoCo model, or drives a desktop .RAV IDE over Wi-Fi.</p>
       <ul class="feature-list">
-        <li><div><strong>.RAV IDE workspaces work as-is</strong><span>The model comes from <code>ravide.json</code>, then any MJCF <code>.xml</code> beside the program.</span></div></li>
-        <li><div><strong>Morty on a phone</strong><span>Capture-point balance, PINN, FPGA governor link and the behaviour machine, driving an 18-actuator humanoid.</span></div></li>
-        <li><div><strong>Bring your own robot</strong><span>Import any MJCF model, then make a co-sim project for it from the model sheet.</span></div></li>
+        <li><div data-t="android.rav_ide_workspaces_work_as"><strong>.RAV IDE workspaces work as-is</strong><span>The model comes from <code>ravide.json</code>, then any MJCF <code>.xml</code> beside the program.</span></div></li>
+        <li><div data-t="android.morty_on_a_phone_capture"><strong>Morty on a phone</strong><span>Capture-point balance, PINN, FPGA governor link and the behaviour machine, driving an 18-actuator humanoid.</span></div></li>
+        <li><div data-t="android.bring_your_own_robot_import"><strong>Bring your own robot</strong><span>Import any MJCF model, then make a co-sim project for it from the model sheet.</span></div></li>
       </ul>
-      <p><a href="docs/android-sim.html">Read the co-simulation guide →</a></p>
+      <p data-t="android.read_the_co_simulation_guide"><a href="docs/android-sim.html">Read the co-simulation guide →</a></p>
     </div>
     <div>
       {{snippet:cartpole.rav|cartpole: LQR balance, on the phone}}
@@ -75,34 +75,34 @@
 
 <section class="section alt" id="install">
   <div class="wrap">
-    <div class="section-head reveal"><span class="kicker">Install</span><h2>Get Tulpa Field.</h2></div>
+    <div class="section-head reveal"><span data-t="android.install" class="kicker">Install</span><h2 data-t="android.get_tulpa_field">Get Tulpa Field.</h2></div>
     <div class="grid g2">
       <div class="card reveal">
-        <h3>Signed APK</h3>
+        <h3 data-t="android.signed_apk">Signed APK</h3>
         <ol class="steps">
-          <li><strong>Download</strong> <code>{{android.apk}}</code> on your phone.</li>
-          <li><strong>Open it.</strong> Android asks once to allow installs from your browser or file manager.</li>
-          <li><strong>Install</strong> and open <em>Tulpa Field</em>. Updates install over the top.</li>
+          <li data-t="android.download_on_your_phone"><strong>Download</strong> <code>{{android.apk}}</code> on your phone.</li>
+          <li data-t="android.open_it_android_asks_once"><strong>Open it.</strong> Android asks once to allow installs from your browser or file manager.</li>
+          <li data-t="android.install_and_open_tulpa_field"><strong>Install</strong> and open <em>Tulpa Field</em>. Updates install over the top.</li>
         </ol>
-        <p style="margin-top:6px"><a class="btn btn-primary" href="{{android.download}}">Download {{android.version}}</a></p>
-        <p class="fingerprint" style="margin-top:14px">Signed by HermiTech LLC. Certificate SHA-256:<br>{{android.cert}}</p>
+        <p data-t="android.download" style="margin-top:6px"><a class="btn btn-primary" href="{{android.download}}">Download {{android.version}}</a></p>
+        <p data-t="android.signed_by_hermitech_llc_certificate" class="fingerprint" style="margin-top:14px">Signed by HermiTech LLC. Certificate SHA-256:<br>{{android.cert}}</p>
       </div>
       <div class="card reveal" id="install-ios">
-        <h3>iPhone &amp; iPad (IPA)</h3>
-        <p>No Apple Developer account needed: sideload the IPA with a free Apple ID.</p>
+        <h3 data-t="android.iphone_amp_ipad_ipa">iPhone &amp; iPad (IPA)</h3>
+        <p data-t="android.no_apple_developer_account_needed">No Apple Developer account needed: sideload the IPA with a free Apple ID.</p>
         <ol class="steps">
-          <li><strong>Install</strong> <a href="https://altstore.io" target="_blank" rel="noopener">AltStore</a> or <a href="https://sidestore.io" target="_blank" rel="noopener">SideStore</a> (or use <a href="https://sideloadly.io" target="_blank" rel="noopener">Sideloadly</a> on a computer).</li>
-          <li><strong>Add the source</strong> <code>{{ios.source}}</code>, or open <code>{{ios.ipa}}</code> in the app.</li>
-          <li><strong>Trust</strong> your Apple ID under Settings › General › VPN &amp; Device Management and turn on Developer Mode. AltStore/SideStore refresh the 7-day signature for you.</li>
+          <li data-t="android.install_altstore_or_sidestore_or"><strong>Install</strong> <a href="https://altstore.io" target="_blank" rel="noopener">AltStore</a> or <a href="https://sidestore.io" target="_blank" rel="noopener">SideStore</a> (or use <a href="https://sideloadly.io" target="_blank" rel="noopener">Sideloadly</a> on a computer).</li>
+          <li data-t="android.add_the_source_or_open"><strong>Add the source</strong> <code>{{ios.source}}</code>, or open <code>{{ios.ipa}}</code> in the app.</li>
+          <li data-t="android.trust_your_apple_id_under"><strong>Trust</strong> your Apple ID under Settings › General › VPN &amp; Device Management and turn on Developer Mode. AltStore/SideStore refresh the 7-day signature for you.</li>
         </ol>
-        <p style="margin-top:6px"><a class="btn btn-primary" href="{{ios.download}}">Download IPA {{ios.version}}</a> <a class="btn" href="{{ios.readme}}" target="_blank" rel="noopener">iOS guide</a></p>
-        <p style="margin-top:10px">iOS 16 or newer on an arm64 device with Metal. TrollStore installs the IPA directly on the iOS versions it supports.</p>
+        <p data-t="android.download_ipa_ios_guide" style="margin-top:6px"><a class="btn btn-primary" href="{{ios.download}}">Download IPA {{ios.version}}</a> <a class="btn" href="{{ios.readme}}" target="_blank" rel="noopener">iOS guide</a></p>
+        <p data-t="android.ios_16_or_newer_on" style="margin-top:10px">iOS 16 or newer on an arm64 device with Metal. TrollStore installs the IPA directly on the iOS versions it supports.</p>
       </div>
       <div class="card reveal">
-        <h3>Requirements &amp; building</h3>
-        <p>Android 8.0 (API 26) or newer on arm64, armv7 or x86_64, with OpenGL ES 3.0. No network access is needed, except for an optional remote co-simulator.</p>
-        <p style="margin-top:10px">CI builds the Rust runtime and MuJoCo for Android (NDK) and iOS (Xcode), assembles both apps, runs an emulator and a simulator smoke test, and publishes one release with the signed APK and the IPA whenever <code>android/VERSION</code> changes.</p>
-        <p style="margin-top:16px"><a class="btn" href="docs/android-build.html">Build from source</a></p>
+        <h3 data-t="android.requirements_amp_building">Requirements &amp; building</h3>
+        <p data-t="android.android_8_0_api_26">Android 8.0 (API 26) or newer on arm64, armv7 or x86_64, with OpenGL ES 3.0. No network access is needed, except for an optional remote co-simulator.</p>
+        <p data-t="android.ci_builds_the_rust_runtime" style="margin-top:10px">CI builds the Rust runtime and MuJoCo for Android (NDK) and iOS (Xcode), assembles both apps, runs an emulator and a simulator smoke test, and publishes one release with the signed APK and the IPA whenever <code>android/VERSION</code> changes.</p>
+        <p data-t="android.build_from_source" style="margin-top:16px"><a class="btn" href="docs/android-build.html">Build from source</a></p>
       </div>
     </div>
   </div>
@@ -110,8 +110,8 @@
 
 <section class="section">
   <div class="band reveal">
-    <h2>Write it on the train. Run it on the robot.</h2>
-    <p>Tulpa Field, .RAV IDE and the <code>tulpa</code> CLI share one language, one co-simulation protocol and one set of libraries.</p>
-    <div class="cta-row"><a class="btn btn-primary" href="{{android.download}}">Download APK</a><a class="btn" href="hermisim.html">.RAV IDE for desktop</a></div>
+    <h2 data-t="android.write_it_on_the_train">Write it on the train. Run it on the robot.</h2>
+    <p data-t="android.tulpa_field_rav_ide_and">Tulpa Field, .RAV IDE and the <code>tulpa</code> CLI share one language, one co-simulation protocol and one set of libraries.</p>
+    <div data-t="android.download_apk_rav_ide_for" class="cta-row"><a class="btn btn-primary" href="{{android.download}}">Download APK</a><a class="btn" href="hermisim.html">.RAV IDE for desktop</a></div>
   </div>
 </section>

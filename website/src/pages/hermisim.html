@@ -3,10 +3,10 @@
   <div class="wrap hero-grid">
     <div>
       <img src="assets/img/ravide-mark.png" alt="" width="64" height="64" style="border-radius:14px">
-      <span class="eyebrow" style="margin-top:18px"><span class="dot"></span>.RAV IDE {{hermisim.version}} · Windows · Linux · macOS</span>
-      <h1>The workbench for <span class="grad">robot software.</span></h1>
-      <p class="sub">Write Tulpa, then test it against MuJoCo physics, cycle-accurate RTL and boards described as code, with live telemetry, all in one window. Prove its contracts in the Proofs dock, then compile it to a native executable or deploy it to RP2040 / ESP32 firmware from the Run menu.</p>
-      <div class="cta-row">
+      <span data-t="hermisim.rav_ide_windows_linux_macos" class="eyebrow" style="margin-top:18px"><span class="dot"></span>.RAV IDE {{hermisim.version}} · Windows · Linux · macOS</span>
+      <h1 data-t="hermisim.the_workbench_for_robot_software">The workbench for <span class="grad">robot software.</span></h1>
+      <p data-t="hermisim.write_tulpa_then_test_it" class="sub">Write Tulpa, then test it against MuJoCo physics, cycle-accurate RTL and boards described as code, with live telemetry, all in one window. Prove its contracts in the Proofs dock, then compile it to a native executable or deploy it to RP2040 / ESP32 firmware from the Run menu.</p>
+      <div data-t="hermisim.download_for_windows_ide_tour" class="cta-row">
         <a class="btn btn-primary" href="{{hermisim.repo}}/releases" target="_blank" rel="noopener">Download for Windows</a>
         <a class="btn" href="docs/hermisim.html">IDE tour</a>
         <a class="btn" href="{{hermisim.repo}}" target="_blank" rel="noopener">GitHub</a>
@@ -25,30 +25,30 @@
 <section class="section">
   <div class="wrap">
     <div class="section-head reveal">
-      <span class="kicker">Features</span>
-      <h2>Everything between the editor and the motor.</h2>
+      <span data-t="hermisim.features" class="kicker">Features</span>
+      <h2 data-t="hermisim.everything_between_the_editor_and">Everything between the editor and the motor.</h2>
     </div>
     <div class="grid g3">
-      <a class="card reveal" href="docs/hermisim.html#editor"><div class="ico c"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m8 6-6 6 6 6m8-12 6 6-6 6"/></svg></div><h3>Tulpa editor</h3><p>Highlighting and an LSP client with live diagnostics, hover, completion, go-to-definition, an outline and find/replace.</p></a>
-      <a class="card reveal" href="docs/cosimulation.html"><div class="ico v"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 2 3 7v10l9 5 9-5V7zm0 0v20M3 7l9 5 9-5"/></svg></div><h3>MuJoCo co-simulation</h3><p>One ▶ Run button. Programs that call <code>cosim::connect()</code> drive physics in lock-step, at full speed or real time ×N.</p></a>
-      <a class="card reveal" href="docs/telemetry.html"><div class="ico g"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 15l4-4 3 3 6-7"/></svg></div><h3>Live telemetry</h3><p><code>tlm::plot</code> streams to live plots. <code>tlm::status</code> drives the status bar, and <code>tlm::artifact</code> links output files.</p></a>
-      <a class="card reveal" href="docs/telemetry.html#waveform-viewer"><div class="ico a"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M2 12h3V6h4v12h4V6h4v12h3v-6h2"/></svg></div><h3>Waveform viewer</h3><p>VCD files from <code>std/rtl</code> or Verilog simulators, with zoom, pan, a cursor and signal filtering.</p></a>
-      <a class="card reveal" href="docs/telemetry.html#machine-diagrams"><div class="ico"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v5H4zm10 11h6v5h-6zM7 9v4a2 2 0 0 0 2 2h5"/></svg></div><h3>Machines &amp; BOMs</h3><p>Diagrams of every <code>machine</code>, plus BOM and netlist tables from <code>std/eda</code>.</p></a>
-      <a class="card reveal" href="docs/terminal.html"><div class="ico r"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m4 17 6-5-6-5m8 12h8"/></svg></div><h3>Terminal &amp; native builds</h3><p>A live Tulpa REPL with <code>$ check main.rav</code> and <code>! cmd</code>, plus <strong>Run Natively</strong>, <strong>Build Firmware</strong>, <strong>Prove Contracts</strong>, <strong>Deploy to Board</strong> and a Tulpa Link <strong>Network</strong> view.</p></a>
+      <a class="card reveal" href="docs/hermisim.html#editor"><div class="ico c"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m8 6-6 6 6 6m8-12 6 6-6 6"/></svg></div><h3 data-t="hermisim.tulpa_editor">Tulpa editor</h3><p data-t="hermisim.highlighting_and_an_lsp_client">Highlighting and an LSP client with live diagnostics, hover, completion, go-to-definition, an outline and find/replace.</p></a>
+      <a class="card reveal" href="docs/cosimulation.html"><div class="ico v"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 2 3 7v10l9 5 9-5V7zm0 0v20M3 7l9 5 9-5"/></svg></div><h3 data-t="hermisim.mujoco_co_simulation">MuJoCo co-simulation</h3><p data-t="hermisim.one_run_button_programs_that">One ▶ Run button. Programs that call <code>cosim::connect()</code> drive physics in lock-step, at full speed or real time ×N.</p></a>
+      <a class="card reveal" href="docs/telemetry.html"><div class="ico g"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 15l4-4 3 3 6-7"/></svg></div><h3 data-t="hermisim.live_telemetry">Live telemetry</h3><p data-t="hermisim.tlm_plot_streams_to_live"><code>tlm::plot</code> streams to live plots. <code>tlm::status</code> drives the status bar, and <code>tlm::artifact</code> links output files.</p></a>
+      <a class="card reveal" href="docs/telemetry.html#waveform-viewer"><div class="ico a"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M2 12h3V6h4v12h4V6h4v12h3v-6h2"/></svg></div><h3 data-t="hermisim.waveform_viewer">Waveform viewer</h3><p data-t="hermisim.vcd_files_from_std_rtl">VCD files from <code>std/rtl</code> or Verilog simulators, with zoom, pan, a cursor and signal filtering.</p></a>
+      <a class="card reveal" href="docs/telemetry.html#machine-diagrams"><div class="ico"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v5H4zm10 11h6v5h-6zM7 9v4a2 2 0 0 0 2 2h5"/></svg></div><h3 data-t="hermisim.machines_amp_boms">Machines &amp; BOMs</h3><p data-t="hermisim.diagrams_of_every_machine_plus">Diagrams of every <code>machine</code>, plus BOM and netlist tables from <code>std/eda</code>.</p></a>
+      <a class="card reveal" href="docs/terminal.html"><div class="ico r"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m4 17 6-5-6-5m8 12h8"/></svg></div><h3 data-t="hermisim.terminal_amp_native_builds">Terminal &amp; native builds</h3><p data-t="hermisim.a_live_tulpa_repl_with">A live Tulpa REPL with <code>$ check main.rav</code> and <code>! cmd</code>, plus <strong>Run Natively</strong>, <strong>Build Firmware</strong>, <strong>Prove Contracts</strong>, <strong>Deploy to Board</strong> and a Tulpa Link <strong>Network</strong> view.</p></a>
     </div>
   </div>
 </section>
 
 <section class="section alt">
   <div class="wrap">
-    <div class="section-head reveal"><span class="kicker">Gallery</span><h2>A closer look.</h2></div>
+    <div class="section-head reveal"><span data-t="hermisim.gallery" class="kicker">Gallery</span><h2 data-t="hermisim.a_closer_look">A closer look.</h2></div>
     <div class="gallery">
-      <figure class="reveal"><img src="assets/img/screens/01_editor.webp" alt="Editor with LSP diagnostics and outline" loading="lazy"><figcaption>Editor, outline and diagnostics</figcaption></figure>
-      <figure class="reveal"><img src="assets/img/screens/03_vcd.webp" alt="Waveform viewer" loading="lazy"><figcaption>RTL waveforms from <code>std/rtl</code></figcaption></figure>
-      <figure class="reveal"><img src="assets/img/screens/04_machines.webp" alt="State machine diagrams" loading="lazy"><figcaption>State-machine diagrams</figcaption></figure>
-      <figure class="reveal"><img src="assets/img/screens/05_bom.webp" alt="BOM viewer" loading="lazy"><figcaption>Morty mainboard BOM from <code>std/eda</code></figcaption></figure>
-      <figure class="reveal"><img src="assets/img/screens/00_welcome.webp" alt="Welcome page" loading="lazy"><figcaption>Welcome page and projects</figcaption></figure>
-      <figure class="reveal"><img src="assets/img/screens/02_cosim.webp" alt="Co-simulation" loading="lazy"><figcaption>Co-simulation with telemetry</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/screens/01_editor.webp" alt="Editor with LSP diagnostics and outline" loading="lazy"><figcaption data-t="hermisim.editor_outline_and_diagnostics">Editor, outline and diagnostics</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/screens/03_vcd.webp" alt="Waveform viewer" loading="lazy"><figcaption data-t="hermisim.rtl_waveforms_from_std_rtl">RTL waveforms from <code>std/rtl</code></figcaption></figure>
+      <figure class="reveal"><img src="assets/img/screens/04_machines.webp" alt="State machine diagrams" loading="lazy"><figcaption data-t="hermisim.state_machine_diagrams">State-machine diagrams</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/screens/05_bom.webp" alt="BOM viewer" loading="lazy"><figcaption data-t="hermisim.morty_mainboard_bom_from_std">Morty mainboard BOM from <code>std/eda</code></figcaption></figure>
+      <figure class="reveal"><img src="assets/img/screens/00_welcome.webp" alt="Welcome page" loading="lazy"><figcaption data-t="hermisim.welcome_page_and_projects">Welcome page and projects</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/screens/02_cosim.webp" alt="Co-simulation" loading="lazy"><figcaption data-t="hermisim.co_simulation_with_telemetry">Co-simulation with telemetry</figcaption></figure>
     </div>
   </div>
 </section>
@@ -56,18 +56,18 @@
 <section class="section">
   <div class="wrap split rev">
     <div class="reveal">
-      <span class="kicker">Bundled project</span>
-      <h2>Morty, a humanoid written entirely in Tulpa.</h2>
-      <p style="color:var(--text-2)">The original Morty mixed ROS, PyTorch, Verilog and gEDA. The Tulpa rewrite keeps that architecture, and now every piece runs and can be checked.</p>
-      <div class="pipeline" style="margin:22px 0">
+      <span data-t="hermisim.bundled_project" class="kicker">Bundled project</span>
+      <h2 data-t="hermisim.morty_a_humanoid_written_entirely">Morty, a humanoid written entirely in Tulpa.</h2>
+      <p data-t="hermisim.the_original_morty_mixed_ros" style="color:var(--text-2)">The original Morty mixed ROS, PyTorch, Verilog and gEDA. The Tulpa rewrite keeps that architecture, and now every piece runs and can be checked.</p>
+      <div data-t="hermisim.sense_60_feature_obs_ppo" class="pipeline" style="margin:22px 0">
         <span>sense</span><i>→</i><span>60-feature obs</span><i>→</i><span class="hl">PPO residual</span><i>→</i><span>capture-point PD</span><i>→</i><span>MGP packet</span><i>→</i><span class="hl">FPGA governor</span><i>→</i><span>motors</span>
       </div>
       <ul class="feature-list">
-        <li><div><strong>Physics-informed COM model</strong><span><code>nn::</code> plus <code>std/lipm</code>. Forecasts falls 0.3 s ahead.</span></div></li>
-        <li><div><strong>RTL torque governor</strong><span>UART, CRC, clamp, slew and watchdog: 8/8 responses bit-exact.</span></div></li>
-        <li><div><strong>Mainboard as code</strong><span>ERC, a power budget in watts, netlist and BOM.</span></div></li>
+        <li><div data-t="hermisim.physics_informed_com_model_nn"><strong>Physics-informed COM model</strong><span><code>nn::</code> plus <code>std/lipm</code>. Forecasts falls 0.3 s ahead.</span></div></li>
+        <li><div data-t="hermisim.rtl_torque_governor_uart_crc"><strong>RTL torque governor</strong><span>UART, CRC, clamp, slew and watchdog: 8/8 responses bit-exact.</span></div></li>
+        <li><div data-t="hermisim.mainboard_as_code_erc_a"><strong>Mainboard as code</strong><span>ERC, a power budget in watts, netlist and BOM.</span></div></li>
       </ul>
-      <p><a href="docs/morty.html">Explore the Morty project →</a></p>
+      <p data-t="hermisim.explore_the_morty_project"><a href="docs/morty.html">Explore the Morty project →</a></p>
     </div>
     <div>
       {{snippet:morty.out.txt|$ python -m tulpa_bridge run workspace/morty/main.rav --model models/morty.xml -- 6 hard}}
@@ -77,17 +77,17 @@
 
 <section class="section alt" id="install">
   <div class="wrap">
-    <div class="section-head reveal"><span class="kicker">Install</span><h2>Get .RAV IDE.</h2></div>
+    <div class="section-head reveal"><span data-t="hermisim.install" class="kicker">Install</span><h2 data-t="hermisim.get_rav_ide">Get .RAV IDE.</h2></div>
     <div class="grid g2">
       <div class="card reveal">
-        <h3>Windows installer</h3>
-        <p>Download <code>RAVIDE-Setup-&lt;version&gt;-x64.exe</code>. It bundles the IDE, MuJoCo and the Tulpa toolchain, installs per user without admin rights, can add <code>tulpa</code> to <code>PATH</code>, and associates <code>.rav</code>/<code>.tlp</code> files.</p>
-        <p style="margin-top:16px"><a class="btn btn-primary" href="{{hermisim.repo}}/releases" target="_blank" rel="noopener">Releases</a></p>
+        <h3 data-t="hermisim.windows_installer">Windows installer</h3>
+        <p data-t="hermisim.download_ravide_setup_lt_version">Download <code>RAVIDE-Setup-&lt;version&gt;-x64.exe</code>. It bundles the IDE, MuJoCo and the Tulpa toolchain, installs per user without admin rights, can add <code>tulpa</code> to <code>PATH</code>, and associates <code>.rav</code>/<code>.tlp</code> files.</p>
+        <p data-t="hermisim.releases" style="margin-top:16px"><a class="btn btn-primary" href="{{hermisim.repo}}/releases" target="_blank" rel="noopener">Releases</a></p>
       </div>
       <div class="card reveal">
-        <h3>From source</h3>
-        <p>Linux, macOS or Windows. Clone both repositories side by side.</p>
-        <div class="code"><div class="code-head"><span>Shell</span><button class="copy" type="button">Copy</button></div><pre><code class="hljs">git clone {{hermisim.repo}}.git rav-ide
+        <h3 data-t="hermisim.from_source">From source</h3>
+        <p data-t="hermisim.linux_macos_or_windows_clone">Linux, macOS or Windows. Clone both repositories side by side.</p>
+        <div class="code"><div class="code-head"><span data-t="hermisim.shell">Shell</span><button data-t="hermisim.copy" class="copy" type="button">Copy</button></div><pre><code class="hljs">git clone {{hermisim.repo}}.git rav-ide
 git clone {{tulpa.repo}}.git tulpa
 (cd tulpa &amp;&amp; cargo build --release)
 cd rav-ide
@@ -100,8 +100,8 @@ python main.py</code></pre></div>
 
 <section class="section">
   <div class="band reveal">
-    <h2>Run it in CI, too.</h2>
-    <p>Everything the IDE runs also runs headless: co-simulation, tests, RTL testbenches and board checks.</p>
-    <div class="cta-row"><a class="btn btn-primary" href="docs/headless.html">Headless CLI &amp; CI</a><a class="btn" href="docs/projects.html">Project configuration</a></div>
+    <h2 data-t="hermisim.run_it_in_ci_too">Run it in CI, too.</h2>
+    <p data-t="hermisim.everything_the_ide_runs_also">Everything the IDE runs also runs headless: co-simulation, tests, RTL testbenches and board checks.</p>
+    <div data-t="hermisim.headless_cli_amp_ci_project" class="cta-row"><a class="btn btn-primary" href="docs/headless.html">Headless CLI &amp; CI</a><a class="btn" href="docs/projects.html">Project configuration</a></div>
   </div>
 </section>

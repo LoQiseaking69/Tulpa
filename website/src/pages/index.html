@@ -2,21 +2,21 @@
 <section class="hero">
   <div class="wrap hero-grid">
     <div>
-      <span class="eyebrow"><span class="dot"></span>Tulpa {{tulpa.version}} · five products, one language</span>
-      <h1>Code the <span class="grad">physical world.</span></h1>
-      <p class="sub"><strong>Tulpa</strong> is a Python-flavoured, Rust-powered language for robots and hardware. Units, contracts, state machines, timing rules and safety envelopes are part of the language, and the same program runs in a REPL, against physics, or as firmware on a microcontroller. Around it: an IDE, a mobile workbench, a course and an AI assistant.</p>
-      <div class="cta-row">
+      <span data-t="index.tulpa_five_products_one_language" class="eyebrow"><span class="dot"></span>Tulpa {{tulpa.version}} · five products, one language</span>
+      <h1 data-t="index.code_the_physical_world">Code the <span class="grad">physical world.</span></h1>
+      <p data-t="index.tulpa_is_a_python_flavoured" class="sub"><strong>Tulpa</strong> is a Python-flavoured, Rust-powered language for robots and hardware. Units, contracts, state machines, timing rules and safety envelopes are part of the language, and the same program runs in a REPL, against physics, or as firmware on a microcontroller. Around it: an IDE, a mobile workbench, a course and an AI assistant.</p>
+      <div data-t="index.get_started_explore_the_ecosystem" class="cta-row">
         <a class="btn btn-primary" href="docs/quickstart.html">Get started
           <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
         <a class="btn" href="#ecosystem">Explore the ecosystem</a>
         <a class="btn" href="download.html">Downloads</a>
       </div>
-      <div class="install-line"><span class="prompt">$</span><code>cargo build --release &amp;&amp; ./target/release/tulpa</code><button class="copy" type="button">Copy</button></div>
+      <div class="install-line"><span class="prompt">$</span><code>cargo build --release &amp;&amp; ./target/release/tulpa</code><button data-t="index.copy" class="copy" type="button">Copy</button></div>
     </div>
     <div class="window reveal">
-      <div class="window-bar"><span class="lights"><i></i><i></i><i></i></span><span class="window-tab">cell.rav</span><span class="window-meta">tulpa {{tulpa.version}}</span></div>
+      <div data-t="index.cell_rav_tulpa" class="window-bar"><span class="lights"><i></i><i></i><i></i></span><span class="window-tab">cell.rav</span><span class="window-meta">tulpa {{tulpa.version}}</span></div>
       {{snippet:hero.rav}}
-      <div class="window-out"><span>$ tulpa cell.rav</span>Idle 150 deg</div>
+      <div data-t="index.tulpa_cell_rav_idle_150" class="window-out"><span>$ tulpa cell.rav</span>Idle 150 deg</div>
     </div>
   </div>
 </section>
@@ -24,31 +24,31 @@
 <section class="section tight" id="ecosystem">
   <div class="wrap">
     <div class="section-head reveal">
-      <span class="kicker">The ecosystem</span>
-      <h2>Everything you need to build with Tulpa.</h2>
-      <p>One language and runtime, delivered everywhere you work: the desktop, your phone, the browser and the microcontroller. Every product runs the real Tulpa {{tulpa.version}} toolchain, not an imitation of it.</p>
+      <span data-t="index.the_ecosystem" class="kicker">The ecosystem</span>
+      <h2 data-t="index.everything_you_need_to_build">Everything you need to build with Tulpa.</h2>
+      <p data-t="index.one_language_and_runtime_delivered">One language and runtime, delivered everywhere you work: the desktop, your phone, the browser and the microcontroller. Every product runs the real Tulpa {{tulpa.version}} toolchain, not an imitation of it.</p>
     </div>
     <div class="eco">
       <a class="eco-card wide reveal" href="tulpa.html">
-        <div class="eco-top"><img src="assets/img/tulpa-mark.png" alt=""><div><span class="role">Language &amp; toolchain</span><h3>Tulpa</h3></div></div>
-        <p>The language itself: interpreter, bytecode VM and LLVM native compiler, firmware for RP2040 and ESP32, an LSP, a VS Code extension and the <code>std/</code> library.</p>
-        <div class="eco-foot"><span class="badge v">v{{tulpa.version}}</span><span class="badge">Linux</span><span class="badge">macOS</span><span class="badge">Raspberry Pi</span><span class="badge">MCU</span></div></a>
+        <div class="eco-top"><img src="assets/img/tulpa-mark.png" alt=""><div><span data-t="index.language_amp_toolchain" class="role">Language &amp; toolchain</span><h3 data-t="index.tulpa">Tulpa</h3></div></div>
+        <p data-t="index.the_language_itself_interpreter_bytecode">The language itself: interpreter, bytecode VM and LLVM native compiler, firmware for RP2040 and ESP32, an LSP, a VS Code extension and the <code>std/</code> library.</p>
+        <div data-t="index.v_linux_macos_raspberry_pi" class="eco-foot"><span class="badge v">v{{tulpa.version}}</span><span class="badge">Linux</span><span class="badge">macOS</span><span class="badge">Raspberry Pi</span><span class="badge">MCU</span></div></a>
       <a class="eco-card wide reveal" href="hermisim.html">
-        <div class="eco-top"><img src="assets/img/ravide-mark.png" alt=""><div><span class="role">Desktop IDE &amp; simulation</span><h3>.RAV IDE</h3></div></div>
-        <p>The engineering workbench: LSP editor, MuJoCo co-simulation, live telemetry, waveform, machine and BOM viewers, proofs, firmware builds and one-click deploy.</p>
-        <div class="eco-foot"><span class="badge v">v{{hermisim.version}}</span><span class="badge">Windows installer</span><span class="badge">Linux</span><span class="badge">macOS</span></div></a>
+        <div class="eco-top"><img src="assets/img/ravide-mark.png" alt=""><div><span data-t="index.desktop_ide_amp_simulation" class="role">Desktop IDE &amp; simulation</span><h3 data-t="index.rav_ide">.RAV IDE</h3></div></div>
+        <p data-t="index.the_engineering_workbench_lsp_editor">The engineering workbench: LSP editor, MuJoCo co-simulation, live telemetry, waveform, machine and BOM viewers, proofs, firmware builds and one-click deploy.</p>
+        <div data-t="index.v_windows_installer_linux_macos" class="eco-foot"><span class="badge v">v{{hermisim.version}}</span><span class="badge">Windows installer</span><span class="badge">Linux</span><span class="badge">macOS</span></div></a>
       <a class="eco-card reveal" href="android.html">
-        <div class="eco-top"><img src="assets/img/android/home.jpg" alt=""><div><span class="role">Mobile IDE</span><h3>Tulpa Field</h3></div></div>
-        <p>The whole runtime on your phone, offline. Program the phone's sensors, run MuJoCo in 3D and use the REPL anywhere.</p>
-        <div class="eco-foot"><span class="badge v">v{{android.version}}</span><span class="badge">Android</span><span class="badge">iOS</span></div></a>
+        <div class="eco-top"><img src="assets/img/android/home.jpg" alt=""><div><span data-t="index.mobile_ide" class="role">Mobile IDE</span><h3 data-t="index.tulpa_field">Tulpa Field</h3></div></div>
+        <p data-t="index.the_whole_runtime_on_your">The whole runtime on your phone, offline. Program the phone's sensors, run MuJoCo in 3D and use the REPL anywhere.</p>
+        <div data-t="index.v_android_ios" class="eco-foot"><span class="badge v">v{{android.version}}</span><span class="badge">Android</span><span class="badge">iOS</span></div></a>
       <a class="eco-card reveal" href="tutor.html">
-        <div class="eco-top"><img src="assets/img/tutor/mark.png" alt=""><div><span class="role">Learn</span><h3>TulpaTutor</h3></div></div>
-        <p>A 60-lesson interactive course with 306 runnable snippets, checked exercises, challenges and a mastery certificate, on Tulpa compiled to WebAssembly.</p>
-        <div class="eco-foot"><span class="badge v">v{{tutor.version}}</span><span class="badge">Web</span><span class="badge">Android</span><span class="badge">iOS</span></div></a>
+        <div class="eco-top"><img src="assets/img/tutor/mark.png" alt=""><div><span data-t="index.learn" class="role">Learn</span><h3 data-t="index.tulpatutor">TulpaTutor</h3></div></div>
+        <p data-t="index.a_60_lesson_interactive_course">A 60-lesson interactive course with 306 runnable snippets, checked exercises, challenges and a mastery certificate, on Tulpa compiled to WebAssembly.</p>
+        <div data-t="index.v_web_android_ios" class="eco-foot"><span class="badge v">v{{tutor.version}}</span><span class="badge">Web</span><span class="badge">Android</span><span class="badge">iOS</span></div></a>
       <a class="eco-card reveal" href="ai.html">
-        <div class="eco-top"><img src="assets/img/ai/mark.png" alt=""><div><span class="role">AI assistant</span><h3>Tulpa AI</h3></div></div>
-        <p>The agentic platform for Tulpa developers. It writes, fixes and explains Tulpa, and checks its own work against the real compiler before it answers.</p>
-        <div class="eco-foot"><span class="badge pre">{{ai.status}}</span><span class="badge">Android</span><span class="badge">iOS</span></div></a>
+        <div class="eco-top"><img src="assets/img/ai/mark.png" alt=""><div><span data-t="index.ai_assistant" class="role">AI assistant</span><h3 data-t="index.tulpa_ai">Tulpa AI</h3></div></div>
+        <p data-t="index.the_agentic_platform_for_tulpa">The agentic platform for Tulpa developers. It writes, fixes and explains Tulpa, and checks its own work against the real compiler before it answers.</p>
+        <div data-t="index.android_ios" class="eco-foot"><span class="badge pre">{{ai.status}}</span><span class="badge">Android</span><span class="badge">iOS</span></div></a>
     </div>
   </div>
 </section>
@@ -56,10 +56,10 @@
 <section class="section tight">
   <div class="wrap">
     <div class="flow reveal">
-      <div><span class="n">01 · LEARN</span><h3>Start in TulpaTutor</h3><p>Lessons, exercises and a playground in the browser or on your phone. Nothing to install.</p></div>
-      <div><span class="n">02 · BUILD</span><h3>Write in .RAV IDE or Field</h3><p>Editor, REPL, diagnostics and Tulpa AI beside you when you get stuck.</p></div>
-      <div><span class="n">03 · SIMULATE</span><h3>Prove it before it moves</h3><p>Contracts, fuzzing, proofs and MuJoCo co-simulation on the desktop or the phone.</p></div>
-      <div><span class="n">04 · SHIP</span><h3>Native code &amp; firmware</h3><p><code>tulpa build</code> and <code>tulpa deploy</code> produce executables and flash RP2040 and ESP32 boards.</p></div>
+      <div><span data-t="index.01_learn" class="n">01 · LEARN</span><h3 data-t="index.start_in_tulpatutor">Start in TulpaTutor</h3><p data-t="index.lessons_exercises_and_a_playground">Lessons, exercises and a playground in the browser or on your phone. Nothing to install.</p></div>
+      <div><span data-t="index.02_build" class="n">02 · BUILD</span><h3 data-t="index.write_in_rav_ide_or">Write in .RAV IDE or Field</h3><p data-t="index.editor_repl_diagnostics_and_tulpa">Editor, REPL, diagnostics and Tulpa AI beside you when you get stuck.</p></div>
+      <div><span data-t="index.03_simulate" class="n">03 · SIMULATE</span><h3 data-t="index.prove_it_before_it_moves">Prove it before it moves</h3><p data-t="index.contracts_fuzzing_proofs_and_mujoco">Contracts, fuzzing, proofs and MuJoCo co-simulation on the desktop or the phone.</p></div>
+      <div><span data-t="index.04_ship" class="n">04 · SHIP</span><h3 data-t="index.native_code_amp_firmware">Native code &amp; firmware</h3><p data-t="index.tulpa_build_and_tulpa_deploy"><code>tulpa build</code> and <code>tulpa deploy</code> produce executables and flash RP2040 and ESP32 boards.</p></div>
     </div>
   </div>
 </section>
@@ -67,34 +67,34 @@
 <section class="section tight">
   <div class="wrap">
     <div class="section-head reveal">
-      <span class="kicker">Built into the language</span>
-      <h2>The rules of the physical world, as syntax.</h2>
-      <p>Other languages can control hardware, but their engineering constraints live in libraries and conventions. In Tulpa they're constructs the interpreter checks for you.</p>
+      <span data-t="index.built_into_the_language" class="kicker">Built into the language</span>
+      <h2 data-t="index.the_rules_of_the_physical">The rules of the physical world, as syntax.</h2>
+      <p data-t="index.other_languages_can_control_hardware">Other languages can control hardware, but their engineering constraints live in libraries and conventions. In Tulpa they're constructs the interpreter checks for you.</p>
     </div>
     <div class="grid g3">
       <a class="card reveal" href="docs/language-guide.html#units-of-measure">
         <div class="ico c"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M3 17 17 3l4 4L7 21zM7 13l2 2m1-5 2 2m1-5 2 2"/></svg></div>
-        <h3>Units of measure</h3><p>Quantities carry dimensions through every expression. Adding speed to distance is an error, not a silent bug.</p>
+        <h3 data-t="index.units_of_measure">Units of measure</h3><p data-t="index.quantities_carry_dimensions_through_ever">Quantities carry dimensions through every expression. Adding speed to distance is an error, not a silent bug.</p>
         <code class="syn">0.5[m/s].to("km/h")</code></a>
       <a class="card reveal" href="docs/language-guide.html#hehner-style-specifications">
         <div class="ico v"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M9 3h6l1 3h3v15H5V6h3zm0 9 2 2 4-4"/></svg></div>
-        <h3>Contracts &amp; fuzzing</h3><p>Hehner-style <code>require</code>, <code>ensure</code> and <code>invariant</code>. <code>tulpa verify</code> fuzzes them and shrinks failures.</p>
+        <h3 data-t="index.contracts_amp_fuzzing">Contracts &amp; fuzzing</h3><p data-t="index.hehner_style_require_ensure_and">Hehner-style <code>require</code>, <code>ensure</code> and <code>invariant</code>. <code>tulpa verify</code> fuzzes them and shrinks failures.</p>
         <code class="syn">ensure result' &gt;= 0[m]</code></a>
       <a class="card reveal" href="docs/language-guide.html#state-machines">
         <div class="ico"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v5H4zm10 11h6v5h-6zM7 9v4a2 2 0 0 0 2 2h5m3-6V7a2 2 0 0 0-2-2h-5"/></svg></div>
-        <h3>State machines</h3><p>States, guarded transitions, <code>enter</code>/<code>exit</code> hooks and history, with Mermaid diagrams from <code>tulpa graph</code>.</p>
+        <h3 data-t="index.state_machines">State machines</h3><p data-t="index.states_guarded_transitions_enter_exit">States, guarded transitions, <code>enter</code>/<code>exit</code> hooks and history, with Mermaid diagrams from <code>tulpa graph</code>.</p>
         <code class="syn">on gripped(m) if m &lt;= 2[kg] =&gt; Idle</code></a>
       <a class="card reveal" href="docs/language-guide.html#signals-and-reactive-rules">
         <div class="ico g"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
-        <h3>Reactive &amp; timing rules</h3><p>Edge-triggered <code>when</code> rules over signals, debouncing, and bounded-response deadlines on a virtual clock.</p>
+        <h3 data-t="index.reactive_amp_timing_rules">Reactive &amp; timing rules</h3><p data-t="index.edge_triggered_when_rules_over">Edge-triggered <code>when</code> rules over signals, debouncing, and bounded-response deadlines on a virtual clock.</p>
         <code class="syn">after t within 300[ms] ensure …</code></a>
       <a class="card reveal" href="docs/language-guide.html#safety-envelopes">
         <div class="ico r"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6zm0 6v4m0 3h.01"/></svg></div>
-        <h3>Safety envelopes</h3><p><code>always</code> monitors are checked after every device call, assignment and transition, then stop or run a handler.</p>
+        <h3 data-t="index.safety_envelopes">Safety envelopes</h3><p data-t="index.always_monitors_are_checked_after"><code>always</code> monitors are checked after every device call, assignment and transition, then stop or run a handler.</p>
         <code class="syn">always speed &lt;= 2[m/s] else { … }</code></a>
       <a class="card reveal" href="docs/device-integration.html">
         <div class="ico a"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M7 7h10v10H7zM9 1v3m6-3v3M9 20v3m6-3v3M1 9h3m-3 6h3m16-6h3m-3 6h3"/></svg></div>
-        <h3>Hardware, simulated or real</h3><p>GPIO, I2C, SPI, UART, PWM, Servo, PID, CAN and BLE. Deterministic simulation by default, Linux hardware with <code>--hw</code>.</p>
+        <h3 data-t="index.hardware_simulated_or_real">Hardware, simulated or real</h3><p data-t="index.gpio_i2c_spi_uart_pwm">GPIO, I2C, SPI, UART, PWM, Servo, PID, CAN and BLE. Deterministic simulation by default, Linux hardware with <code>--hw</code>.</p>
         <code class="syn">--record run.tape · --replay run.tape</code></a>
     </div>
   </div>
@@ -103,50 +103,50 @@
 <section class="section alt">
   <div class="wrap">
     <div class="section-head reveal">
-      <span class="kicker">See it run</span>
-      <h2>Short programs. Real output.</h2>
-      <p>Every snippet on this site was run against Tulpa {{tulpa.version}}. What you see under each one is what the toolchain printed.</p>
+      <span data-t="index.see_it_run" class="kicker">See it run</span>
+      <h2 data-t="index.short_programs_real_output">Short programs. Real output.</h2>
+      <p data-t="index.every_snippet_on_this_site">Every snippet on this site was run against Tulpa {{tulpa.version}}. What you see under each one is what the toolchain printed.</p>
     </div>
     <div class="tabs" role="tablist" aria-label="Code examples">
-      <button class="tab" role="tab" aria-selected="true" aria-controls="p-units" id="t-units">Units</button>
-      <button class="tab" role="tab" aria-selected="false" aria-controls="p-verify" id="t-verify" tabindex="-1">Contract fuzzing</button>
-      <button class="tab" role="tab" aria-selected="false" aria-controls="p-timing" id="t-timing" tabindex="-1">Timing rules</button>
-      <button class="tab" role="tab" aria-selected="false" aria-controls="p-cosim" id="t-cosim" tabindex="-1">Co-simulation</button>
+      <button data-t="index.units" class="tab" role="tab" aria-selected="true" aria-controls="p-units" id="t-units">Units</button>
+      <button data-t="index.contract_fuzzing" class="tab" role="tab" aria-selected="false" aria-controls="p-verify" id="t-verify" tabindex="-1">Contract fuzzing</button>
+      <button data-t="index.timing_rules" class="tab" role="tab" aria-selected="false" aria-controls="p-timing" id="t-timing" tabindex="-1">Timing rules</button>
+      <button data-t="index.co_simulation" class="tab" role="tab" aria-selected="false" aria-controls="p-cosim" id="t-cosim" tabindex="-1">Co-simulation</button>
     </div>
     <div class="tabpanel" role="tabpanel" id="p-units" aria-labelledby="t-units">
       <div class="showcase">
         <div>{{snippet:units.rav|units.rav}}{{snippet:units.out.txt|$ tulpa units.rav}}</div>
-        <div class="showcase-text"><span class="kicker">Dimensional analysis</span><h3>Units flow through the math</h3>
-          <p>Wheel RPM, battery runtime and energy all come out in the right units, with conversions built in. The last line shows what happens when dimensions don't agree.</p>
-          <ul><li>SI base-vector dimensions with conversions: <code>.to("rpm")</code>, <code>.in("rad")</code></li><li>Typed parameters like <code>v: [m/s]</code> are checked at call time</li><li>Unit dimensions are checked at build time for native code</li></ul>
-          <p><a href="docs/language-guide.html#units-of-measure">Units in the language guide →</a></p></div>
+        <div class="showcase-text"><span data-t="index.dimensional_analysis" class="kicker">Dimensional analysis</span><h3 data-t="index.units_flow_through_the_math">Units flow through the math</h3>
+          <p data-t="index.wheel_rpm_battery_runtime_and">Wheel RPM, battery runtime and energy all come out in the right units, with conversions built in. The last line shows what happens when dimensions don't agree.</p>
+          <ul><li data-t="index.si_base_vector_dimensions_with">SI base-vector dimensions with conversions: <code>.to("rpm")</code>, <code>.in("rad")</code></li><li data-t="index.typed_parameters_like_v_m">Typed parameters like <code>v: [m/s]</code> are checked at call time</li><li data-t="index.unit_dimensions_are_checked_at">Unit dimensions are checked at build time for native code</li></ul>
+          <p data-t="index.units_in_the_language_guide"><a href="docs/language-guide.html#units-of-measure">Units in the language guide →</a></p></div>
       </div>
     </div>
     <div class="tabpanel" role="tabpanel" id="p-verify" aria-labelledby="t-verify" hidden>
       <div class="showcase">
         <div>{{snippet:contracts.rav|contracts.rav}}{{snippet:contracts.out.txt|$ tulpa verify contracts.rav}}</div>
-        <div class="showcase-text"><span class="kicker">Contracts as test oracles</span><h3>Let the toolchain find the counterexample</h3>
-          <p><code>tulpa verify</code> generates inputs that satisfy each <code>require</code>, checks every <code>ensure</code>, and shrinks a failure to a minimal case. Here it finds the off-by-threshold bug in <code>clamp_speed</code> straight away.</p>
-          <ul><li><code>x'</code> and <code>result'</code> refer to post-state values</li><li>Struct invariants are re-checked after writes and rolled back on violation</li><li>Exit code 1 on failure, so it drops straight into CI</li></ul>
-          <p><a href="docs/language-guide.html#contract-driven-verification">Contract-driven verification →</a></p></div>
+        <div class="showcase-text"><span data-t="index.contracts_as_test_oracles" class="kicker">Contracts as test oracles</span><h3 data-t="index.let_the_toolchain_find_the">Let the toolchain find the counterexample</h3>
+          <p data-t="index.tulpa_verify_generates_inputs_that"><code>tulpa verify</code> generates inputs that satisfy each <code>require</code>, checks every <code>ensure</code>, and shrinks a failure to a minimal case. Here it finds the off-by-threshold bug in <code>clamp_speed</code> straight away.</p>
+          <ul><li data-t="index.x_and_result_refer_to"><code>x'</code> and <code>result'</code> refer to post-state values</li><li data-t="index.struct_invariants_are_re_checked">Struct invariants are re-checked after writes and rolled back on violation</li><li data-t="index.exit_code_1_on_failure">Exit code 1 on failure, so it drops straight into CI</li></ul>
+          <p data-t="index.contract_driven_verification"><a href="docs/language-guide.html#contract-driven-verification">Contract-driven verification →</a></p></div>
       </div>
     </div>
     <div class="tabpanel" role="tabpanel" id="p-timing" aria-labelledby="t-timing" hidden>
       <div class="showcase">
         <div>{{snippet:timing.rav|timing.rav}}{{snippet:timing.out.txt|$ tulpa --virtual-time timing.rav}}</div>
-        <div class="showcase-text"><span class="kicker">Time as a language construct</span><h3>Debounce and deadlines, declared</h3>
-          <p><code>when … for</code> debounces a condition, and <code>after … within … ensure</code> states a bounded-response requirement. With <code>--virtual-time</code> the clock is simulated, so timing behaviour is testable and deterministic.</p>
-          <ul><li>The press is accepted at exactly 25 ms</li><li>The door never reports open, so the 300 ms deadline handler fires</li></ul>
-          <p><a href="docs/language-guide.html#timing-rules">Timing rules →</a></p></div>
+        <div class="showcase-text"><span data-t="index.time_as_a_language_construct" class="kicker">Time as a language construct</span><h3 data-t="index.debounce_and_deadlines_declared">Debounce and deadlines, declared</h3>
+          <p data-t="index.when_for_debounces_a_condition"><code>when … for</code> debounces a condition, and <code>after … within … ensure</code> states a bounded-response requirement. With <code>--virtual-time</code> the clock is simulated, so timing behaviour is testable and deterministic.</p>
+          <ul><li data-t="index.the_press_is_accepted_at">The press is accepted at exactly 25 ms</li><li data-t="index.the_door_never_reports_open">The door never reports open, so the 300 ms deadline handler fires</li></ul>
+          <p data-t="index.timing_rules_2"><a href="docs/language-guide.html#timing-rules">Timing rules →</a></p></div>
       </div>
     </div>
     <div class="tabpanel" role="tabpanel" id="p-cosim" aria-labelledby="t-cosim" hidden>
       <div class="showcase">
         <div>{{snippet:cosim.rav|hold.rav}}{{snippet:cosim.out.txt|$ python -m tulpa_bridge run hold.rav --model pendulum.xml}}</div>
-        <div class="showcase-text"><span class="kicker">.RAV IDE × MuJoCo</span><h3>Drive physics in lock-step</h3>
-          <p>A PD controller holds a pendulum while MuJoCo integrates the dynamics. Each <code>sim.step</code> applies torque, advances five physics steps and returns an observation, so the loop is deterministic and runs faster than real time.</p>
-          <ul><li><code>tlm::plot</code> streams to the IDE's live plots</li><li>The same file runs headless in CI</li></ul>
-          <p><a href="docs/cosimulation.html">Co-simulation guide →</a></p></div>
+        <div class="showcase-text"><span data-t="index.rav_ide_mujoco" class="kicker">.RAV IDE × MuJoCo</span><h3 data-t="index.drive_physics_in_lock_step">Drive physics in lock-step</h3>
+          <p data-t="index.a_pd_controller_holds_a">A PD controller holds a pendulum while MuJoCo integrates the dynamics. Each <code>sim.step</code> applies torque, advances five physics steps and returns an observation, so the loop is deterministic and runs faster than real time.</p>
+          <ul><li data-t="index.tlm_plot_streams_to_the"><code>tlm::plot</code> streams to the IDE's live plots</li><li data-t="index.the_same_file_runs_headless">The same file runs headless in CI</li></ul>
+          <p data-t="index.co_simulation_guide"><a href="docs/cosimulation.html">Co-simulation guide →</a></p></div>
       </div>
     </div>
   </div>
@@ -155,47 +155,47 @@
 <section class="section alt">
   <div class="wrap">
     <div class="section-head reveal">
-      <span class="kicker">Execution architecture</span>
-      <h2>Prototype in a REPL. Ship native code.</h2>
-      <p>The interpreter and VM run the whole language. Hot functions move to bytecode automatically. Whole programs, including structs, drivers, state machines and monitors, compile through LLVM into executables or firmware for RP2040 and ESP32.</p>
+      <span data-t="index.execution_architecture" class="kicker">Execution architecture</span>
+      <h2 data-t="index.prototype_in_a_repl_ship">Prototype in a REPL. Ship native code.</h2>
+      <p data-t="index.the_interpreter_and_vm_run">The interpreter and VM run the whole language. Hot functions move to bytecode automatically. Whole programs, including structs, drivers, state machines and monitors, compile through LLVM into executables or firmware for RP2040 and ESP32.</p>
     </div>
     <div class="tiers reveal">
-      <div class="tier"><span class="n">TIER 1</span><h3>Tree-walking interpreter</h3><p>Runs the whole language and backs the REPL.</p>
-        <div class="bench">fib(30)<div class="bar"><i style="width:100%"></i></div><b>1.15 s</b></div></div>
-      <div class="tier"><span class="n">TIER 2 · default</span><h3>Bytecode VM</h3><p>Eligible functions compile on first call and fall back to the interpreter transparently.</p>
-        <div class="bench">fib(30)<div class="bar"><i style="width:24.3%"></i></div><b>0.28 s</b> · about 4× faster</div></div>
-      <div class="tier"><span class="n">TIER 3 · tulpa build</span><h3>LLVM native</h3><p>Programs become executables, firmware objects or shared libraries, each with a C header. Contracts and <code>always</code> monitors stay as runtime checks.</p>
-        <div class="bench">fib(30)<div class="bar"><i style="width:1.2%;min-width:4px"></i></div><b>0.005 s</b></div></div>
+      <div class="tier"><span data-t="index.tier_1" class="n">TIER 1</span><h3 data-t="index.tree_walking_interpreter">Tree-walking interpreter</h3><p data-t="index.runs_the_whole_language_and">Runs the whole language and backs the REPL.</p>
+        <div class="bench"><code translate="no" class="bench-fn">fib(30)</code><div class="bar"><i style="width:100%"></i></div><b translate="no">1.15 s</b></div></div>
+      <div class="tier"><span data-t="index.tier_2_default" class="n">TIER 2 · default</span><h3 data-t="index.bytecode_vm">Bytecode VM</h3><p data-t="index.eligible_functions_compile_on_first">Eligible functions compile on first call and fall back to the interpreter transparently.</p>
+        <div class="bench"><code translate="no" class="bench-fn">fib(30)</code><div class="bar"><i style="width:24.3%"></i></div><b translate="no">0.28 s</b> <span data-t="index.about_4x_faster">· about 4× faster</span></div></div>
+      <div class="tier"><span data-t="index.tier_3_tulpa_build" class="n">TIER 3 · tulpa build</span><h3 data-t="index.llvm_native">LLVM native</h3><p data-t="index.programs_become_executables_firmware_obj">Programs become executables, firmware objects or shared libraries, each with a C header. Contracts and <code>always</code> monitors stay as runtime checks.</p>
+        <div class="bench"><code translate="no" class="bench-fn">fib(30)</code><div class="bar"><i style="width:1.2%;min-width:4px"></i></div><b translate="no">0.005 s</b></div></div>
     </div>
-    <p class="note">Release-build benchmarks from the Tulpa README. Every test runs under both the interpreter and the VM, and native output is differential-tested against the interpreter.</p>
+    <p data-t="index.release_build_benchmarks_from_the" class="note">Release-build benchmarks from the Tulpa README. Every test runs under both the interpreter and the VM, and native output is differential-tested against the interpreter.</p>
   </div>
 </section>
 
 <section class="section alt">
   <div class="wrap">
     <div class="section-head reveal">
-      <span class="kicker">Autonomy, middleware, drivers, proof</span>
-      <h2>Plan it, connect it, simulate it, prove it.</h2>
-      <p>The layers above the control loop, and the tools to trust them before anything moves.</p>
+      <span data-t="index.autonomy_middleware_drivers_proof" class="kicker">Autonomy, middleware, drivers, proof</span>
+      <h2 data-t="index.plan_it_connect_it_simulate">Plan it, connect it, simulate it, prove it.</h2>
+      <p data-t="index.the_layers_above_the_control">The layers above the control loop, and the tools to trust them before anything moves.</p>
     </div>
     <div class="grid g3">
       <a class="card reveal" href="docs/autonomy.html">
-        <h3>Autonomy</h3><p>Behavior trees, goal planning, task decomposition and missions that execute, monitor and replan.</p>
+        <h3 data-t="index.autonomy">Autonomy</h3><p data-t="index.behavior_trees_goal_planning_task">Behavior trees, goal planning, task decomposition and missions that execute, monitor and replan.</p>
         <code class="syn">plan.Mission(planner).goal("delivered", ...)</code></a>
       <a class="card reveal" href="docs/link.html">
-        <h3>Tulpa Link middleware</h3><p>Broker-less nodes with unit-typed topics. A <code>[m]</code> subscriber cannot listen to a <code>[m/s]</code> topic.</p>
+        <h3 data-t="index.tulpa_link_middleware">Tulpa Link middleware</h3><p data-t="index.broker_less_nodes_with_unit">Broker-less nodes with unit-typed topics. A <code>[m]</code> subscriber cannot listen to a <code>[m/s]</code> topic.</p>
         <code class="syn">node.advertise("/rover/speed", "[m/s]")</code></a>
       <a class="card reveal" href="docs/safety.html">
-        <h3>Proofs</h3><p><code>tulpa prove</code> shows a contract holds for every input, or prints the counterexample.</p>
+        <h3 data-t="index.proofs">Proofs</h3><p data-t="index.tulpa_prove_shows_a_contract"><code>tulpa prove</code> shows a contract holds for every input, or prints the counterexample.</p>
         <code class="syn">proved  ensure abs(result' - current) &lt;= step</code></a>
       <a class="card reveal" href="docs/simulation.html">
-        <h3>Driver-in-the-loop simulation</h3><p>Deterministic physics feeds emulated chips, and your real drivers read them. Faults can be injected.</p>
+        <h3 data-t="index.driver_in_the_loop_simulation">Driver-in-the-loop simulation</h3><p data-t="index.deterministic_physics_feeds_emulated_chi">Deterministic physics feeds emulated chips, and your real drivers read them. Faults can be injected.</p>
         <code class="syn">emu.Mpu6050(0x68).fault("offline")</code></a>
       <a class="card reveal" href="docs/embedded.html#the-whole-language-on-a-microcontroller">
-        <h3>Deploy everything, everywhere</h3><p>New in 3.5: the whole language runs on a Pico or an ESP32, on the Tulpa VM for firmware. Dicts, closures, planners and Tulpa Link nodes included.</p>
+        <h3 data-t="index.deploy_everything_everywhere">Deploy everything, everywhere</h3><p data-t="index.new_in_3_5_the">New in 3.5: the whole language runs on a Pico or an ESP32, on the Tulpa VM for firmware. Dicts, closures, planners and Tulpa Link nodes included.</p>
         <code class="syn">tulpa build --target rp2040 app.rav</code></a>
       <a class="card reveal" href="docs/simulation.html#from-simulation-to-hardware">
-        <h3>Simulation to hardware</h3><p>One command proves, checks on the simulator, builds with the board SDK and flashes.</p>
+        <h3 data-t="index.simulation_to_hardware">Simulation to hardware</h3><p data-t="index.one_command_proves_checks_on">One command proves, checks on the simulator, builds with the board SDK and flashes.</p>
         <code class="syn">tulpa deploy --port /dev/ttyUSB0</code></a>
     </div>
   </div>
@@ -205,16 +205,16 @@
   <div class="wrap split">
     <div class="frame reveal"><img src="assets/img/screens/03_vcd.webp" alt=".RAV IDE waveform viewer" data-zoom loading="lazy"></div>
     <div class="reveal">
-      <span class="kicker">Verification, layered</span>
-      <h2>Catch it before it reaches the motor.</h2>
+      <span data-t="index.verification_layered" class="kicker">Verification, layered</span>
+      <h2 data-t="index.catch_it_before_it_reaches">Catch it before it reaches the motor.</h2>
       <ul class="feature-list">
-        <li><div><strong>Type and dimension checks</strong><span>Gradual typing that includes unit dimensions.</span></div></li>
-        <li><div><strong>Contracts, invariants and fuzzing</strong><span>Executable specifications, plus <code>tulpa verify</code>.</span></div></li>
-        <li><div><strong>Runtime safety envelopes</strong><span>Monitors that fail-stop or run a corrective handler.</span></div></li>
-        <li><div><strong>Record and replay</strong><span>Hardware sessions become regression tests without the rig.</span></div></li>
-        <li><div><strong>Cycle-accurate RTL</strong><span><code>std/rtl</code> testbenches, checked bit-exactly and viewed as waveforms.</span></div></li>
+        <li><div data-t="index.type_and_dimension_checks_gradual"><strong>Type and dimension checks</strong><span>Gradual typing that includes unit dimensions.</span></div></li>
+        <li><div data-t="index.contracts_invariants_and_fuzzing_executa"><strong>Contracts, invariants and fuzzing</strong><span>Executable specifications, plus <code>tulpa verify</code>.</span></div></li>
+        <li><div data-t="index.runtime_safety_envelopes_monitors_that"><strong>Runtime safety envelopes</strong><span>Monitors that fail-stop or run a corrective handler.</span></div></li>
+        <li><div data-t="index.record_and_replay_hardware_sessions"><strong>Record and replay</strong><span>Hardware sessions become regression tests without the rig.</span></div></li>
+        <li><div data-t="index.cycle_accurate_rtl_std_rtl"><strong>Cycle-accurate RTL</strong><span><code>std/rtl</code> testbenches, checked bit-exactly and viewed as waveforms.</span></div></li>
       </ul>
-      <p class="note">These mechanisms improve software verification. They aren't a formal proof or a safety certification. <a href="docs/roadmap.html#current-scope">Read the scope notes.</a></p>
+      <p data-t="index.these_mechanisms_improve_software_verifi" class="note">These mechanisms improve software verification. They aren't a formal proof or a safety certification. <a href="docs/roadmap.html#current-scope">Read the scope notes.</a></p>
     </div>
   </div>
 </section>
@@ -222,25 +222,25 @@
 <section class="section alt">
   <div class="wrap">
     <div class="section-head reveal">
-      <span class="kicker">Documentation</span>
-      <h2>Start anywhere.</h2>
+      <span data-t="index.documentation" class="kicker">Documentation</span>
+      <h2 data-t="index.start_anywhere">Start anywhere.</h2>
     </div>
     <div class="grid g3">
-      <a class="card reveal" href="docs/quickstart.html"><h3>Quick start</h3><p>Install Tulpa and run your first program, units and contracts included, in five minutes.</p><span class="more">Get started →</span></a>
-      <a class="card reveal" href="docs/language-guide.html"><h3>Language guide</h3><p>Syntax, types, units, structs, machines, reactive rules, timing and safety envelopes.</p><span class="more">Read the guide →</span></a>
-      <a class="card reveal" href="docs/embedded.html"><h3>Embedded &amp; drivers</h3><p>The Driver SDK, native compilation and firmware for RP2040, ESP32, Cortex-M and RISC-V.</p><span class="more">Build firmware →</span></a>
-      <a class="card reveal" href="docs/hermisim.html"><h3>.RAV IDE</h3><p>Projects, co-simulation, telemetry, proofs and the Morty humanoid.</p><span class="more">Tour the IDE →</span></a>
-      <a class="card reveal" href="docs/tutor.html"><h3>TulpaTutor</h3><p>What the course covers, how exercises are checked, and running it offline.</p><span class="more">About the course →</span></a>
-      <a class="card reveal" href="docs/ai.html"><h3>Tulpa AI</h3><p>What the assistant can do, how it checks its answers and how the model is evaluated.</p><span class="more">About Tulpa AI →</span></a>
+      <a class="card reveal" href="docs/quickstart.html"><h3 data-t="index.quick_start">Quick start</h3><p data-t="index.install_tulpa_and_run_your">Install Tulpa and run your first program, units and contracts included, in five minutes.</p><span data-t="index.get_started" class="more">Get started →</span></a>
+      <a class="card reveal" href="docs/language-guide.html"><h3 data-t="index.language_guide">Language guide</h3><p data-t="index.syntax_types_units_structs_machines">Syntax, types, units, structs, machines, reactive rules, timing and safety envelopes.</p><span data-t="index.read_the_guide" class="more">Read the guide →</span></a>
+      <a class="card reveal" href="docs/embedded.html"><h3 data-t="index.embedded_amp_drivers">Embedded &amp; drivers</h3><p data-t="index.the_driver_sdk_native_compilation">The Driver SDK, native compilation and firmware for RP2040, ESP32, Cortex-M and RISC-V.</p><span data-t="index.build_firmware" class="more">Build firmware →</span></a>
+      <a class="card reveal" href="docs/hermisim.html"><h3 data-t="index.rav_ide">.RAV IDE</h3><p data-t="index.projects_co_simulation_telemetry_proofs">Projects, co-simulation, telemetry, proofs and the Morty humanoid.</p><span data-t="index.tour_the_ide" class="more">Tour the IDE →</span></a>
+      <a class="card reveal" href="docs/tutor.html"><h3 data-t="index.tulpatutor">TulpaTutor</h3><p data-t="index.what_the_course_covers_how">What the course covers, how exercises are checked, and running it offline.</p><span data-t="index.about_the_course" class="more">About the course →</span></a>
+      <a class="card reveal" href="docs/ai.html"><h3 data-t="index.tulpa_ai">Tulpa AI</h3><p data-t="index.what_the_assistant_can_do">What the assistant can do, how it checks its answers and how the model is evaluated.</p><span data-t="index.about_tulpa_ai" class="more">About Tulpa AI →</span></a>
     </div>
   </div>
 </section>
 
 <section class="section">
   <div class="band reveal">
-    <h2>Write the controller. <span class="grad">Prove the envelope.</span> Ship.</h2>
-    <p>Install Tulpa on Linux, macOS or a Raspberry Pi, get .RAV IDE for Windows with everything bundled, or start learning in the browser right now.</p>
-    <div class="cta-row">
+    <h2 data-t="index.write_the_controller_prove_the">Write the controller. <span class="grad">Prove the envelope.</span> Ship.</h2>
+    <p data-t="index.install_tulpa_on_linux_macos">Install Tulpa on Linux, macOS or a Raspberry Pi, get .RAV IDE for Windows with everything bundled, or start learning in the browser right now.</p>
+    <div data-t="index.downloads_open_tulpatutor_tulpa_on" class="cta-row">
       <a class="btn btn-primary" href="download.html">Downloads</a>
       <a class="btn" href="{{tutor.web}}" target="_blank" rel="noopener">Open TulpaTutor</a>
       <a class="btn" href="{{tulpa.repo}}" target="_blank" rel="noopener">Tulpa on GitHub</a>

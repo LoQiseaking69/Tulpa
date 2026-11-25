@@ -6,7 +6,8 @@
   "org": "HermiTech",
   "company": {
     "name": "HermiTech",
-    "url": "https://hermi-tech-web.vercel.app"
+    "url": "https://hermi-tech-web.vercel.app",
+    "legal": "HermiTech Holdings LLC"
   },
   "tulpa": {
     "version": "3.6.0",
