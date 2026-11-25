@@ -1010,7 +1010,8 @@ impl Ledger {
     /// admissions; never expose it to devices.
     pub fn restore_challenge(&mut self, device: &str, nonce: &str) -> Result<(), String> {
         key32(device, "restore_challenge")?;
-        self.challenges.insert(device.to_string(), nonce.to_string());
+        self.challenges
+            .insert(device.to_string(), nonce.to_string());
         Ok(())
     }
 

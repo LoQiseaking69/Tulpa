@@ -94,12 +94,16 @@ pub fn cli(args: &[String]) -> Result<String, String> {
   message KIND PAYLOAD_JSON             the exact bytes that are signed
   sign KIND PAYLOAD_JSON [--key PATH]   sign with the device key, print the envelope
   verify FILE|-                         check an envelope (JSON)
+  attest NETWORK OWNER NONCE [--claims JSON] [--key PATH]
+                                        attestation answering a verifier challenge, as one line
+                                        of JSON (pipe it to `qrencode -t ansiutf8` for onboarding)
   ledger FILE                           load an exported ledger (re-verifies everything), print a summary
   payout EPOCH FILE                     payout tree for {recipient: amount} JSON: root, total, proofs
   emission EPOCH [--allocation N] [--era N]   emission for an epoch (base units) and cumulative";
     let mut key: Option<PathBuf> = None;
     let mut allocation: u64 = 500_000_000 * 1_000_000_000;
     let mut era: u64 = 104;
+    let mut claims = J::Object(Default::default());
     let mut words = vec![];
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -107,6 +111,12 @@ pub fn cli(args: &[String]) -> Result<String, String> {
             "--key" => key = it.next().map(PathBuf::from),
             "--allocation" => allocation = it.next().and_then(|v| v.parse().ok()).ok_or(USAGE)?,
             "--era" => era = it.next().and_then(|v| v.parse().ok()).ok_or(USAGE)?,
+            "--claims" => {
+                claims = it
+                    .next()
+                    .and_then(|v| serde_json::from_str(v).ok())
+                    .ok_or("--claims needs a JSON object")?
+            }
             "-h" | "--help" => return Err(USAGE.into()),
             w => words.push(w.to_string()),
         }
@@ -136,6 +146,13 @@ pub fn cli(args: &[String]) -> Result<String, String> {
         ["sign", kind, payload] => {
             let id = DeviceIdentity::load(key.as_deref(), false)?;
             Ok(canonical(&id.sign_json(kind, &parse(payload)?)?))
+        }
+        ["attest", network, owner, nonce] => {
+            key32(owner, "attest: owner")?;
+            let id = DeviceIdentity::load(key.as_deref(), true)?;
+            let p = json!({"network": network, "device": id.pubkey(), "owner": owner,
+                "nonce": nonce, "claims": claims});
+            Ok(canonical(&id.sign_json("attestation", &p)?))
         }
         ["verify", f] => {
             let o = open(&parse(&read(f)?)?)?;

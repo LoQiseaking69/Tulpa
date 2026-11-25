@@ -9,7 +9,7 @@ records:
 - the decisions that belong to the owner
 
 It's updated as each stage lands. Status words: **done** (implemented, tested, documented),
-**in progress**, **blocked** (waiting on the named dependency) and **planned**.
+**blocked** (waiting on the named dependency), **gated** (waiting on a review) and **planned**.
 
 ## 1. Audit: what Tulpa already has (3.6.0)
 
@@ -67,59 +67,67 @@ The design follows a few rules:
 - **Chain-agnostic core.** `depin::` knows nothing about Solana. A settlement adapter turns a
   closed epoch into a chain transaction, so other chains are additional adapters.
 
-## 3. Implementation checklist
+## 3. Decisions (owner, 2026-11-24)
 
-| # | Stage | Item | Status |
-|---|---|---|---|
-| 1 | Audit | Repository audit, reuse map, architecture (this document) | **done** for this repo; .RAV IDE, Tulpa Field releases, HermiTech-web pending |
-| 2 | Native DePIN | `depin::` Ed25519 identity on disk (0600) and ephemeral | **done** |
-| 2 | Native DePIN | Domain-separated signed envelopes, canonical JSON, base58 | **done** |
-| 2 | Native DePIN | Ledger: challenge-bound attestation + owner endorsement, per-owner device cap | **done** |
-| 2 | Native DePIN | Receipts: replay protection, epoch window, per-resource caps, duplicate-work flags, revocation | **done** |
-| 2 | Native DePIN | Epoch close → Merkle root, proofs, exact reward split, export/load with re-verification | **done** |
-| 2 | Native DePIN | `std/depin` wrapper and Link verifier services; `examples/depin`; tests; `docs/depin.md` | **done** |
-| 2 | Native DePIN | `tulpa depin` CLI (`id`, `verify`, `ledger inspect`) | planned |
-| 2 | Native DePIN | Hardware attestation in `claims` (TPM 2.0 quote, ATECC608 / secure element) | planned |
-| 2 | Native DePIN | Firmware VM `depin::` (Ed25519 in `runtime/dyn/crypto.c`) | planned |
-| 2 | Native DePIN | Android Keystore / iOS Secure Enclave backed device keys (Link already does this) | planned |
-| 3 | TLP on Solana | Anchor workspace: `tlp_registry`, `tlp_rewards` (root posting, proof claims), `tlp_stake` | blocked on D1 and D2 |
-| 3 | TLP on Solana | Token-2022 mint with extension-by-extension evaluation | blocked on D1 |
-| 3 | TLP on Solana | Devnet deployment, upgrade authority multisig, audit | blocked on D1 and D2 |
-| 4 | Robotics/fleet | Fleet services on Link: inventory, health, task queue, command authorization by operator capability | planned |
-| 4 | Robotics/fleet | ROS 2 bridge (Link ⇄ rclcpp/rclpy topics and services) | planned |
-| 4 | Robotics/fleet | Signed OTA through registry signatures + `tulpa deploy` | planned |
-| 5 | Backend | Verifier service (persistent ledger, HTTP + Link intake), settlement adapter, indexer | planned |
-| 6 | Desktop | Fleet, DePIN and wallet docks | blocked on D3 |
-| 7 | Mobile | Operator screens: QR provisioning, alerts, wallet endorsement | blocked on D3 |
-| 8 | Integration | Shared schemas (envelope JSON schema), CI for all components, reproducible builds | planned |
-| 9 | Docs | Per-component docs, doc coverage report (below) | in progress |
+| Area | Decision |
+|---|---|
+| Tokenomics | Fixed maximum supply of 1,000,000,000 TLP, 9 decimals, enforced on chain: the supply is minted once and the mint authority removed. Weekly epochs. Contributor rewards only against verifiable contributions, on a declining schedule (halving every 104 epochs). Provisional allocation: 50% contributors, 15% ecosystem, 15% treasury, 10% team (enforceable vesting), 5% liquidity, 5% community. These are **proposed parameters, not validated economics**: they must be modelled before the token program is finalized. |
+| Token-2022 | Extensions evaluated one by one; only metadata pointer and token metadata are allowed. |
+| Authorities | Multisig with hardware signers, timelocks and documented upgrade procedures; never a single developer's key on mainnet. |
+| Launch | Local validator → devnet (isolated keys and test tokens) → integration → adversarial testing → independent audits → economic validation → controlled mainnet. Devnet is never presented as production financial infrastructure. |
+| Apps | New products: Tauri v2 **TULPA DePIN Operations** (desktop) and Capacitor **TULPA DePIN Operator** (mobile). .RAV IDE and Tulpa Field stay the development environments. Both new apps consume the same versioned API, identity services and SDK. |
+| Repositories | Hybrid. Language-level work stays in Tulpa. Independently deployable infrastructure and commercial products go in a HermiTech repository. Tulpa stays usable with no token and no chain. |
 
-## 4. Decisions that belong to the owner
+## 4. Repository organization
 
-- **D1. Tokenomics parameters.** Total supply or uncapped, decimals, allocation (contributors,
-  treasury, team with vesting, ecosystem), emission curve per epoch, epoch length. The code
-  takes these as inputs. They aren't chosen here, and no figure in this repo is a financial
-  projection.
-- **D2. Legal and launch posture.** Whether TLP launches on mainnet, in which jurisdiction, and
-  under what classification, before any mint authority exists outside devnet.
-- **D3. Desktop and mobile shells.** The spec asks for Tauri v2 and Capacitor. Tulpa already has
-  .RAV IDE on desktop and native Tulpa Field on Android and iOS, which embed the runtime
-  directly. The options:
-  - extend those apps (no duplication, full runtime access)
-  - or build new Tauri/Capacitor operator consoles that talk to the backend, keeping Field as
-    the on-device IDE
-- **D4. Where the programs and services live.** Inside this repo (like `android/` and `ios/`)
-  or in new repositories under HermiTech.
+| Repository | Contents |
+|---|---|
+| **Tulpa** (this repo) | `crates/tulpa-depin` (the stable, chain-agnostic core crate); `depin::` and `std/depin` (identity, envelopes, ledger, settlement adapters, payout trees, emission); `std/fleet` (robot command authorization, e-stop, fail-safe); `std/ros2` (bridge); the `tulpa depin` CLI; examples, tests, docs |
+| **HermiTech DePIN infrastructure** (`hermitech-depin`, new) | `crates/tlp-math`; Anchor programs `tlp_token`, `tlp_rewards`, `tlp_vesting` with Token-2022 tests; `services/depin-api` (backend `/v1`); `services/settler`; `packages/api-client`, `packages/ops-ui`; `apps/desktop` (Tauri); `apps/mobile` (Capacitor); `tools/tokenomics`; `deploy/`; CI |
 
-## 5. Documentation coverage
+Contracts between them: the `tulpa-depin/v1` message format, the `tulpa-depin/v1/payout` leaf,
+the `tulpa-depin-ledger/1` and `tulpa-depin-settlement/1` documents, and API `/v1`. The
+infrastructure pins `tulpa-depin` by git revision, and cross-language tests check every format
+byte for byte.
 
-| Component | Docs | Status |
+## 5. Implementation checklist
+
+| Stage | Item | Status |
 |---|---|---|
-| `depin::`, `std/depin` | [`docs/depin.md`](depin.md), README docs list and roadmap, website nav | done |
-| Example | [`examples/depin`](../examples/depin/main.rav) with `expected.txt` (checked by `cargo test`) | done |
-| Architecture and checklist | this document | in progress |
-| Anchor programs, backend, fleet, apps | written with each stage | not started |
+| Audit | Reuse map and architecture | **done** |
+| SDK | `tulpa-depin` crate: identity, envelopes, ledger (admission, receipts, epochs), Merkle, payout trees, emission, rewards, export/load | **done** (unit tests, RFC 8032 vector) |
+| SDK | `depin::` / `std/depin`: Device, ledger, Link verifier services, Settlement interface (Null/File adapters), external wallet envelopes | **done** (`examples/depin`, `tests/depin.rs`) |
+| SDK | `tulpa depin` CLI: id, message, sign, verify, attest, ledger, payout, emission | **done** |
+| Robotics | `std/fleet`: signed commands, capabilities, replay and expiry protection, latched e-stop from any operator, supervision-loss fail-safe, status topic, audit log | **done** (`examples/fleet_ops`) |
+| Robotics | `std/ros2` bridge (rclpy, JSON lines) | **done** up to the boundary: protocol tested with a stand-in; needs a ROS 2 host to run against real ROS (dependency register #11) |
+| Robotics | MuJoCo | existing (`std/mujoco`); fleet programs run against simulated robots |
+| Solana | tlp-math, `tlp_token`, `tlp_rewards`, `tlp_vesting` | **done** for local testing: 5 end-to-end tests against the real Token-2022 program; SBF build and validator deployment in CI |
+| Solana | Devnet deployment, genesis rehearsal | blocked: devnet keys and RPC |
+| Solana | Independent audit; mainnet | gated (launch stages 5–7) |
+| Economics | Tokenomics model (circulating supply, contribution economics, velocity, treasury runway, three scenarios) | **done** as a model; validation needs pilot data |
+| Backend | depin-api `/v1`: signed-request auth, roles, replay protection, rate limits, hash-chained journal and snapshots, fleet relay, workloads, SSE, metrics, audit | **done** (integration tests) |
+| Backend | settler (devnet send, mainnet multisig proposals) | **done** (builds; instruction bytes tested against Anchor) |
+| Desktop | TULPA DePIN Operations (Tauri v2) | **done**: native build verified on Linux; macOS and Windows builds in CI; signing and notarization pending |
+| Mobile | TULPA DePIN Operator (Capacitor 7) | **done**: web layer built, Android and iOS projects generated with permissions; store builds and push pending |
+| Integration | Shared API, envelope formats, identities across Rust, TypeScript and Tulpa | **done** (cross-language fixtures) |
+| Hardware | TPM / secure-element attestation in `claims`; Keystore / Secure Enclave device keys | planned |
+| Firmware | `depin::` on the firmware VM (Ed25519 in `runtime/dyn`) | planned |
 
-No component is marked production-ready until its implementation, tests, integration, security
-review and documentation are verified. `depin::` today is a complete, tested core library. It
-hasn't had an external security review.
+Outstanding dependencies are kept in the infrastructure repo: `docs/dependency-register.md`.
+
+## 6. Documentation coverage
+
+| Component | Documentation | Status |
+|---|---|---|
+| `tulpa-depin`, `depin::`, `std/depin`, CLI | [depin.md](depin.md), crate docs, README docs list, roadmap, site nav | complete |
+| `std/fleet`, `std/ros2` | [fleet.md](fleet.md), libraries guide, site nav | complete |
+| Examples | `examples/depin`, `examples/fleet_ops` (output checked by `cargo test`) | complete |
+| Programs | infra `programs/README.md`, module docs, `docs/token-2022-extensions.md`, `docs/authorities.md` | complete; audit report pending |
+| Tokenomics | infra `docs/tokenomics-model.md` (generated), model script | complete as a model |
+| Backend and settler | infra `docs/api.md`, `docs/operations.md`, `services/depin-api/README.md` | complete |
+| Apps | infra `apps/desktop/README.md`, `apps/mobile/README.md` | complete; store listings pending |
+| Launch and dependencies | infra `docs/launch.md`, `docs/dependency-register.md` | complete |
+| .RAV IDE, Tulpa Field, HermiTech-web | not changed by this work; cross-links to add once the infra repo is published | outstanding |
+
+No component is production-ready yet. The software is implemented and tested, but the external
+gates (audit, economic validation, multisig, legal review) have not been passed.

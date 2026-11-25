@@ -149,6 +149,20 @@ fn cli_signs_verifies_and_builds_payouts() {
     std::fs::write(&p, format!(r#"{{"{addr}": 500}}"#)).unwrap();
     let (ok, out, e) = tulpa(&["payout", "3", p.to_str().unwrap()]);
     assert!(ok && out.contains("\"total\": 500"), "{out}{e}");
+    let owner = tulpa_depin_owner();
+    let (ok, att, e) = tulpa(&[
+        "attest",
+        "net",
+        &owner,
+        "abcd",
+        "--claims",
+        r#"{"hw":"rpi5"}"#,
+    ]);
+    assert!(ok, "{e}");
+    assert!(
+        att.contains("\"kind\":\"attestation\"") && att.contains(&addr) && att.contains("rpi5"),
+        "{att}"
+    );
     let (ok, out, _) = tulpa(&["emission", "104"]);
     assert!(ok && out.contains("\"emission\":1201923076923076"), "{out}");
     let _ = std::fs::remove_dir_all(&home);
@@ -227,4 +241,10 @@ ros.close()
         out,
         "fake\n[1.5, 2.5]\ntest\n[\"unknown type bad/msg/Type\"]\n[0.25]\n"
     );
+}
+
+fn tulpa_depin_owner() -> String {
+    tulpa::depin::DeviceIdentity::from_seed(&[9u8; 32], "owner")
+        .unwrap()
+        .pubkey()
 }

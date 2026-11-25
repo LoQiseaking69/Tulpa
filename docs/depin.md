@@ -238,6 +238,8 @@ tulpa depin id [--key PATH]                    device address (creates the key o
 tulpa depin message KIND PAYLOAD_JSON          the exact bytes that are signed
 tulpa depin sign KIND PAYLOAD_JSON [--key P]   sign with the device key
 tulpa depin verify FILE|-                      check an envelope
+tulpa depin attest NETWORK OWNER NONCE [--claims JSON] [--key P]
+                                               attestation for onboarding (QR: | qrencode -t ansiutf8)
 tulpa depin ledger FILE                        load an exported ledger (re-verified) and summarize it
 tulpa depin payout EPOCH FILE                  payout tree for {recipient: amount}
 tulpa depin emission EPOCH [--allocation N] [--era N]

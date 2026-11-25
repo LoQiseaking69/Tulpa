@@ -680,7 +680,8 @@ differential-tested against the interpreter.
 - **DePIN:** `depin::` and `std/depin`: device identity, attestation with owner endorsement,
   signed contribution receipts with replay, cap and duplicate-work protection, epoch Merkle
   roots and exact reward splits, chain-neutral settlement adapters and payout trees, the
-  `tulpa depin` CLI; `std/fleet` (signed commands, latched e-stop, supervision fail-safe) and
+  `tulpa depin` CLI (incl. `attest` for QR onboarding); the standalone `tulpa-depin` crate;
+  `std/fleet` (signed commands, latched e-stop, supervision fail-safe) and
   the `std/ros2` bridge. Next: Solana settlement programs,
   fleet services and operator apps ([plan](docs/ecosystem_plan.md)).
 
