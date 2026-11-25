@@ -64,3 +64,11 @@ cd website && npm run snippets
 - Lead with what the reader can do, then the details.
 - Keep code examples runnable, and show real output in a `text` block.
 - Use units in examples (`0.5[m/s]`, not `0.5`). It's the language's point.
+
+## Translations
+
+Translated page copy lives in `website/src/i18n/<lang>.json`, and translated docs in
+`website/src/i18n/docs/<lang>/<slug>.md`. In a translation, each code block is written as a
+`⟦CODE n⟧` marker that the build copies from the English source, and headings keep the same
+order and number as the English page. Check coverage with `python3 scripts/i18n.py` and
+`python3 scripts/docs_i18n.py check`.
