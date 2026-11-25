@@ -1,0 +1,11 @@
+[package]
+name = "tulpa-depin"
+version = "0.1.0"
+edition = "2021"
+license-file = "../../LICENSE"
+description = "Tulpa DePIN core: Ed25519 device identity, signed envelopes, verifier ledger, Merkle settlement, payout trees, emission"
+repository = "https://github.com/LoQiseaking69/Tulpa"
+
+[dependencies]
+ring = "0.17"
+serde_json = "1"

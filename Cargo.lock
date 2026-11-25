@@ -547,7 +547,16 @@ dependencies = [
  "rustls",
  "serde_json",
  "snow",
+ "tulpa-depin",
  "webpki-roots 0.26.11",
+]
+
+[[package]]
+name = "tulpa-depin"
+version = "0.1.0"
+dependencies = [
+ "ring",
+ "serde_json",
 ]
 
 [[package]]
