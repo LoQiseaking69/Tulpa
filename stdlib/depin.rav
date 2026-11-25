@@ -178,3 +178,68 @@ fn external_envelope(kind, payload, pubkey, sig) {
     if not depin::verify(e) { error(f"depin: the signature from {pubkey} does not verify") }
     e
 }
+
+# ---------------------------------------------------------------- HTTP API (HermiTech depin-api or compatible)
+#
+#   let api = depin.Api(url: "https://depin.example")
+#   let n = api.challenge(dev.pubkey())
+#   api.admit(dev.attest(n), owner_endorsement)
+#   api.submit(dev.receipt(epoch, "gpu_ms", 1200, job.id))   # {ok, leaf} or {ok: false, reason}
+#   let job = api.next_workload(dev.id)                       # signed with the device key
+#
+# Uses `curl` through proc:: (the process policy applies), so it works wherever curl does
+# (Linux, macOS, Windows 10+). Envelopes are self-authenticating; signed requests use the
+# api-request scheme documented in the backend's docs/api.md.
+
+struct Api {
+    url: str
+    curl: str = "curl"
+    timeout = 15.0
+
+    fn _req(self, method, path, body = nil, headers = {}) {
+        let args = ["-sS", "-X", method, "-H", "content-type: application/json", "-w", "\n%{http_code}",
+                    "--max-time", str(self.timeout)]
+        for k in headers.keys() { args.push("-H"); args.push(f"{k}: {headers[k]}") }
+        let input = ""
+        if body != nil { input = body; args.push("--data-binary"); args.push("@-") }
+        args.push(self.url + "/v1" + path)
+        let r = proc::run(self.curl, args, {input: input, timeout: self.timeout + 5.0})
+        if not r.ok { error(f"depin.Api: {method} {path}: {r.stderr}") }
+        let lines = r.stdout.split("\n")
+        let code = int(lines[len(lines) - 1])
+        let text = "\n".join(lines.slice(0, len(lines) - 1))
+        let data = if text == "" { nil } else { json::decode(text) }
+        if code >= 400 and code != 422 {
+            let why = if type(data) == "dict" { data.get("error", text) } else { text }
+            error(f"depin.Api: {method} {path}: HTTP {code}: {why}")
+        }
+        data
+    }
+
+    # Signs a request with `id` (a DeviceIdentity): x-tulpa-* headers over the body hash.
+    fn _signed(self, id, method, path, body = nil) {
+        let b = if body == nil { "" } else { depin::canonical(body) }
+        let ts = depin::unix_ms()
+        let nonce = depin::random_hex(16)
+        let env = id.sign("api-request", {body_sha256: depin::sha256(b), method: method, nonce: nonce,
+                                          path: "/v1" + path.split("?")[0], ts: ts})
+        self._req(method, path, if body == nil { nil } else { b },
+                  {"x-tulpa-key": id.pubkey(), "x-tulpa-ts": str(ts), "x-tulpa-nonce": nonce, "x-tulpa-sig": env.sig})
+    }
+
+    fn health(self) { self._req("GET", "/health") }
+    fn network(self) { self._req("GET", "/network") }
+    fn challenge(self, device) { self._req("POST", "/devices/challenge", depin::canonical({device: device})).nonce }
+    fn admit(self, attestation, endorsement) {
+        self._req("POST", "/devices/admit", depin::canonical({attestation: attestation, endorsement: endorsement}))
+    }
+    fn submit(self, receipt) { self._req("POST", "/receipts", depin::canonical(receipt)) }
+    fn submit_batch(self, receipts) { self._req("POST", "/receipts/batch", depin::canonical(receipts)) }
+    fn claims(self, wallet) { self._req("GET", f"/claims/{wallet}") }
+    fn next_workload(self, id) { self._signed(id, "POST", "/workloads/next") }
+    fn report_status(self, id, status) {
+        let env = id.sign("fleet-status", status)
+        self._signed(id, "POST", f"/fleet/robots/{id.pubkey()}/status", env)
+    }
+    fn commands(self, id, after = 0) { self._signed(id, "GET", f"/fleet/robots/{id.pubkey()}/commands?after={after}") }
+}

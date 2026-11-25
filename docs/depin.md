@@ -178,6 +178,20 @@ On the device side, `dev.join(node, endorse_fn)` and `dev.submit(node, receipt)`
 UDP these calls travel inside Link's Noise_XX sessions. The receipts are signed on their own
 anyway, so they verify the same way whatever carried them: Link, HTTP or a file.
 
+## HTTP API client
+
+`depin.Api(url: ...)` talks to the HermiTech `depin-api`, or any server that implements the
+same `/v1`. It uses `curl` through `proc::`, so the process policy applies.
+
+| Method | Does |
+|---|---|
+| `challenge(device)` | gets a one-use nonce for the attestation |
+| `admit(attestation, endorsement)` | asks the server to admit the device |
+| `submit(receipt)` / `submit_batch(list)` | sends receipts; returns `{ok, leaf}` or `{ok: false, reason}` |
+| `claims(wallet)` | reads a wallet's payout claims |
+| `health()` / `network()` | server status |
+| `next_workload(id)`, `report_status(id, status)`, `commands(id, after)` | requests signed with the device key (`x-tulpa-*` headers over the body hash) |
+
 ## What this module is not
 
 - It doesn't move tokens or submit transactions. Settlement is a separate component that reads
