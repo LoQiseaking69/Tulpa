@@ -83,7 +83,7 @@ The design follows a few rules:
 | Repository | Contents |
 |---|---|
 | **Tulpa** (this repo) | `crates/tulpa-depin` (the stable, chain-agnostic core crate); `depin::` and `std/depin` (identity, envelopes, ledger, settlement adapters, payout trees, emission); `std/fleet` (robot command authorization, e-stop, fail-safe); `std/ros2` (bridge); the `tulpa depin` CLI; examples, tests, docs |
-| **HermiTech DePIN infrastructure** (`hermitech-depin`, new) | `crates/tlp-math`; Anchor programs `tlp_token`, `tlp_rewards`, `tlp_vesting` with Token-2022 tests; `services/depin-api` (backend `/v1`); `services/settler`; `packages/api-client`, `packages/ops-ui`; `apps/desktop` (Tauri); `apps/mobile` (Capacitor); `tools/tokenomics`; `deploy/`; CI |
+| **HermiTech DePIN infrastructure** ([tulpa-depin-infra](https://github.com/LoQiseaking69/tulpa-depin-infra)) | `crates/tlp-math`; Anchor programs `tlp_token`, `tlp_rewards`, `tlp_vesting` with Token-2022 tests; `services/depin-api` (backend `/v1`); `services/settler`; `packages/api-client`, `packages/ops-ui`; `apps/desktop` (Tauri); `apps/mobile` (Capacitor); `tools/tokenomics`; `deploy/`; CI |
 
 Contracts between them: the `tulpa-depin/v1` message format, the `tulpa-depin/v1/payout` leaf,
 the `tulpa-depin-ledger/1` and `tulpa-depin-settlement/1` documents, and API `/v1`. The
@@ -113,7 +113,8 @@ byte for byte.
 | Hardware | TPM / secure-element attestation in `claims`; Keystore / Secure Enclave device keys | planned |
 | Firmware | `depin::` on the firmware VM (Ed25519 in `runtime/dyn`) | planned |
 
-Outstanding dependencies are kept in the infrastructure repo: `docs/dependency-register.md`.
+Outstanding dependencies are kept in the infrastructure repo: `docs/dependency-register.md`,
+with step-by-step owner instructions in `docs/owner-actions.md`.
 
 ## 6. Documentation coverage
 

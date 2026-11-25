@@ -683,7 +683,8 @@ differential-tested against the interpreter.
   `tulpa depin` CLI (incl. `attest` for QR onboarding); the standalone `tulpa-depin` crate;
   `std/fleet` (signed commands, latched e-stop, supervision fail-safe) and
   the `std/ros2` bridge. Next: Solana settlement programs,
-  fleet services and operator apps ([plan](docs/ecosystem_plan.md)).
+  fleet services and operator apps ([plan](docs/ecosystem_plan.md); infrastructure in
+  [tulpa-depin-infra](https://github.com/LoQiseaking69/tulpa-depin-infra)).
 
 ### Planned
 - CAN-FD and ISO-TP (UDS diagnostics) on top of the CAN layer.
