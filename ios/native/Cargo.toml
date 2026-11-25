@@ -28,3 +28,6 @@ panic = "unwind"
 # MUJOCO_DIR to the iOS build), giving the native std/mujoco backend and co-simulation protocol 2.
 # Not yet built for devices.
 core-mujoco = ["tulpa/mujoco"]
+
+# Standalone: built by cargo-ndk / the iOS build, not part of the root workspace.
+[workspace]
