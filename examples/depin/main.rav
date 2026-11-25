@@ -1,0 +1,73 @@
+# DePIN on Tulpa Link: two devices earn for verified compute, a verifier settles an epoch.
+#   owner     a wallet key that endorses its devices (a Phantom/Solflare wallet in production)
+#   verifier  a Link node holding the ledger; serves challenge / admit / receipt
+#   rover-1   real work: reports compute it did; one replayed and one oversized receipt are refused
+#   rover-2   a second device, plus a sybil attempt that exceeds the per-owner device limit
+import "std/link"
+import "std/depin"
+
+sim::virtual_time(true)
+link.network(latency: 2[ms], jitter: 1[ms], loss: 0.0, seed: 7)
+
+let NET = "hermi-compute"
+let owner = depin.ephemeral("aa" * 32)
+let led = depin.ledger(NET, {gpu_ms: 60000, storage_mb: 2048}, max_devices_per_owner: 2)
+
+let verifier = link.node("verifier")
+depin.serve_verifier(verifier, led)
+
+let nodes = []
+let devs = []
+for i in 1..4 {
+    nodes.push(link.node(f"rover-{i}"))
+    devs.push(depin.Device(network: NET, owner: owner.pubkey(), id: depin.ephemeral(f"0{i}" * 32),
+                           claims: {hw: "rpi5", fw: "tulpa-3.6"}, clock: false))
+}
+link.spin_for(300[ms])
+
+for i in 0..3 {
+    let dev = devs[i]
+    let r = dev.join(nodes[i], |n| depin.endorse(owner, NET, dev.pubkey(), n))
+    print(f"{nodes[i].name}: admitted={r.ok}", if r.ok { "" } else { "-> " + r.reason })
+}
+
+let n1 = nodes[0]
+let d1 = devs[0]
+let n2 = nodes[1]
+let d2 = devs[1]
+let jobs = [[n1, d1, "gpu_ms", 25000, "job-a"], [n2, d2, "gpu_ms", 15000, "job-b"],
+            [n1, d1, "storage_mb", 512, "pin-1"], [n2, d2, "gpu_ms", 50000, "job-c"]]
+for j in jobs {
+    let r = j[1].submit(j[0], j[1].receipt(0, j[2], j[3], j[4], evidence: depin::sha256(j[4])))
+    print(f"{j[0].name} {j[4]}: {r.ok}", if r.ok { "" } else { "-> " + r.reason })
+}
+
+# a captured receipt sent again is a replay
+let old = d1.receipt(0, "gpu_ms", 100, "job-d")
+print("first: ", d1.submit(n1, old).ok)
+print("replay:", d1.submit(n1, old).reason)
+# rover-2 copies rover-1's job id: refused and flagged
+print("copy:  ", d2.submit(n2, d2.receipt(0, "gpu_ms", 100, "job-a")).reason)
+
+let batch = led.close(0)
+print("epoch", batch.epoch, "receipts:", batch.count, "root:", batch.root)
+let weights = depin.score(batch.totals, {gpu_ms: 1, storage_mb: 10})
+let pay = depin.rewards(weights, 1000000)
+print("rover-1:", weights[d1.pubkey()], "->", pay[d1.pubkey()])
+print("rover-2:", weights[d2.pubkey()], "->", pay[d2.pubkey()])
+print("sum:", pay.values().sum())
+
+# anyone can check one receipt against the published root
+let p = led.proof(0, 0)
+print("proof ok:", depin.merkle_verify(p.leaf, p.proof, batch.root))
+print("flags:", led.flags().map(|f| f.flag))
+print("rejected:", led.summary().rejected)
+
+# settle through a chain-neutral adapter: rewards go to the owner wallet as one payout leaf
+let s = depin.settle(depin.NullSettlement(), led, batch, {gpu_ms: 1, storage_mb: 10}, 1000000)
+print("payout root:", s.tree.root, "total:", s.tree.total, "recipients:", s.tree.count)
+let c = s.tree.claims[owner.pubkey()]
+print("owner claim:", c.amount, "verifies:",
+      depin.merkle_verify(depin::payout_leaf(0, owner.pubkey(), c.amount), c.proof, s.tree.root))
+print("weekly emission, epoch 0 / 104 (base units):",
+      depin.emission(0, 500000000 * 1000000000), depin.emission(104, 500000000 * 1000000000))

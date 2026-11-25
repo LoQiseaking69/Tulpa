@@ -1,0 +1,245 @@
+# std/depin — device identity, attestations and verifiable contribution receipts for DePIN
+# networks, on top of the native `depin::` module.
+#
+#   import "std/depin"
+#   let dev = depin.Device(network: "hermi-compute", owner: wallet_pubkey)   # key in ~/.tulpa/depin
+#   let r = dev.receipt(epoch: 7, resource: "gpu_ms", amount: 1200, work_id: job.id)
+#
+#   let led = depin.ledger("hermi-compute", {gpu_ms: 3600000}, max_devices_per_owner: 8)
+#   led.accept(r)                 # {ok: true, leaf} or {ok: false, reason}
+#   let batch = led.close(7)      # {epoch, root, count, totals}: what a settlement program needs
+#   depin.rewards(depin.score(batch.totals, {gpu_ms: 1}), 1000000)
+#
+# Device keys are Ed25519, so `dev.pubkey()` is also a Solana address. Signed messages are
+# `tulpa-depin/v1\n<kind>\n<canonical json>` (see depin.message), which a wallet can sign with
+# signMessage and the Solana Ed25519 program can verify on chain.
+#
+# Over Tulpa Link, `depin.serve_verifier(node, ledger)` exposes admission and receipt intake as
+# services, and `depin.Device.join(node)` / `.submit(node, receipt)` use them. Telemetry and
+# control traffic stay on ordinary Link topics; only compact signed receipts reach the ledger.
+
+fn identity(path = nil, create = false) { depin::identity(path, create) }
+fn ephemeral(seed = nil) { depin::ephemeral(seed) }
+fn verify(envelope, signer = nil, kind = nil) { depin::verify(envelope, signer, kind) }
+fn open(envelope) { depin::open(envelope) }
+fn message(kind, payload) { depin::message(kind, payload) }
+fn rewards(weights, pool) { depin::rewards(weights, pool) }
+fn merkle_verify(leaf, proof, root) { depin::merkle_verify(leaf, proof, root) }
+
+# A verifier-side ledger. `resources` maps each resource name to the most one device may claim
+# per epoch (an integer in that resource's base unit).
+fn ledger(network, resources, max_devices_per_owner = 16, grace_epochs = 1, epoch = 0) {
+    depin::ledger({network: network, resources: resources,
+                   max_devices_per_owner: max_devices_per_owner,
+                   grace_epochs: grace_epochs, epoch: epoch})
+}
+fn load(state) { depin::ledger_load(state) }
+
+# Per-device weight from epoch totals: sum over resources of amount * weight[resource].
+# Resources without a weight count 0. Integer arithmetic only.
+fn score(totals, weights) {
+    let out = {}
+    for dev in totals.keys() {
+        let s = 0
+        for res in totals[dev].keys() { s += totals[dev][res] * weights.get(res, 0) }
+        out[dev] = s
+    }
+    out
+}
+
+# The owner's endorsement of a device, signed by a Tulpa identity. A browser or mobile wallet
+# produces the same envelope by signing depin.message("endorsement", payload) itself.
+fn endorse(owner_id, network, device, nonce) {
+    owner_id.sign("endorsement", {network: network, device: device,
+                                  owner: owner_id.pubkey(), nonce: nonce})
+}
+
+struct Device {
+    network: str
+    owner = nil            # owner wallet public key (base58)
+    id = nil               # DeviceIdentity; default: the key in ~/.tulpa/depin (created once)
+    claims = {}            # hardware/firmware facts included in the attestation
+    clock: bool = true     # seq from the wall clock (survives restarts); false: a plain counter
+    seq: int = 0
+
+    fn init(self) { if self.id == nil { self.id = depin::identity(nil, true) } }
+    fn pubkey(self) { self.id.pubkey() }
+
+    fn _next_seq(self) {
+        let n = self.seq + 1
+        if self.clock { let t = depin::unix_ms(); if t > n { n = t } }
+        self.seq = n
+        n
+    }
+
+    # Answer a ledger challenge.
+    fn attest(self, nonce, claims = nil) {
+        if self.owner == nil { error("depin.Device: set owner (the wallet that endorses this device)") }
+        self.id.sign("attestation", {network: self.network, device: self.pubkey(),
+                                     owner: self.owner, nonce: nonce,
+                                     claims: if claims == nil { self.claims } else { claims }})
+    }
+
+    # A signed claim that this device did `amount` units of `resource` work in `epoch`.
+    # `evidence` is an optional hash (e.g. depin::sha256 of the job output) for audits.
+    fn receipt(self, epoch, resource, amount, work_id, evidence = nil) {
+        let p = {network: self.network, device: self.pubkey(), epoch: epoch, seq: self._next_seq(),
+                 resource: resource, amount: amount, work_id: work_id}
+        if evidence != nil { p["evidence"] = evidence }
+        self.id.sign("receipt", p)
+    }
+
+    # Binds this device's Tulpa Link key (hex) to its DePIN identity, so peers that authenticate
+    # the Link session can map it to the on-chain identity.
+    fn bind_link(self, link_key_hex) {
+        self.id.sign("link-binding", {network: self.network, device: self.pubkey(), link_key: link_key_hex})
+    }
+
+    # Over Tulpa Link: get a challenge, attest, and ask the verifier to admit this device. The
+    # owner's endorsement comes from `endorse_fn(nonce)`, e.g. |n| depin.endorse(wallet, net, dev, n).
+    fn join(self, node, endorse_fn) {
+        let n = node.call(f"/depin/{self.network}/challenge", self.pubkey())
+        node.call(f"/depin/{self.network}/admit", {attestation: self.attest(n), endorsement: endorse_fn(n)})
+    }
+
+    fn submit(self, node, receipt) { node.call(f"/depin/{self.network}/receipt", receipt) }
+}
+
+# Serves /depin/<network>/{challenge, admit, receipt, summary} on a Link node.
+fn serve_verifier(node, ledger) {
+    let net = ledger.network()
+    node.serve(f"/depin/{net}/challenge", |device| ledger.challenge(device))
+    node.serve(f"/depin/{net}/admit", |req| {
+        let out = nil
+        try { out = {ok: true, device: ledger.admit(req.attestation, req.endorsement)} }
+        catch e { out = {ok: false, reason: str(e)} }
+        out
+    })
+    node.serve(f"/depin/{net}/receipt", |env| ledger.accept(env))
+    node.serve(f"/depin/{net}/summary", |_| ledger.summary())
+    ledger
+}
+
+# ---------------------------------------------------------------- settlement (chain-neutral)
+#
+# A closed epoch becomes a payout tree: one leaf per recipient wallet, binary and fixed-width
+# (see depin::payout_leaf), so any chain can verify a claim. Tulpa never needs a chain: pick a
+# Settlement adapter. FileSettlement writes the batch for an external settler (for TLP, the
+# HermiTech settlement service posts it to the Solana rewards program); NullSettlement keeps
+# everything local. Write your own by implementing the interface.
+
+interface Settlement {
+    fn name(self) -> str
+    fn submit(self, batch, tree)
+}
+
+# Emission for an epoch in base units: allocation released in halving eras (depin::emission).
+fn emission(epoch, allocation, era_epochs = 104) { depin::emission(epoch, allocation, era_epochs) }
+
+# Splits `pool` across devices by score, then sums per owner wallet and builds the payout tree.
+# Returns {batch, device_rewards, tree}.
+fn payouts(ledger, batch, weights, pool) {
+    let per_dev = depin::rewards(score(batch.totals, weights), pool)
+    let owners = {}
+    for d in per_dev.keys() {
+        let o = ledger.device(d).owner
+        owners[o] = owners.get(o, 0) + per_dev[d]
+    }
+    {batch: batch, device_rewards: per_dev, tree: depin::payout_tree(batch.epoch, owners)}
+}
+
+struct NullSettlement impl Settlement {
+    submitted = []
+    fn name(self) -> str { "none" }
+    fn submit(self, batch, tree) { self.submitted.push({epoch: batch.epoch, root: tree.root, total: tree.total}); tree.root }
+}
+
+struct FileSettlement impl Settlement {
+    dir: str
+    fn name(self) -> str { "file" }
+    fn submit(self, batch, tree) {
+        let path = f"{self.dir}/epoch-{batch.epoch}.json"
+        json::save(path, {format: "tulpa-depin-settlement/1", batch: batch, payouts: tree})
+        path
+    }
+}
+
+# Settles a closed epoch through `adapter`: computes payouts and submits them.
+fn settle(adapter: Settlement, ledger, batch, weights, pool) {
+    let p = payouts(ledger, batch, weights, pool)
+    p["receipt"] = adapter.submit(batch, p.tree)
+    p
+}
+
+# A wallet whose key lives elsewhere (browser extension, phone wallet, hardware wallet):
+# sign depin.message(kind, payload) there, then wrap the base58 signature here.
+fn external_envelope(kind, payload, pubkey, sig) {
+    let e = {v: 1, kind: kind, payload: payload, signer: pubkey, sig: sig}
+    if not depin::verify(e) { error(f"depin: the signature from {pubkey} does not verify") }
+    e
+}
+
+# ---------------------------------------------------------------- HTTP API (HermiTech depin-api or compatible)
+#
+#   let api = depin.Api(url: "https://depin.example")
+#   let n = api.challenge(dev.pubkey())
+#   api.admit(dev.attest(n), owner_endorsement)
+#   api.submit(dev.receipt(epoch, "gpu_ms", 1200, job.id))   # {ok, leaf} or {ok: false, reason}
+#   let job = api.next_workload(dev.id)                       # signed with the device key
+#
+# Uses `curl` through proc:: (the process policy applies), so it works wherever curl does
+# (Linux, macOS, Windows 10+). Envelopes are self-authenticating; signed requests use the
+# api-request scheme documented in the backend's docs/api.md.
+
+struct Api {
+    url: str
+    curl: str = "curl"
+    timeout = 15.0
+
+    fn _req(self, method, path, body = nil, headers = {}) {
+        let args = ["-sS", "-X", method, "-H", "content-type: application/json", "-w", "\n%{http_code}",
+                    "--max-time", str(self.timeout)]
+        for k in headers.keys() { args.push("-H"); args.push(f"{k}: {headers[k]}") }
+        let input = ""
+        if body != nil { input = body; args.push("--data-binary"); args.push("@-") }
+        args.push(self.url + "/v1" + path)
+        let r = proc::run(self.curl, args, {input: input, timeout: self.timeout + 5.0})
+        if not r.ok { error(f"depin.Api: {method} {path}: {r.stderr}") }
+        let lines = r.stdout.split("\n")
+        let code = int(lines[len(lines) - 1])
+        let text = "\n".join(lines.slice(0, len(lines) - 1))
+        let data = if text == "" { nil } else { json::decode(text) }
+        if code >= 400 and code != 422 {
+            let why = if type(data) == "dict" { data.get("error", text) } else { text }
+            error(f"depin.Api: {method} {path}: HTTP {code}: {why}")
+        }
+        data
+    }
+
+    # Signs a request with `id` (a DeviceIdentity): x-tulpa-* headers over the body hash.
+    fn _signed(self, id, method, path, body = nil) {
+        let b = if body == nil { "" } else { depin::canonical(body) }
+        let ts = depin::unix_ms()
+        let nonce = depin::random_hex(16)
+        let env = id.sign("api-request", {body_sha256: depin::sha256(b), method: method, nonce: nonce,
+                                          path: "/v1" + path.split("?")[0], ts: ts})
+        self._req(method, path, if body == nil { nil } else { b },
+                  {"x-tulpa-key": id.pubkey(), "x-tulpa-ts": str(ts), "x-tulpa-nonce": nonce, "x-tulpa-sig": env.sig})
+    }
+
+    fn health(self) { self._req("GET", "/health") }
+    fn network(self) { self._req("GET", "/network") }
+    fn challenge(self, device) { self._req("POST", "/devices/challenge", depin::canonical({device: device})).nonce }
+    fn admit(self, attestation, endorsement) {
+        self._req("POST", "/devices/admit", depin::canonical({attestation: attestation, endorsement: endorsement}))
+    }
+    fn submit(self, receipt) { self._req("POST", "/receipts", depin::canonical(receipt)) }
+    fn submit_batch(self, receipts) { self._req("POST", "/receipts/batch", depin::canonical(receipts)) }
+    fn claims(self, wallet) { self._req("GET", f"/claims/{wallet}") }
+    fn next_workload(self, id) { self._signed(id, "POST", "/workloads/next") }
+    fn report_status(self, id, status) {
+        let env = id.sign("fleet-status", status)
+        self._signed(id, "POST", f"/fleet/robots/{id.pubkey()}/status", env)
+    }
+    fn commands(self, id, after = 0) { self._signed(id, "GET", f"/fleet/robots/{id.pubkey()}/commands?after={after}") }
+}

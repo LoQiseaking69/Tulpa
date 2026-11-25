@@ -24,7 +24,7 @@ type Res = Result<Value, String>;
 
 pub const NAMES: &[&str] = &[
     "run", "start", "pipeline", "shell", "tulpa", "pid", "ppid", "cwd", "env", "environ", "which",
-    "platform", "native", "policy", "allowed",
+    "platform", "native", "policy", "allowed", "library",
 ];
 
 pub fn path(name: &str) -> Option<Value> {
@@ -1076,6 +1076,16 @@ const FNS: &[(&str, NativeFn)] = &[
             let _ = d.set(Value::str(k), Value::str(v));
         }
         Ok(Value::dict(d))
+    }),
+    // library(file) -> absolute path of a file shipped on the library search path (std/), or nil.
+    // Lets std/ modules start their helper scripts (e.g. std/ros2's ros2_bridge.py).
+    ("library", |_, a: Vec<Value>| {
+        let f = s_arg(a.first(), "proc::library(file)")?;
+        Ok(
+            crate::stdx_path::resolve(&format!("std/{}", f.trim_start_matches("std/")))
+                .map(|p| Value::str(p.display().to_string()))
+                .unwrap_or(Value::Nil),
+        )
     }),
     ("which", |_, a: Vec<Value>| {
         let n = s_arg(a.first(), "proc::which(name)")?;

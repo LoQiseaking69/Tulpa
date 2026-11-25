@@ -386,6 +386,7 @@ const MODULES: &[&str] = &[
     "tlm",
     "mujoco",
     "proc",
+    "depin",
 ];
 
 pub fn module_exists(m: &str) -> bool {
@@ -428,6 +429,7 @@ pub fn path(m: &str, name: &str) -> Option<Value> {
         ("tlink", _) => crate::link::path(name),
         ("mujoco", _) => crate::mujoco::path(name),
         ("proc", _) => crate::proc::path(name),
+        ("depin", _) => crate::depin::path(name),
         _ => devices::path(m, name),
     }
 }
@@ -1592,6 +1594,7 @@ pub fn module_members(m: &str) -> Vec<&'static str> {
         "cosim" => vec!["connect", "available"],
         "mujoco" => crate::mujoco::NAMES.to_vec(),
         "proc" => crate::proc::NAMES.to_vec(),
+        "depin" => crate::depin::NAMES.to_vec(),
         "tlink" => crate::link::names(),
         "math" | "std" => GLOBALS.iter().map(|(n, _)| *n).collect(),
         _ => crate::host::names(m),

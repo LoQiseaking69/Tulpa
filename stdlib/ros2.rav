@@ -1,0 +1,96 @@
+# std/ros2 — a bridge between Tulpa and ROS 2 (Humble, Jazzy, Rolling), for robots and tools
+# that already speak ROS 2. Tulpa Link stays the native middleware; this is an adapter at the
+# edge, so a Tulpa program can read ROS sensors, drive ROS controllers, and mirror topics onto
+# Link (where `always` envelopes and the fleet e-stop can watch them).
+#
+#   import "std/ros2"
+#   let ros = ros2.Bridge()                      # runs stdlib/ros2_bridge.py under rclpy
+#   ros.subscribe("/odom", "nav_msgs/msg/Odometry", |m| print(m.pose.pose.position.x))
+#   ros.publish("/cmd_vel", "geometry_msgs/msg/Twist", {linear: {x: 0.2}})
+#   every!(20[ms], { ros.spin() })
+#
+#   ros2.to_link(ros, node, "/scan", "sensor_msgs/msg/LaserScan", "/robot/scan")
+#   ros2.from_link(ros, node, "/robot/cmd_vel", "/cmd_vel", "geometry_msgs/msg/Twist")
+#
+# Needs a sourced ROS 2 environment (rclpy, rosidl_runtime_py). Messages are dicts with the ROS
+# field names; any installed type works. The bridge runs through proc::, so the process policy
+# applies. `command:` replaces the bridge process (tests use a stand-in that speaks the protocol).
+
+struct Bridge {
+    python: str = "python3"
+    command = nil              # [cmd, args] to run instead of the bundled bridge
+    node_name: str = "tulpa_bridge"
+    handlers = {}
+    replies = {}
+    errors = []
+    process = nil
+    next_id: int = 0
+    ready: bool = false
+    distro = nil
+
+    fn init(self) {
+        let cmd = self.python
+        let script = proc::library("ros2_bridge.py")
+        if script == nil { error("ros2: ros2_bridge.py is not on the library path") }
+        let args = [script]
+        if self.command != nil { cmd = self.command[0]; args = self.command[1] }
+        self.process = proc::start(cmd, args, {interactive: true, env: {TULPA_ROS2_NODE: self.node_name}})
+        let ev = self.process.recv(10.0)
+        if ev == nil { error(f"ros2: bridge did not start: {self.process.read_stderr()}") }
+        if ev.ev == "error" { error(f"ros2: {ev.error}") }
+        self.ready = true
+        self.distro = ev.get("distro")
+    }
+
+    fn subscribe(self, topic, type, handler, depth = 10) {
+        if not (topic in self.handlers) { self.handlers[topic] = [] }
+        self.handlers[topic].push(handler)
+        self.process.send({op: "subscribe", topic: topic, type: type, depth: depth})
+        self
+    }
+    fn publish(self, topic, type, msg) { self.process.send({op: "publish", topic: topic, type: type, msg: msg}) }
+
+    # Service call; waits up to `timeout` seconds for the reply.
+    fn call(self, service, type, request = {}, timeout = 5.0) {
+        self.next_id += 1
+        let id = self.next_id
+        self.process.send({op: "call", service: service, type: type, request: request, id: id})
+        let t0 = millis()
+        while not (id in self.replies) {
+            self._pump(0.05)
+            if millis() - t0 > timeout * 1000 { error(f"ros2: {service}: no reply within {timeout} s") }
+        }
+        let r = self.replies[id]
+        self.replies.remove(id)
+        r
+    }
+
+    fn _pump(self, wait) {
+        let n = 0
+        let ev = self.process.recv(wait)
+        while ev != nil {
+            if ev.ev == "msg" { for h in self.handlers.get(ev.topic, []) { h(ev.msg) } }
+            else if ev.ev == "reply" { self.replies[ev.id] = ev.response }
+            else if ev.ev == "error" { self.errors.push(ev.error) }
+            n += 1
+            ev = self.process.recv(0.0)
+        }
+        n
+    }
+
+    # Delivers every pending message to its handlers; returns how many events were handled.
+    fn spin(self, wait = 0.0) { self._pump(wait) }
+    fn close(self) { if self.process != nil { self.process.send({op: "shutdown"}); self.process.shutdown(1.0); self.process = nil } }
+}
+
+# ROS 2 topic -> Tulpa Link topic.
+fn to_link(bridge, node, ros_topic, type, link_topic) {
+    let t = node.advertise(link_topic, "any")
+    bridge.subscribe(ros_topic, type, |m| t.publish(m))
+    t
+}
+
+# Tulpa Link topic -> ROS 2 topic.
+fn from_link(bridge, node, link_topic, ros_topic, type) {
+    node.subscribe(link_topic, "any", |m, meta| bridge.publish(ros_topic, type, m))
+}

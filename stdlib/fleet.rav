@@ -1,0 +1,140 @@
+# std/fleet — the robot side of fleet operations over Tulpa Link: signed, capability-checked
+# commands, a latched emergency stop, and a fail-safe on lost supervision.
+#
+#   import "std/link"
+#   import "std/fleet"
+#   let agent = fleet.Agent(node: link.node("amr-7"), robot: "amr-7",
+#                           operators: {alice_pubkey: ["drive", "estop", "estop.clear"]},
+#                           on_estop: |why| { motors.disable() })
+#   agent.on("drive", |args| { set_speed(args.v) })
+#   every!(20[ms], { agent.tick(); link.spin_all() })   # the control loop drives the agent
+#
+#   let console = fleet.Console(node: link.node("ops"), id: alice_identity)
+#   console.command("amr-7", "drive", {v: 0.4})
+#   console.estop("amr-7", "person in aisle")
+#
+# Safety rules, in the order they apply:
+#   * The e-stop is latched. While stopped, every command except estop.clear is refused, and
+#     on_estop runs exactly once per stop. A stop request is honoured from any configured
+#     operator, whatever their capabilities; clearing needs the "estop.clear" capability.
+#   * Fail-safe: if no supervisor heartbeat arrives for `failsafe_after`, the agent stops itself
+#     (reason "supervision lost") and stays stopped until an operator clears it.
+#   * Commands are DePIN envelopes signed by an operator key (depin::), so they verify the same
+#     way over any transport. Each carries a per-operator increasing seq (replay protection) and
+#     an expiry (wall clock, ms), and needs a capability naming the command (or "*").
+#   * None of this touches a chain. Control and telemetry stay on Link; the chain only ever sees
+#     epoch summaries.
+
+import "std/depin"
+
+struct Agent {
+    node
+    robot: str
+    operators = {}             # pubkey -> list of capabilities
+    on_estop = nil             # fn(reason): put the hardware in a safe state
+    failsafe_after = 1[s]
+    status_period = 200[ms]
+    handlers = {}
+    stopped: bool = false
+    stop_reason = nil
+    last_seq = {}
+    last_heartbeat = nil
+    last_status = 0
+    status_topic = nil
+    log = []
+
+    fn init(self) {
+        let r = self.robot
+        self.status_topic = self.node.advertise(f"/fleet/{r}/status", "any")
+        self.node.serve(f"/fleet/{r}/command", |env| self.handle(env))
+        self.node.subscribe(f"/fleet/heartbeat", "any", |hb, m| { self.last_heartbeat = millis() })
+    }
+
+    fn on(self, cmd, f) { self.handlers[cmd] = f; self }
+
+    fn _audit(self, who, cmd, ok, why) {
+        self.log.push({t: millis(), operator: who, cmd: cmd, ok: ok, why: why})
+        if len(self.log) > 256 { self.log.pop(0) }
+    }
+
+    fn estop(self, reason) {
+        if not self.stopped {
+            self.stopped = true
+            self.stop_reason = reason
+            if self.on_estop != nil { self.on_estop(reason) }
+        }
+        {ok: true, stopped: true, reason: self.stop_reason}
+    }
+
+    fn _refuse(self, who, cmd, why) { self._audit(who, cmd, false, why); {ok: false, reason: why} }
+
+    # Verifies and runs one command envelope. Returns {ok, result} or {ok: false, reason}.
+    fn handle(self, env) {
+        if not depin::verify(env, nil, "command") { return self._refuse(nil, nil, "bad signature") }
+        let who = env.signer
+        let p = env.payload
+        let cmd = p.get("cmd", "")
+        if not (who in self.operators) { return self._refuse(who, cmd, "unknown operator") }
+        if p.get("robot") != self.robot { return self._refuse(who, cmd, "command is for another robot") }
+        let seq = p.get("seq", 0)
+        if seq <= self.last_seq.get(who, 0) { return self._refuse(who, cmd, "replayed command") }
+        if p.get("expires", 0) < depin::unix_ms() { return self._refuse(who, cmd, "expired command") }
+        self.last_seq[who] = seq
+        let caps = self.operators[who]
+        if cmd == "estop" {
+            self._audit(who, cmd, true, nil)
+            return self.estop(p.get("args", {}).get("reason", "operator stop"))
+        }
+        if not (cmd in caps or "*" in caps) { return self._refuse(who, cmd, f"operator lacks '{cmd}'") }
+        if cmd == "estop.clear" {
+            self.stopped = false
+            self.stop_reason = nil
+            self.last_heartbeat = millis()
+            self._audit(who, cmd, true, nil)
+            return {ok: true, stopped: false}
+        }
+        if self.stopped { return self._refuse(who, cmd, f"e-stopped: {self.stop_reason}") }
+        if not (cmd in self.handlers) { return self._refuse(who, cmd, f"no handler for '{cmd}'") }
+        let result = nil
+        let err = nil
+        try { result = self.handlers[cmd](p.get("args", {})) } catch e { err = str(e) }
+        if err != nil { return self._refuse(who, cmd, f"handler failed: {err}") }
+        self._audit(who, cmd, true, nil)
+        {ok: true, result: result}
+    }
+
+    # Call from the control loop: enforces the supervision fail-safe and publishes status.
+    fn tick(self) {
+        let now = millis()
+        if self.last_heartbeat == nil { self.last_heartbeat = now }
+        if not self.stopped and now - self.last_heartbeat > int(self.failsafe_after.in("ms")) {
+            self.estop("supervision lost")
+        }
+        if now - self.last_status >= int(self.status_period.in("ms")) {
+            self.last_status = now
+            self.status_topic.publish({robot: self.robot, stopped: self.stopped, reason: self.stop_reason, t: now})
+        }
+    }
+}
+
+struct Console {
+    node
+    id                          # the operator's DeviceIdentity (or anything with pubkey/sign)
+    ttl = 5000                  # command lifetime, ms
+    seq: int = 0
+    hb = nil
+
+    fn init(self) { self.hb = self.node.advertise("/fleet/heartbeat", "any") }
+
+    fn _next(self) { let t = depin::unix_ms(); self.seq = if t > self.seq { t } else { self.seq + 1 }; self.seq }
+
+    fn sign(self, robot, cmd, args = {}) {
+        self.id.sign("command", {robot: robot, cmd: cmd, args: args, seq: self._next(),
+                                 expires: depin::unix_ms() + self.ttl})
+    }
+    fn command(self, robot, cmd, args = {}) { self.node.call(f"/fleet/{robot}/command", self.sign(robot, cmd, args)) }
+    fn estop(self, robot, reason = "operator stop") { self.command(robot, "estop", {reason: reason}) }
+    fn clear(self, robot) { self.command(robot, "estop.clear") }
+    # Supervisors publish this regularly; robots that stop hearing it stop themselves.
+    fn heartbeat(self) { self.hb.publish({from: self.id.pubkey(), t: millis()}) }
+}

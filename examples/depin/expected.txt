@@ -1,0 +1,20 @@
+rover-1: admitted=true 
+rover-2: admitted=true 
+rover-3: admitted=false -> admit: owner has reached max_devices_per_owner
+rover-1 job-a: true 
+rover-2 job-b: true 
+rover-1 pin-1: true 
+rover-2 job-c: false -> cap: gpu_ms would exceed 60000 for epoch 0
+first:  true
+replay: replay: seq 3 <= last accepted 3
+copy:   duplicate: work_id already claimed this epoch
+epoch 0 receipts: 4 root: 5cb3fba11b6618569d5df09d0bf195c50fd8bc8830a1b94625d352c9d406ee57
+rover-1: 30220 -> 668288
+rover-2: 15000 -> 331712
+sum: 1000000
+proof ok: true
+flags: ["cap", "duplicate_work"]
+rejected: {"cap": 1, "duplicate": 1, "replay": 1}
+payout root: b4ce1c0ddd788ce996a31bd0a50f94b3672df35b02ff3260e84869dd2bc51c7b total: 1000000 recipients: 1
+owner claim: 1000000 verifies: true
+weekly emission, epoch 0 / 104 (base units): 2403846153846153 1201923076923076

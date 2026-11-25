@@ -30,3 +30,6 @@ lto = "thin"
 codegen-units = 1
 strip = true
 panic = "unwind"
+
+# Standalone: built by cargo-ndk / the iOS build, not part of the root workspace.
+[workspace]

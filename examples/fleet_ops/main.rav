@@ -1,0 +1,45 @@
+# Fleet operations over Tulpa Link: signed commands, capabilities, a latched e-stop, and a
+# fail-safe when supervision is lost. No chain anywhere in this loop.
+import "std/link"
+import "std/fleet"
+
+sim::virtual_time(true)
+link.network(latency: 2[ms], jitter: 1[ms], loss: 0.0, seed: 3)
+
+let alice = depin::ephemeral("a1" * 32)      # shift lead: drive + stop + clear
+let bob = depin::ephemeral("b2" * 32)        # observer: may only stop
+let mallory = depin::ephemeral("c3" * 32)    # not an operator
+
+let speed = 0[m/s]
+let amr = link.node("amr-7")
+let agent = fleet.Agent(node: amr, robot: "amr-7",
+                        operators: {alice.pubkey(): ["drive", "estop.clear"], bob.pubkey(): []},
+                        failsafe_after: 300[ms],
+                        on_estop: |why| { speed = 0[m/s]; print(f"[{millis()} ms] amr-7 SAFE STOP: {why}") })
+agent.on("drive", |args| { speed = args.v * 1[m/s]; f"speed {speed}" })
+
+let ops = link.node("ops")
+let a = fleet.Console(node: ops, id: alice)
+let b = fleet.Console(node: ops, id: bob)
+let m = fleet.Console(node: ops, id: mallory)
+
+fn run(ms) { for i in 0..(ms / 20) { a.heartbeat(); agent.tick(); link.spin_for(20[ms]) } }
+run(300)
+
+print("alice drive:  ", a.command("amr-7", "drive", {v: 0.5}))
+print("bob drive:    ", b.command("amr-7", "drive", {v: 2.0}).reason)
+print("mallory drive:", m.command("amr-7", "drive", {v: 2.0}).reason)
+let captured = a.sign("amr-7", "drive", {v: 1.5})
+print("first:        ", ops.call("/fleet/amr-7/command", captured).ok)
+print("replayed:     ", ops.call("/fleet/amr-7/command", captured).reason)
+
+print("bob e-stop:   ", b.estop("amr-7", "person in aisle").stopped, "speed now", speed)
+print("drive stopped:", a.command("amr-7", "drive", {v: 0.5}).reason)
+print("bob clear:    ", b.clear("amr-7").reason)
+print("alice clear:  ", a.clear("amr-7").stopped)
+
+# supervision lost: heartbeats stop, the robot stops itself and stays stopped
+a.command("amr-7", "drive", {v: 0.3})
+for i in 0..25 { agent.tick(); link.spin_for(20[ms]) }
+print("after silence: stopped =", agent.stopped, "-", agent.stop_reason, "| speed", speed)
+print("audit:", agent.log.filter(|e| not e.ok).map(|e| e.why))
