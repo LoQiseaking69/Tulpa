@@ -510,7 +510,7 @@
       "the_same_program_on_the": "البرنامج نفسه على المكتب وفي الميدان.",
       "tulpa_field_speaks_rav_ide": "تتحدث Tulpa Field بروتوكول المحاكاة المشتركة الخاص بـ .RAV IDE. البرنامج المكتوب باستخدام <code>cosim::</code> يعمل دون تعديل على نموذج MuJoCo في الهاتف، أو يقود .RAV IDE على سطح المكتب عبر Wi-Fi.",
       "rav_ide_workspaces_work_as": "<strong>مساحات عمل .RAV IDE تعمل كما هي</strong><span>يأتي النموذج من <code>ravide.json</code>، ثم من أي ملف MJCF <code>.xml</code> بجانب البرنامج.</span>",
-      "morty_on_a_phone_capture": "<strong>Morty على الهاتف</strong><span>توازن نقطة الالتقاط و PINN ووصلة منظّم FPGA وآلة السلوك، تقود روبوتًا بشريًا بـ 18 مشغلًا.</span>",
+      "morty_on_a_phone_capture": "<strong>Morty على الهاتف</strong><span>يمشي Morty Mk II باستخدام std/walker (الخطوات، والتحكم التنبؤي بـ ZMP، والحركيات العكسية للساقين)، ثم يتوازن بنقطة الالتقاط، مع PINN يتنبأ بالسقوط ووصلة منظّم FPGA، على روبوت بشري بـ 24 مشغلًا.</span>",
       "bring_your_own_robot_import": "<strong>أحضر روبوتك الخاص</strong><span>استورد أي نموذج MJCF، ثم أنشئ له مشروع محاكاة مشتركة من بطاقة النموذج.</span>",
       "read_the_co_simulation_guide": "<a href=\"docs/android-sim.html\">اقرأ دليل المحاكاة المشتركة ←</a>",
       "install": "التثبيت",

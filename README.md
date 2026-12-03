@@ -253,6 +253,7 @@ The `std/` library provides higher-level engineering functionality implemented i
 | `std/mujoco` | Typed, unit-aware robot simulation over native MuJoCo or co-simulation |
 | `std/proc` | Process supervisors, worker pools, remote execution over secure Link nodes |
 | `std/lipm` | Linear inverted pendulum: capture point and Zero Moment Point (ZMP) |
+| `std/walker` | Bipedal walking: footstep planning, ZMP preview control, swing trajectories, 6-DoF leg IK |
 | `std/topics` | ROS-style publish/subscribe messaging |
 | `std/frame` | COBS + CRC packet framing |
 | `std/plan` | Autonomy: behavior trees, GOAP, HTN, utility decisions, missions (3.4) |
@@ -393,7 +394,7 @@ on the phone, offline, on Android and on iPhone/iPad. It turns the handset into 
 - a REPL, a tappable state-machine inspector, and one-tap contract verification and tests
 - the Driver SDK: `std/driver` interfaces and the bundled drivers, plus an example that implements `Imu` on the phone's own sensors
 - planning (`std/plan`), Tulpa Link on a simulated network, and physics with emulated chips
-- 36 runnable examples, including the Morty humanoid, and an in-app guide whose code blocks run with one tap
+- 37 runnable examples, including the walking Morty Mk II humanoid, and an in-app guide whose code blocks run with one tap
 
 The signed APK and the iOS IPA are built by CI and attached together to `field-v*` releases (older
 Android-only builds are `android-v*`). The IPA installs without an Apple Developer account through
@@ -607,7 +608,7 @@ src/proc.rs        proc:: processes, pipelines, process policy
 src/depin.rs       depin:: device identity (Ed25519), signed envelopes, verifier ledger, Merkle roots, rewards
 src/embed.rs       embedding API for host apps (run, REPL sessions, cancel, editor analysis)
 src/host.rs        registry for host-provided native modules (e.g. phone:: in Tulpa Field)
-stdlib/            std/ library written in Tulpa (rtl, eda, rl, lipm, topics, frame, driver, drivers/, plan, link, world, emu, verify, mujoco, proc, depin, fleet, ros2)
+stdlib/            std/ library written in Tulpa (rtl, eda, rl, lipm, walker, topics, frame, driver, drivers/, plan, link, world, emu, verify, mujoco, proc, depin, fleet, ros2)
 src/devices/       GPIO/I2C/SPI/UART/PWM/Servo/PID/CAN/BLE; sim.rs, linux.rs, tape.rs (record/replay)
 examples/          runnable programs with expected.txt (checked by cargo test)
 tests/             Rust tests (run under both tiers), Tulpa-level tests, firmware/ QEMU scripts

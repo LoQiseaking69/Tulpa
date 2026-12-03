@@ -132,3 +132,59 @@ fn scaler_save_load_roundtrip() {
     let out = tulpa::run_captured(&src).unwrap();
     assert_eq!(out.trim(), "3.0 [3.0, 30.0]");
 }
+
+#[test]
+fn std_walker_algorithms() {
+    let out = run(r#"
+import "std/walker"
+# leg IK inverts leg FK (pelvis level, foot flat): hip at the pelvis frame's hip joint
+let hip = [0.0, 0.095, -0.1]
+let q = [0.2, -0.1, -0.6, 0.9, -0.3, 0.1]
+let ankle = walker.leg_fk(hip, q)
+let sol = walker.leg_ik(hip, 0.0, ankle, 0.0)
+let back = walker.leg_fk(hip, sol)
+print(abs(back[0] - ankle[0]) + abs(back[1] - ankle[1]) + abs(back[2] - ankle[2]) < 1e-12)
+# footsteps: half first step, full strides, a closing step
+let g = walker.Gait(step_time: 0.6, double_support: 0.15, stride: 0.12, sole_offset: 0.035)
+let feet = {left: [0.0, 0.1], right: [0.0, -0.1]}
+let st = walker.plan_steps(feet, g, 5, nil, "right", 1.0)
+print(st.map(|s| s.side[0] + str(round(s.pos[0], 3))).join(" "))
+# a turn stops turning two steps before the end
+let tr = walker.plan_steps(feet, g, 8, [0.1, 0.0, 0.3])
+print(round(degrees(tr[-1].yaw)), tr[-1].yaw == tr[-3].yaw, tr[-5].yaw < tr[-4].yaw)
+# ZMP reference: starts between the feet, moves onto the stance sole, ends between the feet
+let z = walker.zmp_reference(feet, st, g, 0.01)
+print(z[50], z[130], z[-1].map(|v| round(v, 3)))
+# preview control tracks that reference: final COM settles between the feet, ZMP error small
+let p = walker.Preview(z_c: 0.9, dt: 0.01)
+p.reset([0.0, 0.0])
+let se = 0.0
+for i in 0..len(z) {
+    p.step(z, i)
+    se += (p.zmp()[1] - z[i][1]) ** 2
+}
+print(round(p.com()[0], 2), round(p.com()[1], 3), sqrt(se / len(z)) < 0.01)
+# swing: lifts off and touches down at the ends with zero height, peaks mid-swing
+let a = walker.swing([0.0, 0.0], [0.2, 0.0], 0.0, 0.05)
+let m = walker.swing([0.0, 0.0], [0.2, 0.0], 0.5, 0.05)
+let e = walker.swing([0.0, 0.0], [0.2, 0.0], 1.0, 0.05)
+print(a, m.map(|v| round(v, 3)), e.map(|v| round(v, 6)))
+# gravity feed-forward: a bent stance knee must push (negative torque) against body weight
+print(walker.support_torques(hip, [0.0, 0.0, -0.25, 0.5, -0.25, 0.0], [0.0, 0.0, 250.0])[3] < 0)
+# the walker sequences one whole walk
+let w = walker.Walker(gait: g, z_c: 0.9, ankle_height: 0.07)
+w.start(feet, [0.0, 0.0], 4)
+let lifted = 0
+let prev = "double"
+while not w.done {
+    let r = w.update()
+    if r.support != prev and r.support != "double" { lifted += 1 }
+    prev = r.support
+}
+print(lifted, w.feet.left.map(|v| round(v, 3)), w.feet.right.map(|v| round(v, 3)))
+"#);
+    assert_eq!(
+        out,
+        "true\nr0.06 l0.18 r0.3 l0.42 r0.42\n46 true true\n[0.035, 0.0] [0.035, 0.1] [0.455, 0.0]\n0.45 0.0 true\n[0.0, 0.0, 0.0] [0.1, 0.0, 0.05] [0.2, 0.0, 0.0]\ntrue\n4 [0.3, 0.1] [0.3, -0.1]\n"
+    );
+}

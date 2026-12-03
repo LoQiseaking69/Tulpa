@@ -18,6 +18,7 @@ Tulpa comporte sept modules natifs (écrits en Rust, toujours disponibles, depui
 | `std/eda` | Tulpa | Saisie de schémas en code : ERC, budgets de puissance avec unités, export de netlist et de nomenclature |
 | `std/rl` | Tulpa | PPO, SAC, TD3, DQN, replay, boucle d’entraînement, expériences, déploiement, export ONNX, backends JAX/PyTorch ([guide](rl.md)) |
 | `std/lipm` | Tulpa | Pendule inversé linéaire, ZMP, point de capture, polygones de sustentation |
+| `std/walker` | Tulpa | Marche bipède : planification des pas, commande à prévision de ZMP, trajectoires d’oscillation, CI de jambe à 6 DDL, compensation de gravité, ajustement du pas par point de capture |
 | `std/topics` | Tulpa | Publication/abonnement typés façon ROS, construits sur les signaux |
 | `std/frame` | Tulpa | Tramage de paquets COBS + CRC-16 pour UART/BLE/sockets |
 | `std/plan` | Tulpa | Autonomie : arbres de comportement, planification GOAP, décomposition HTN, choix par utilité, missions (3.4) |
@@ -138,6 +139,7 @@ La bibliothèque fournit les briques `Divider` et `Fifo`. Le dossier `fpga/` de 
 Voir le commentaire d’en-tête de chaque fichier de `stdlib/` pour un exemple exécutable.
 - **`rl` :** `PPO(obs_dim, act_dim, hidden, lr, clip, epochs, ...)` avec `act(obs, deterministic)`, `buffer.add`, `update(last_obs)`, `save/load`.
 - **`lipm` :** `omega`, `capture_point`, `zmp`, `residual`, `step`, `support_polygon`, `margin`, `hull`.
+- **`walker` :** `plan_steps`, `adjust_step`, `dcm`, `Gait`, `zmp_reference`, `Preview` (`step`, `reset`, `set_state`, `zmp`), `swing`, `swing_yaw`, `leg_ik`, `leg_fk`, `leg_jacobian`, `support_torques`, `Walker` (`start`, `update`, `set_landing`, `dcm_ref`). Morty Mk II marche avec (`examples/morty/lib/gait.rav` dans Tulpa Field).
 - **`topics` :** `Bus.publish/subscribe/topic`, plus les constructeurs `JointState`, `Wrench`, `Imu` et `Float64MultiArray`.
 - **`frame` :** `encode(payload, type, seq)` et `Decoder.feed(bytes)`, qui se resynchronise sur le `0x00` suivant après une corruption.
 
