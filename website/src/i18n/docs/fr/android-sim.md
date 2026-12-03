@@ -32,7 +32,8 @@ Quand vous lancez un programme qui utilise `cosim::`, Tulpa Field charge son mod
 ## Exemples
 
 - **Équilibre du chariot-pendule :** un contrôleur LQR équilibre un pendule et se rétablit après une poussée.
-- **Morty — équilibre de l’humanoïde :** la pile Morty complète de .RAV IDE, avec équilibre par point de capture, modèle de CdM informé par la physique, liaison au régulateur FPGA et machine de comportement, pilotant un humanoïde à 18 actionneurs sur votre téléphone.
+- **Morty — marche bipède :** Morty Mk II, un humanoïde à 24 actionneurs, marche sur votre téléphone. La bibliothèque `std/walker` planifie les pas, anticipe le centre de masse sur la référence de ZMP, fait osciller les pieds et résout les jambes ; des servos articulaires avec compensation de gravité suivent le tout. À l’arrêt, il garde l’équilibre grâce au point de capture. Arguments d’exécution : `20` (secondes, en marchant), `20 turn` (marcher en courbe), `20 push` (rester debout et encaisser des poussées). La pile comprend aussi un prédicteur de chutes informé par la physique, la liaison au régulateur FPGA et une machine de comportement.
+- **Marche bipède, pas à pas :** les mêmes algorithmes de `std/walker` sans simulateur, avec des tracés en direct de la référence de ZMP, du CdM et du pied en oscillation.
 
 Depuis la fiche ⓘ de l’onglet Sim, **New co-sim project for this model** crée un projet avec un `ravide.json` et un contrôleur de départ qui liste les actionneurs du modèle.
 

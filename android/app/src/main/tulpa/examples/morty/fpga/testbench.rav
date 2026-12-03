@@ -13,6 +13,9 @@ import "governor"
 import "protocol"
 
 const DIV = 16
+# Watchdog limit (clocks): six command packets of silence. It has to outlast a corrupted packet
+# (which doesn't feed the watchdog) plus the next one, and it scales with MGP's packet length.
+const WD = 6 * protocol.CMD_LEN * 10 * DIV
 
 # Drive one 8N1 byte onto `line`, LSB first (task send_uart_byte in testbench.v).
 fn send_byte(sim, line, b, div) {
@@ -43,15 +46,15 @@ fn legacy_bench() {
 fn governor_bench() {
     print("── torque governor (MGP over 8N1 UART) ────────────────────────────────")
     let sim = rtl.Sim(period_ns: 10)
-    let g = governor.build(sim, DIV, 30000)
+    let g = governor.build(sim, DIV, WD)
     let mon_rx = sim.add(governor.UartRx(sim: sim, div: DIV, rx: g.tx.tx, prefix: "mon"))
     let mon = sim.add(Monitor(mon_rx))
     sim.trace("out/governor.vcd")
     let model = protocol.GovernorModel()
     nn::seed(42)
     let cases = []
-    for k in 0..4 { cases.push(range(18).map(|i| (nn::uniform() * 2 - 1) * protocol.LIMITS[i] / 100.0 * 0.6)) }
-    cases.push(range(18).map(|i| 400.0))                  # every joint far over its limit
+    for k in 0..4 { cases.push(range(protocol.N_JOINTS).map(|i| (nn::uniform() * 2 - 1) * protocol.LIMITS[i] / 100.0 * 0.6)) }
+    cases.push(range(protocol.N_JOINTS).map(|i| 400.0))                  # every joint far over its limit
     let pass = 0
     let total = 0
     for k, torques in enumerate(cases + [nil, cases[0]]) {
@@ -71,7 +74,7 @@ fn governor_bench() {
         print(f"  packet {k}: {if ok { 'match' } else { 'MISMATCH' }}  flags=[{fl}]  t={sim.time_ns() / 1000.0:.1f} us")
     }
     # watchdog: stay silent past wd_limit, then the next response must carry the trip flag
-    sim.run(31000)
+    sim.run(WD + 1000)
     assert g.core.tripped.value == 1, "watchdog did not trip"
     model.trip()
     let pkt = protocol.encode_command(99, cases[0])

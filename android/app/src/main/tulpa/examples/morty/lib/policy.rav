@@ -1,10 +1,10 @@
-# Learned residual balance policy: PPO (std/rl) over Morty's 60-feature observation,
-# producing small joint-angle offsets added on top of the model-based controller.
+# Learned residual policy: PPO (std/rl) over Morty's 80-feature observation, producing small
+# joint-angle offsets (22 body joints) added on top of the model-based controllers.
 
 import "std/rl"
 import "robot"
 
-const ACT_DIM = 16
+const ACT_DIM = robot.BODY_JOINTS
 const ACTION_SCALE = 0.08           # rad per unit action
 
 struct ResidualPolicy {

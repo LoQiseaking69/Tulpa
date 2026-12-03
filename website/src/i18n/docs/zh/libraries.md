@@ -18,6 +18,7 @@ Tulpa 有七个原生模块（用 Rust 编写，始终可用，自 3.2 起），
 | `std/eda` | Tulpa | 以代码绘制原理图：ERC、带单位的功耗预算、网表/BOM 导出 |
 | `std/rl` | Tulpa | PPO、SAC、TD3、DQN、经验回放、训练循环、实验、部署、ONNX 导出、JAX/PyTorch 后端（[指南](rl.md)） |
 | `std/lipm` | Tulpa | 线性倒立摆、ZMP、捕获点、支撑多边形 |
+| `std/walker` | Tulpa | 双足行走：落脚点规划、ZMP 预观控制、摆动轨迹、6 自由度腿部逆运动学、重力前馈、捕获点步长调整 |
 | `std/topics` | Tulpa | 基于信号构建的 ROS 风格类型化发布/订阅 |
 | `std/frame` | Tulpa | 面向 UART/BLE/套接字的 COBS + CRC-16 数据包封帧 |
 | `std/plan` | Tulpa | 自主：行为树、GOAP 规划、HTN 分解、效用选择、任务（3.4） |
@@ -138,6 +139,7 @@ Tulpa 有七个原生模块（用 Rust 编写，始终可用，自 3.2 起），
 可运行示例见 `stdlib/` 中每个文件的头部注释。
 - **`rl`：** `PPO(obs_dim, act_dim, hidden, lr, clip, epochs, ...)`，提供 `act(obs, deterministic)`、`buffer.add`、`update(last_obs)`、`save/load`。
 - **`lipm`：** `omega`、`capture_point`、`zmp`、`residual`、`step`、`support_polygon`、`margin`、`hull`。
+- **`walker`：** `plan_steps`、`adjust_step`、`dcm`、`Gait`、`zmp_reference`、`Preview` (`step`、`reset`、`set_state`、`zmp`), `swing`、`swing_yaw`、`leg_ik`、`leg_fk`、`leg_jacobian`、`support_torques`、`Walker` (`start`、`update`、`set_landing`、`dcm_ref`)。Morty Mk II 用它行走（Tulpa Field 中的 `examples/morty/lib/gait.rav`）。
 - **`topics`：** `Bus.publish/subscribe/topic`，以及 `JointState`、`Wrench`、`Imu` 和 `Float64MultiArray` 构造函数。
 - **`frame`：** `encode(payload, type, seq)` 和 `Decoder.feed(bytes)`，后者在数据损坏后会在下一个 `0x00` 处重新同步。
 

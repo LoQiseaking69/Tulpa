@@ -1,10 +1,11 @@
 # The Morty project
 
-.RAV IDE ships with **Morty**, a rewrite of the
-[Morty bipedal humanoid](https://github.com/LoQiseaking69/Morty) written entirely in Tulpa. It
-uses every 3.2 library and is the best end-to-end reference for how a full robot stack looks in
-the language. You'll find it in `workspace/morty/`, or in `Documents\RAV IDE` after a Windows
-install.
+**Morty** is a rewrite of the [Morty bipedal humanoid](https://github.com/LoQiseaking69/Morty)
+written entirely in Tulpa, and the best end-to-end reference for how a full robot stack looks in
+the language. **Morty Mk II** ships in Tulpa Field (Library ▸ *Morty — bipedal walking*): a
+24-actuator humanoid with grey armour over a black frame that walks with `std/walker`, then
+balances on the spot. .RAV IDE's `workspace/morty/` (or `Documents\RAV IDE` after a Windows
+install) still carries the first, 18-actuator balancing version until it is synced to Mk II.
 
 ![Morty balancing in the co-simulator](../assets/img/screens/02_cosim.webp)
 
@@ -13,25 +14,36 @@ install.
 `main.rav` runs the whole stack at **100 Hz**, with physics at 500 Hz:
 
 ```text
-sense → 60-feature observation → [PPO residual] → capture-point balance PD
-      → MGP packet → FPGA torque governor (clamp, slew, watchdog) → motors
+walking:  footsteps → ZMP reference → preview control → COM reference
+          swing trajectories → foot targets → 6-DoF leg IK → joint servos + gravity feed-forward
+standing: sense → capture-point balance (ankle + hip strategy) → joint servos + gravity feed-forward
+both:     [PPO residual] → MGP packet → FPGA torque governor (clamp, slew, watchdog) → motors
 ```
 
+The walking half is `std/walker`: a footstep planner (straight, sideways or turning from a
+velocity command, ending with the feet side by side), the ZMP reference those steps imply,
+Kajita's ZMP preview controller with gains from the discrete Riccati equation, cycloidal swing
+trajectories, and closed-form inverse kinematics for a hip-yaw-roll-pitch, knee,
+ankle-pitch-roll leg. The legs are stiff position servos, the gravity load is fed forward as
+−Jᵀ·f from the measured foot forces, the pelvis walks 6 cm lower than standing height so the knees
+never lock straight, and the hip-roll joints lean against measured trunk roll.
+
 Alongside it run an online physics-informed COM model that forecasts falls 0.3 s ahead, a
-ROS-style topic bus, safety envelopes and a behaviour state machine
-(`Standing` / `Bracing` / `Fallen`).
+ROS-style topic bus (`/joint_states`, `/footstep`, `/disturbance`), safety envelopes and a
+behaviour state machine (`Standing` / `Walking` / `Bracing` / `Fallen`).
 
 ## From the original to Tulpa
 
-| Original | In Tulpa (`workspace/morty/`) |
+| Original | In Tulpa (`examples/morty/` in Tulpa Field) |
 |---|---|
+| — | `lib/gait.rav`: the walking controller, built on `std/walker` (footsteps, ZMP preview, swing, leg IK) with gravity feed-forward and trunk-roll feedback. |
 | `rospinn.py` PINN, whose COM loss was the mean of its own outputs | `lib/pinn.rav`: an `nn::` model of COM dynamics trained online on simulator data plus a residual from the Linear Inverted Pendulum model (`std/lipm`). Forecasts capture-point margin 0.3 s ahead. |
-| `rospinn.py` RL "loss" `-log_prob.mean()` | `lib/policy.rav` and `train.rav`: real PPO (`std/rl`, GAE, clipped objective). The policy outputs a residual on top of the controller. |
-| — | `lib/balance.rav`: capture-point balance controller (PD + ankle/hip strategy). |
+| `rospinn.py` RL "loss" `-log_prob.mean()` | `lib/policy.rav` and `train.rav`: real PPO (`std/rl`, GAE, clipped objective) over an 80-feature observation that includes the gait phase. The policy outputs a residual on top of either controller; `train.rav … walk` trains it while walking. |
+| — | `lib/balance.rav`: capture-point balance controller (PD + ankle/hip strategy, in the robot's heading frame). |
 | ROS topics | `std/topics`: a typed publish/subscribe bus on Tulpa signals, so `when` / `always` rules can watch topics. |
-| `uart_comm.v` | `fpga/governor.rav`: a cycle-accurate RTL torque governor (`std/rtl`) with 8N1 UART RX/TX, CRC-checked packets, clamp, slew limiting and a watchdog. `fpga/testbench.rav` checks it bit-exactly against `fpga/protocol.rav` and writes a VCD. `fpga/legacy.rav` ports the original CPU, FPGA and UART modules. |
+| `uart_comm.v` | `fpga/governor.rav`: a cycle-accurate RTL torque governor (`std/rtl`) with 8N1 UART RX/TX, CRC-checked packets, clamp, slew limiting and a watchdog. MGP v2 carries 24 channels (51-byte commands). `fpga/testbench.rav` checks it bit-exactly against `fpga/protocol.rav` and writes a VCD. `fpga/legacy.rav` ports the original CPU, FPGA and UART modules. |
 | `mortymb.py` gEDA XML | `board/motherboard.rav`: the board in `std/eda`, with ERC, a power budget in watts back through the regulators, a netlist and a BOM with costs. |
-| `main.py` (iverilog + rosrun) | `main.rav`: the full pipeline above. |
+| `main.py` (iverilog + rosrun) | `main.rav`: the full pipeline above. `models/morty.xml` is generated by `scripts/morty_model.py`. |
 
 ## Run configurations
 
@@ -39,34 +51,38 @@ Open the project and pick one from the run-target box:
 
 | Configuration | What it does |
 |---|---|
-| Morty — balance demo (sim) | 20 s of balancing at real time. |
-| Morty — hard shoves (sim) | Adds pushes beyond the baseline controller's limits. |
+| Morty — walking demo (sim) | Walks forward for 20 s at real time, then stops and stands. |
+| Morty — walk a curve (sim) | Walks a left curve, straightens up and stops. |
+| Morty — push recovery (sim) | Stands in place and recovers from scripted shoves. |
+| Morty — hard shoves (sim) | Adds shoves beyond what ankles and hips alone can absorb. |
 | Morty — with learned policy | Adds the trained PPO residual. |
-| Train residual policy (PPO) | Trains as fast as possible and saves to `weights/`. |
+| Train residual policy (PPO) | Trains against shoves as fast as possible and saves to `weights/`. |
+| Train walking residual (PPO) | Trains while walking, with gentler shoves along the way. |
 | FPGA testbench (RTL → VCD) | Simulates the governor and opens the waveform. |
 | Mainboard ERC / power / BOM | Checks the board and writes netlist, BOM and JSON to `out/`. |
 | Unit tests | `tulpa test tests/morty_test.rav`. |
 
-`main.rav` takes positional arguments: seconds of simulated time, then any of `hard` (extra
-shoves), `policy` (use the trained residual) and `nogov` (bypass the FPGA governor).
+`main.rav` takes positional arguments: seconds of simulated time, then a mode (`walk`, the
+default; `turn`; or `push`) and any of `hard` (more steps when walking, extra shoves when
+pushed), `policy` (use the trained residual) and `nogov` (bypass the FPGA governor).
 
 ## Headless
 
 ```bash
-python -m tulpa_bridge run workspace/morty/main.rav --model models/morty.xml -- 6 hard
+python -m tulpa_bridge run workspace/morty/main.rav --model models/morty.xml -- 20
 ```
 
 ```text
-MORTY online: 18 actuators, 65 sensors, 54.2 kg, governor backend=sim
-t= 2.00s  push [90.0, 0.0, 0.0] N
-t= 4.50s  push [0.0, -130.0, 0.0] N
+MORTY Mk II online: 24 actuators, 87 sensors, 52.9 kg, mode=walk, governor backend=sim
+t= 0.00s  walking 28 steps
+t=19.80s  arrived: 4.18 m walked
 
-simulated 5.99 s in 1.41 s wall (4.2× real time)
-falls: 0   brace warnings: 0   worst capture-point margin: 1.2 cm
-PINN: 107 updates, data MSE 0.1105, physics MSE 0.0242
-governor link: {"packets": 600, "bad": 0, "flags": {"slew": 22}, "backend": "sim"}
-topics: /joint_states=600  /disturbance=2
-behaviour history: Standing
+simulated 19.99 s in 16.43 s wall (1.2× real time)
+walked 4.18 m in 28 steps (0.21 m/s average)   falls: 0
+PINN: 387 updates, data MSE 0.3126, physics MSE 0.0543
+governor link: {"packets": 2000, "bad": 0, "flags": {"slew": 22}, "backend": "sim"}
+topics: /joint_states=2000  /disturbance=0  /footstep=28
+behaviour history: Standing → Walking → Standing
 ```
 
 The hardware side runs without a simulator:
@@ -75,7 +91,8 @@ The hardware side runs without a simulator:
 cd workspace/morty
 tulpa fpga/testbench.rav        # governor: 8/8 responses bit-exact with the behavioural model
 tulpa board/motherboard.rav     # ERC, power budget, BOM → out/
-tulpa test tests/morty_test.rav # 8 passed, 0 failed
+tulpa test tests/morty_test.rav # 12 passed, 0 failed
 ```
 
-The outputs above are from a real run on Tulpa 3.2.0 with MuJoCo 4.0.1. Timing varies by machine.
+The walking run above is Tulpa Field's on-device co-simulator driven from the host, with MuJoCo
+4.1. Timing varies by machine.

@@ -67,7 +67,7 @@ El módulo `phone::` lee el acelerómetro, el giroscopio, el magnetómetro, la o
 
 ## Aprender
 
-La **Library** tiene 36 ejemplos ejecutables: los del propio lenguaje (incluidos la demo del SDK de controladores, la misión de autonomía, la flota de Tulpa Link y el rover simulado), 16 escritos para el teléfono (entre ellos *Your phone as an Imu*, que implementa la interfaz `Imu` de `std/driver` sobre los sensores del teléfono) y dos proyectos de cosimulación (un carro con péndulo y el humanoide Morty completo). La **Guide** tiene capítulos sobre cada parte de la app más la referencia completa del lenguaje; cada bloque de código Tulpa tiene un botón **Run**.
+La **Library** tiene 37 ejemplos ejecutables: los del propio lenguaje (incluidos la demo del SDK de controladores, la misión de autonomía, la flota de Tulpa Link y el rover simulado), 16 escritos para el teléfono (entre ellos *Your phone as an Imu*, que implementa la interfaz `Imu` de `std/driver` sobre los sensores del teléfono) y dos proyectos de cosimulación (un carro con péndulo y el humanoide Morty Mk II completo, que camina), además de un recorrido paso a paso por `std/walker`. La **Guide** tiene capítulos sobre cada parte de la app más la referencia completa del lenguaje; cada bloque de código Tulpa tiene un botón **Run**.
 
 ## Proyectos y compartir
 

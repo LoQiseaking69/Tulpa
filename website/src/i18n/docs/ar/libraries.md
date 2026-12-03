@@ -18,6 +18,7 @@
 | `std/eda` | Tulpa | رسم المخططات كشيفرة: فحص ERC، وميزانيات طاقة بالوحدات، وتصدير قوائم التوصيلات والمواد |
 | `std/rl` | Tulpa | ‏PPO و SAC و TD3 و DQN، ومخزن الإعادة، وحلقة التدريب، والتجارب، والنشر، وتصدير ONNX، وواجهات JAX/PyTorch ([الدليل](rl.md)) |
 | `std/lipm` | Tulpa | البندول المقلوب الخطي، و ZMP، ونقطة الالتقاط، ومضلعات الارتكاز |
+| `std/walker` | Tulpa | المشي على قدمين: تخطيط الخطوات، والتحكم التنبؤي بـ ZMP، ومسارات الأرجحة، والحركيات العكسية لساق بست درجات حرية، والتغذية المسبقة للجاذبية، وتعديل الخطوة بنقطة الالتقاط |
 | `std/topics` | Tulpa | نشر/اشتراك محدد الأنواع على طريقة ROS مبني على الإشارات |
 | `std/frame` | Tulpa | تأطير حزم COBS + CRC-16 لـ UART/BLE/المقابس |
 | `std/plan` | Tulpa | الاستقلالية: أشجار السلوك، وتخطيط GOAP، وتفكيك HTN، والاختيار بالمنفعة، والمهام (3.4) |
@@ -138,6 +139,7 @@
 راجع التعليق في رأس كل ملف في `stdlib/` لمثال قابل للتشغيل.
 - **`rl`:** ‏`PPO(obs_dim, act_dim, hidden, lr, clip, epochs, ...)` مع `act(obs, deterministic)` و `buffer.add` و `update(last_obs)` و `save/load`.
 - **`lipm`:** ‏`omega` و `capture_point` و `zmp` و `residual` و `step` و `support_polygon` و `margin` و `hull`.
+- **`walker`:** ‏`plan_steps` و `adjust_step` و `dcm` و `Gait` و `zmp_reference` و `Preview` (`step` و `reset` و `set_state` و `zmp`), `swing` و `swing_yaw` و `leg_ik` و `leg_fk` و `leg_jacobian` و `support_torques` و `Walker` (`start` و `update` و `set_landing` و `dcm_ref`). يمشي بها Morty Mk II (`examples/morty/lib/gait.rav` في Tulpa Field).
 - **`topics`:** ‏`Bus.publish/subscribe/topic`، إضافة إلى المُنشِئات `JointState` و `Wrench` و `Imu` و `Float64MultiArray`.
 - **`frame`:** ‏`encode(payload, type, seq)` و `Decoder.feed(bytes)`، الذي يعيد المزامنة عند `0x00` التالي بعد التلف.
 

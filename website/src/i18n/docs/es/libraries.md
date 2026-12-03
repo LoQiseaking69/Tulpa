@@ -18,6 +18,7 @@ Tulpa tiene siete módulos nativos (escritos en Rust, siempre disponibles, desde
 | `std/eda` | Tulpa | Captura de esquemas como código: ERC, presupuestos de potencia con unidades, exportación de netlist y BOM |
 | `std/rl` | Tulpa | PPO, SAC, TD3, DQN, replay, bucle de entrenamiento, experimentos, despliegue, exportación a ONNX, backends JAX/PyTorch ([guía](rl.md)) |
 | `std/lipm` | Tulpa | Péndulo invertido lineal, ZMP, punto de captura, polígonos de apoyo |
+| `std/walker` | Tulpa | Marcha bípeda: planificación de pasos, control de previsión de ZMP, trayectorias de balanceo, CI de pierna de 6 GDL, compensación de gravedad, ajuste de paso por punto de captura |
 | `std/topics` | Tulpa | Publicación/suscripción tipada al estilo ROS construida sobre señales |
 | `std/frame` | Tulpa | Entramado de paquetes COBS + CRC-16 para UART/BLE/sockets |
 | `std/plan` | Tulpa | Autonomía: árboles de comportamiento, planificación GOAP, descomposición HTN, elección por utilidad, misiones (3.4) |
@@ -138,6 +139,7 @@ La biblioteca incluye los bloques `Divider` y `Fifo`. La carpeta `fpga/` de Mort
 Consulta el comentario de cabecera de cada archivo en `stdlib/` para ver un ejemplo ejecutable.
 - **`rl`:** `PPO(obs_dim, act_dim, hidden, lr, clip, epochs, ...)` con `act(obs, deterministic)`, `buffer.add`, `update(last_obs)`, `save/load`.
 - **`lipm`:** `omega`, `capture_point`, `zmp`, `residual`, `step`, `support_polygon`, `margin`, `hull`.
+- **`walker`:** `plan_steps`, `adjust_step`, `dcm`, `Gait`, `zmp_reference`, `Preview` (`step`, `reset`, `set_state`, `zmp`), `swing`, `swing_yaw`, `leg_ik`, `leg_fk`, `leg_jacobian`, `support_torques`, `Walker` (`start`, `update`, `set_landing`, `dcm_ref`). Morty Mk II camina con ella (`examples/morty/lib/gait.rav` en Tulpa Field).
 - **`topics`:** `Bus.publish/subscribe/topic`, más los constructores `JointState`, `Wrench`, `Imu` y `Float64MultiArray`.
 - **`frame`:** `encode(payload, type, seq)` y `Decoder.feed(bytes)`, que se resincroniza en el siguiente `0x00` tras una corrupción.
 

@@ -1,28 +1,34 @@
-# Train Morty's residual balance policy with PPO against random shoves.
+# Train Morty's residual policy with PPO.
 #
-#     python -m tulpa_bridge run workspace/morty/train.rav --model models/morty.xml -- 40
+#     python -m tulpa_bridge run workspace/morty/train.rav --model models/morty.xml -- 40 [walk] [resume]
 #
-# Each episode: stand, take one random shove (60–190 N for 0.2 s, any direction, at a random
-# moment), survive up to 4 s. The policy only adds joint offsets on top of the model-based
-# controller, so it starts from a robot that already stands and learns to widen the
-# recoverable region. Weights are saved to weights/morty.*.nn after every update; then run
-# `main.rav … policy` to fly with them.
+#   push (default)  each episode: stand, take one random shove (60–190 N for 0.2 s, any
+#                   direction, at a random moment), survive up to 4 s
+#   walk            each episode: walk 8 steps with std/walker and take one gentler shove
+#                   (20–80 N) somewhere along the way; reward also pays for staying on the plan
+#
+# The policy only adds joint offsets on top of the model-based controllers, so it starts from a
+# robot that already stands (and walks) and learns to widen the recoverable region. Weights are
+# saved to weights/morty.*.nn after every update; then run `main.rav … policy` to use them.
 
 import "lib/robot"
 import "lib/balance"
+import "lib/gait"
 import "lib/policy"
 
 const DT = 0.01
 const SUBSTEPS = 5
-const EPISODE_S = 4.0
-let updates = if len(ARGS) > 0 { int(ARGS[0]) } else { 20 }
+let updates = if len(ARGS) > 0 and ARGS[0].is_digit() { int(ARGS[0]) } else { 20 }
 let resume = "resume" in ARGS
+let walking = "walk" in ARGS
+let episode_s = if walking { 7.5 } else { 4.0 }
 
 nn::seed(2026)
 let sim = cosim::connect()
 let info = sim.info()
 let body = robot.Body(info: info)
 let ctl = balance.Balance()
+let walk = gait.WalkController(body: body)
 let pol = policy.ResidualPolicy(horizon: 1024)
 if resume { try { pol.load("weights/morty"); print("resumed from weights/morty") } catch e { print("no weights to resume") } }
 
@@ -38,9 +44,11 @@ let best = -1e9
 fn new_episode() {
     o = sim.reset("stand")
     ep += 1
+    if walking { walk.start(robot.sense(body, o), 8) }
     let ang = nn::uniform() * TAU
-    let mag = 60 + nn::uniform() * 130
-    {at: 0.5 + nn::uniform() * 1.5, force: [mag * cos(ang), mag * sin(ang), 0.0], until: nil}
+    let mag = if walking { 20 + nn::uniform() * 60 } else { 60 + nn::uniform() * 130 }
+    let at = if walking { 1.5 + nn::uniform() * 4.0 } else { 0.5 + nn::uniform() * 1.5 }
+    {at: at, force: [mag * cos(ang), mag * sin(ang), 0.0], until: nil}
 }
 
 let push = new_episode()
@@ -49,13 +57,22 @@ for u in 0..updates {
         let s = robot.sense(body, o)
         if push.until == nil and s.t >= push.at { sim.apply_force("pelvis", push.force); push.until = s.t + 0.2 }
         if push.until != nil and s.t >= push.until { sim.apply_force("pelvis", [0.0, 0.0, 0.0]); push.until = 1e9 }
-        let nobs = pol.normalize(robot.observation(body, s))
+        let phase = if walking { walk.phase() } else { 0.0 }
+        let nobs = pol.normalize(robot.observation(body, s, phase))
         let step = pol.act(nobs)
-        let cmd = ctl.torques(body, s, step.residual, 0.0)
+        let cmd = nil
+        let track = 0.0
+        if walking and walk.walking() {
+            let tg = walk.targets(s)
+            cmd = walk.torques(s, tg.q, step.residual)
+            track = sqrt((s.com[0] - tg.ref.com[0]) ** 2 + (s.com[1] - tg.ref.com[1]) ** 2)
+        } else {
+            cmd = ctl.torques(body, s, step.residual, 0.0)
+        }
         o = sim.step(cmd, SUBSTEPS)
         let s2 = robot.sense(body, o)
-        let r = policy.reward(s2, cmd, step.residual)
-        let done = s2.fallen or s2.t >= EPISODE_S
+        let r = policy.reward(s2, cmd, step.residual) - 5.0 * track
+        let done = s2.fallen or s2.t >= episode_s
         pol.agent.buffer.add(nobs, step, r, s2.fallen)
         ep_return += r; ep_len += 1
         if done {
@@ -65,7 +82,8 @@ for u in 0..updates {
             push = new_episode()
         }
     }
-    let last = pol.normalize(robot.observation(body, robot.sense(body, o)), false)
+    let s_last = robot.sense(body, o)
+    let last = pol.normalize(robot.observation(body, s_last, if walking { walk.phase() } else { 0.0 }), false)
     let st = pol.agent.update(last)
     let k = min(10, len(returns))
     let avg = if k > 0 { returns[len(returns) - k..len(returns)].sum() / k } else { 0.0 }

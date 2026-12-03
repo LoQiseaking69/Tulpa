@@ -50,13 +50,18 @@ fn free_run_and_push() {
 }
 
 fn run_cosim(model: &str, dir: &str, args: &[&str]) -> String {
+    run_cosim_file(model, dir, "main.rav", args)
+}
+
+fn run_cosim_file(model: &str, dir: &str, file: &str, args: &[&str]) -> String {
     let _g = ENV.lock().unwrap_or_else(|e| e.into_inner());
     let sim = Sim::load(app().join("models").join(model).to_str().unwrap()).unwrap();
     sim.set_realtime(0.0);
     let addr = sim.serve("127.0.0.1").unwrap();
     std::env::set_var("TULPA_COSIM", &addr);
     let d = app().join("examples").join(dir);
-    let src = std::fs::read_to_string(d.join("main.rav")).unwrap();
+    let src = std::fs::read_to_string(d.join(file)).unwrap();
+    let file = file.to_string();
     let args: Vec<String> = args.iter().map(|s| s.to_string()).collect();
     let (r, text) = std::thread::Builder::new()
         .stack_size(embed::RECOMMENDED_STACK)
@@ -73,7 +78,7 @@ fn run_cosim(model: &str, dir: &str, args: &[&str]) -> String {
             };
             let prev = std::env::current_dir().unwrap();
             std::env::set_current_dir(&d).unwrap();
-            let r = embed::run(&src, "main.rav", cfg);
+            let r = embed::run(&src, &file, cfg);
             std::env::set_current_dir(prev).unwrap();
             let t = out.borrow().clone();
             (r, t)
@@ -97,12 +102,31 @@ fn cartpole_example_balances() {
     assert!(out.contains("balanced ✓"), "{out}");
 }
 
-#[test]
-fn morty_balance_demo_runs() {
-    let out = run_cosim("morty.xml", "morty", &["3"]);
+fn morty(args: &[&str]) -> String {
+    let out = run_cosim("morty.xml", "morty", args);
     let visible: Vec<&str> = out.lines().filter(|l| !l.starts_with("@@tlm")).collect();
     println!("{}", visible.join("\n"));
-    assert!(out.contains("MORTY online"), "{out}");
+    assert!(out.contains("MORTY Mk II online: 24 actuators"), "{out}");
+    out
+}
+
+/// The demo: Morty Mk II walks with std/walker, stops and stands, without falling.
+#[test]
+fn morty_walking_demo() {
+    let out = morty(&["14"]);
+    assert!(out.contains("arrived:"), "{out}");
+    assert!(out.contains("falls: 0"), "{out}");
+    let line = out.lines().find(|l| l.starts_with("walked ")).unwrap();
+    let metres: f64 = line.split(' ').nth(1).unwrap().parse().unwrap();
+    assert!(metres > 1.0, "walked only {metres} m");
+}
+
+/// The push-recovery mode still stands through the scripted shoves.
+#[test]
+fn morty_push_recovery() {
+    let out = morty(&["9", "push"]);
+    assert!(out.contains("push [90"), "{out}");
+    assert!(out.contains("falls: 0"), "{out}");
 }
 
 // ---------------------------------------------------------------- co-simulation protocol 2
@@ -267,4 +291,16 @@ fn link_identity_from_the_host() {
     let k = tulpa::link_sec::host_public_key().unwrap();
     assert_eq!(k.len(), 64);
     assert_eq!(k, tulpa::link_sec::host_public_key().unwrap());
+}
+
+/// Developer hook: `MORTY_ARGS="20 turn" cargo test --release --test sim morty_custom -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn morty_custom() {
+    let args = std::env::var("MORTY_ARGS").unwrap_or_else(|_| "20".into());
+    let v: Vec<&str> = args.split_whitespace().collect();
+    match std::env::var("MORTY_FILE") {
+        Ok(f) => println!("{}", run_cosim_file("morty.xml", "morty", &f, &v)),
+        Err(_) => drop(morty(&v)),
+    }
 }

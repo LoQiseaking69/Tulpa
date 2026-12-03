@@ -510,7 +510,7 @@
       "the_same_program_on_the": "Le même programme au bureau et sur le terrain.",
       "tulpa_field_speaks_rav_ide": "Tulpa Field parle le protocole de co-simulation de .RAV IDE. Un programme écrit avec <code>cosim::</code> tourne tel quel sur le modèle MuJoCo du téléphone, ou pilote un .RAV IDE de bureau en Wi-Fi.",
       "rav_ide_workspaces_work_as": "<strong>Les espaces de travail .RAV IDE fonctionnent tels quels</strong><span>Le modèle vient de <code>ravide.json</code>, sinon de tout MJCF <code>.xml</code> à côté du programme.</span>",
-      "morty_on_a_phone_capture": "<strong>Morty sur un téléphone</strong><span>Équilibre par point de capture, PINN, liaison au régulateur FPGA et machine de comportement, pilotant un humanoïde à 18 actionneurs.</span>",
+      "morty_on_a_phone_capture": "<strong>Morty sur un téléphone</strong><span>Morty Mk II marche avec std/walker (pas, commande à prévision de ZMP, CI des jambes), puis garde l’équilibre par point de capture, avec un PINN qui prévoit les chutes et la liaison au régulateur FPGA, sur un humanoïde à 24 actionneurs.</span>",
       "bring_your_own_robot_import": "<strong>Apportez votre robot</strong><span>Importez n’importe quel modèle MJCF, puis créez-lui un projet de co-simulation depuis la fiche du modèle.</span>",
       "read_the_co_simulation_guide": "<a href=\"docs/android-sim.html\">Lire le guide de co-simulation →</a>",
       "install": "Installer",

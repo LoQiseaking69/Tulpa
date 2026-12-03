@@ -67,7 +67,7 @@ Le module `phone::` lit l’accéléromètre, le gyroscope, le magnétomètre, l
 
 ## Apprendre
 
-La **Library** contient 36 exemples exécutables : ceux du langage (dont la démo du SDK des pilotes, la mission d’autonomie, la flotte Tulpa Link et le rover simulé), 16 écrits pour le téléphone (dont *Your phone as an Imu*, qui implémente l’interface `Imu` de `std/driver` sur les capteurs du téléphone), et deux projets de co-simulation (un chariot-pendule et l’humanoïde Morty complet). Le **Guide** contient des chapitres sur chaque partie de l’app ainsi que la référence complète du langage ; chaque bloc de code Tulpa y a un bouton **Run**.
+La **Library** contient 37 exemples exécutables : ceux du langage (dont la démo du SDK des pilotes, la mission d’autonomie, la flotte Tulpa Link et le rover simulé), 16 écrits pour le téléphone (dont *Your phone as an Imu*, qui implémente l’interface `Imu` de `std/driver` sur les capteurs du téléphone), et deux projets de co-simulation (un chariot-pendule et l’humanoïde Morty Mk II complet, qui marche), plus une visite pas à pas de `std/walker`. Le **Guide** contient des chapitres sur chaque partie de l’app ainsi que la référence complète du langage ; chaque bloc de code Tulpa y a un bouton **Run**.
 
 ## Projets et partage
 
