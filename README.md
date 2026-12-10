@@ -187,6 +187,15 @@ target:
 
 See [Native and embedded targets](docs/embedded.md).
 
+**Operating-system kernels.** `tulpa build --target x86_64-kernel kernel.rav -o kernel.o`
+compiles a whole program for a CPU with nothing underneath it: no C library, no HAL, no runtime.
+The program drives the hardware with `hw::` (port I/O, volatile memory access, linker symbols,
+CPU control), and contract, overflow and bounds violations go to its own `fn panic(msg: str)`.
+Link the object with a small boot stage that enters 64-bit mode and calls `tulpa_entry`.
+[SephOS](https://github.com/LoQiseaking69/Seph-OS) Track B is written this way and boots in
+QEMU (BIOS and UEFI) and VirtualBox. See
+[Bare-metal kernels](docs/embedded.md#bare-metal-kernels-x86_64-kernel).
+
 ## Verification and safety model
 
 Tulpa layers several mechanisms to catch errors before they reach hardware:
