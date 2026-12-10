@@ -1,6 +1,6 @@
 # Tulpa AI
 
-Tulpa AI 是面向 Tulpa 开发者的智能体平台：一个能编写、修复和解释 Tulpa 代码的 AI 助手，并在回答前用真实的 `tulpa` 工具链验证它写的代码。它目前在 Android 和 iOS 上处于**私密预览**阶段。
+Tulpa AI 是面向 Tulpa 开发者的智能体平台：一个能编写、修复和解释 Tulpa 代码的 AI 助手，并在回答前用真实的 `tulpa` 工具链验证它写的代码。它目前处于**公开预览**阶段：所有人都可以在[网页聊天](https://tulpa-api-production.up.railway.app)中免费使用聊天，Pro 增加智能体、工具和 MCP 服务器。Android 和 iOS 应用为预发布版本。
 
 > [!NOTE]
 > Tulpa AI 是独立于 [Tulpa Field](android.md) 的应用。Tulpa Field 是在手机上运行 Tulpa 的离线 IDE；Tulpa AI 是帮你编写 Tulpa 的助手。
@@ -48,4 +48,4 @@ Tulpa AI 模型专门针对由 Tulpa 工具链本身生成的聊天和智能体�
 - **Android**：原生应用，提供流式聊天、智能体、项目、编辑器和工具。
 - **iOS**：SwiftUI 应用，界面相同（iOS 17+），预览期间通过 AltStore 或 SideStore 安装。
 
-模型运行在 HermiTech 的服务器上；权重不对外分发。如需预览访问或商业许可，请通过 [GitHub](https://github.com/LoQiseaking69/Tulpa) 联系 HermiTech LLC。
+模型运行在 HermiTech 的服务器上；权重不对外分发。Pro 为按月订阅，可在网页聊天中通过 Stripe Checkout 开通。如需商业许可，请联系 [HermiTech Holdings LLC](https://hermi-tech-web.vercel.app/pages/contact/)。

@@ -37,4 +37,4 @@ Tulpa 生态中的每款产品运行的都是同一门语言。Tulpa 只有一�
 
 ## 许可
 
-Tulpa、.RAV IDE、Tulpa Field 和 TulpaTutor 依据 Business Source License 1.1 源码可用。Tulpa AI 处于私密预览阶段。参见[许可](licensing.md)。
+Tulpa、.RAV IDE、Tulpa Field 和 TulpaTutor 依据 Business Source License 1.1 源码可用。Tulpa AI 处于公开预览阶段：网页聊天免费，智能体和工具需订阅 Pro。参见[许可](licensing.md)。

@@ -264,10 +264,10 @@ ${body}
       <div><h4>${u('f_learn', 'Learn')}</h4><a href="${root}docs/quickstart.html">${u('f_quickstart', 'Quick start')}</a><a href="${root}docs/language-guide.html">${u('f_language_guide', 'Language guide')}</a><a href="${root}docs/examples.html">${u('nav_examples', 'Examples')}</a><a href="${config.tutor.web}" target="_blank" rel="noopener">${u('f_tutor_web', 'TulpaTutor web app')}</a></div>
       <div><h4>${u('f_get_it', 'Get it')}</h4><a href="${root}download.html">${u('f_all_downloads', 'All downloads')}</a><a href="${config.tulpa.releases}" target="_blank" rel="noopener">Tulpa ${esc(config.tulpa.version)}</a><a href="${config.hermisim.releases}" target="_blank" rel="noopener">${u('f_ide_windows', '.RAV IDE for Windows')}</a><a href="${config.android.download}">${u('f_field_apk', 'Tulpa Field APK')}</a></div>
       <div><h4>${u('f_project', 'Project')}</h4><a href="${config.tulpa.repo}" target="_blank" rel="noopener">${u('github_label', 'Tulpa on GitHub')}</a><a href="${root}docs/ecosystem.html">${u('f_fits', 'How it fits together')}</a><a href="${root}docs/roadmap.html">${u('f_roadmap', 'Roadmap')}</a><a href="${root}docs/licensing.html">${u('f_licensing', 'Licensing')}</a></div>
-      <div><h4>${esc(config.company.name)}</h4><a href="${config.company.url}/">${u('f_depin', 'TULPA DePIN')}</a><a href="${config.company.url}/pages/about/">${u('f_about', 'About the company')}</a><a href="${config.company.url}/pages/developers/">${u('f_dev_hub', 'Developer Hub')}</a><a href="${config.company.url}/pages/loqi/">${u('f_loqi', 'Support: LoQi')}</a><a href="${config.company.url}/pages/marketplace/#licensing">${u('f_licenses', 'Commercial licenses')}</a><a href="${config.company.url}/pages/marketplace/">${u('f_marketplace', 'Hardware & marketplace')}</a><a href="${config.company.url}/pages/contact/">${u('f_contact', 'Contact')}</a></div>
+      <div><h4>${esc(config.company.name)}</h4><a href="${config.company.url}/pages/sephos/">${u('f_sephos', 'SephOS')}</a><a href="${config.company.url}/pages/about/">${u('f_about', 'About the company')}</a><a href="${config.company.url}/pages/developers/">${u('f_dev_hub', 'Developer Hub')}</a><a href="${config.company.url}/pages/loqi/">${u('f_loqi', 'Support: LoQi')}</a><a href="${config.company.url}/pages/marketplace/#licensing">${u('f_licenses', 'Commercial licenses')}</a><a href="${config.company.url}/pages/marketplace/">${u('f_marketplace', 'Hardware & marketplace')}</a><a href="${config.company.url}/pages/contact/">${u('f_contact', 'Contact')}</a></div>
     </div>
   </div>
-  <div class="footer-legal">${esc(t(lang, 'ui.legal', 'Tulpa, .RAV IDE, Tulpa Field and TulpaTutor are source-available under the Business Source License 1.1: free for development, evaluation, education and research; commercial production use is licensed by {company}. Tulpa AI is a private preview. © {year} {company}.').replaceAll('{company}', config.company.legal || 'HermiTech Holdings LLC').replace('{year}', new Date().getFullYear()))}</div>
+  <div class="footer-legal">${esc(t(lang, 'ui.legal', 'Tulpa, .RAV IDE, Tulpa Field and TulpaTutor are source-available under the Business Source License 1.1: free for development, evaluation, education and research; commercial production use is licensed by {company}. Tulpa AI is in public preview. © {year} {company}.').replaceAll('{company}', config.company.legal || 'HermiTech Holdings LLC').replace('{year}', new Date().getFullYear()))}</div>
 </footer>
 <div class="search" hidden data-search>
   <div class="search-panel" role="dialog" aria-modal="true" aria-label="${u('search_label', 'Search documentation')}">
@@ -309,7 +309,7 @@ function renderFragment(src, lang = 'en', name = '') {
     return codeBlock(read(p), lang, title);
   });
   src = src.replace('{{ai-model-card}}', () => aiModelCard(lang));
-  src = src.replace(/\{\{(tulpa|hermisim|android|ios|tutor|ai)\.(\w+)\}\}/g, (_, a, b) => esc(config[a][b]));
+  src = src.replace(/\{\{(tulpa|hermisim|android|ios|tutor|ai|company)\.(\w+)\}\}/g, (_, a, b) => esc(config[a][b]));
   return { meta, html: src };
 }
 

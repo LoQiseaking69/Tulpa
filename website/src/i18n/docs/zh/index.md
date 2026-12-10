@@ -14,7 +14,7 @@ Tulpa 的核心理念是：与物理世界交互的软件，应当能够表达�
 | **.RAV IDE** | 桌面 IDE 与仿真套件：MuJoCo 联合仿真、遥测、证明、部署 | Windows 安装程序；Linux 和 macOS 从源码运行 | 2.5.0 |
 | **Tulpa Field** | 手机上的完整运行时：编辑器、传感器、3D 联合仿真、REPL | Android 8.0+、iOS 16+ | 1.6.0 |
 | **TulpaTutor** | 基于编译为 WebAssembly 的真实运行时的互动课程 | 网页、Android、iOS | 1.1.0 |
-| **Tulpa AI** | 编写、修复和解释 Tulpa，并用编译器检查结果的智能体助手 | Android、iOS（私密预览） | 0.2.0 |
+| **Tulpa AI** | 编写、修复和解释 Tulpa，并用编译器检查结果的智能体助手 | 网页、Android、iOS（公开预览） | 0.2.0 |
 
 [各部分如何协同](ecosystem.md)说明了该选用哪款产品，以及它们如何共享同一套工具链。
 

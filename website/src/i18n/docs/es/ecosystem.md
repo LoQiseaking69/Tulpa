@@ -37,4 +37,4 @@ Las versiones avanzan a la par. Cuando Tulpa publica una versión nueva, .RAV ID
 
 ## Licencias
 
-Tulpa, .RAV IDE, Tulpa Field y TulpaTutor tienen el código disponible bajo la Business Source License 1.1. Tulpa AI está en vista previa privada. Consulta [Licencias](licensing.md).
+Tulpa, .RAV IDE, Tulpa Field y TulpaTutor tienen el código disponible bajo la Business Source License 1.1. Tulpa AI está en vista previa pública: chat web gratuito y suscripción Pro para el agente y las herramientas. Consulta [Licencias](licensing.md).

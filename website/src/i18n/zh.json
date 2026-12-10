@@ -30,7 +30,6 @@
     "f_about": "关于公司",
     "f_all_downloads": "全部下载",
     "f_contact": "联系",
-    "f_depin": "TULPA DePIN",
     "f_dev_hub": "开发者中心",
     "f_field_apk": "Tulpa Field APK",
     "f_fits": "整体架构",
@@ -53,7 +52,7 @@
     "github_label": "GitHub 上的 Tulpa",
     "home_label": "Tulpa 首页",
     "language": "语言",
-    "legal": "Tulpa、.RAV IDE、Tulpa Field 和 TulpaTutor 以 Business Source License 1.1 源码可用方式提供：可免费用于开发、评估、教育和研究；商业生产使用由 {company} 授权。Tulpa AI 处于私人预览阶段。© {year} {company}。",
+    "legal": "Tulpa、.RAV IDE、Tulpa Field 和 TulpaTutor 以 Business Source License 1.1 源码可用方式提供：可免费用于开发、评估、教育和研究；商业生产使用由 {company} 授权。Tulpa AI 处于公开预览阶段。© {year} {company}。",
     "loading": "加载中……",
     "main_nav": "主导航",
     "nav_ai": "AI",
@@ -74,7 +73,8 @@
     "search_ph": "搜索文档：units、machine、cosim……",
     "site": "网站",
     "skip": "跳到内容",
-    "source": "来源"
+    "source": "来源",
+    "f_sephos": "SephOS"
   },
   "meta": {
     "404": {
@@ -82,7 +82,7 @@
     },
     "ai": {
       "title": "Tulpa AI",
-      "description": "Tulpa AI 是面向 Tulpa 开发者的智能体平台：一个能编写、修复和解释 Tulpa 代码并用真实编译器检查自身工作的 AI 助手。支持 Android 和 iOS，私人预览中。"
+      "description": "Tulpa AI 是面向 Tulpa 开发者的智能体平台：一个能编写、修复和解释 Tulpa 代码并用真实编译器检查自身工作的 AI 助手。可在浏览器、.RAV IDE、Android 和 iOS 中使用，也可作为 MCP 服务器。"
     },
     "android": {
       "title": "适用于 Android 和 iOS 的 Tulpa Field",
@@ -276,7 +276,6 @@
       "driver_in_the_loop_simulation": "驱动在环仿真",
       "deterministic_physics_feeds_emulated_chi": "确定性物理为仿真芯片提供数据，你的真实驱动读取它们。还可以注入故障。",
       "deploy_everything_everywhere": "一切皆可部署，处处可部署",
-      "new_in_3_5_the": "3.5 新功能：整个语言可以在 Pico 或 ESP32 上运行，基于固件版 Tulpa VM。包括字典、闭包、规划器和 Tulpa Link 节点。",
       "simulation_to_hardware": "从仿真到硬件",
       "one_command_proves_checks_on": "一条命令完成证明、在仿真器上检查、用开发板 SDK 构建并烧录。",
       "verification_layered": "分层验证",
@@ -307,7 +306,8 @@
       "write_the_controller_prove_the": "编写控制器。<span class=\"grad\">证明包络。</span>交付。",
       "install_tulpa_on_linux_macos": "在 Linux、macOS 或树莓派上安装 Tulpa，获取一切都已打包好的 Windows 版 .RAV IDE，或者现在就在浏览器中开始学习。",
       "downloads_open_tulpatutor_tulpa_on": "<a class=\"btn btn-primary\" href=\"download.html\">下载</a> <a class=\"btn\" href=\"{{tutor.web}}\" rel=\"noopener\" target=\"_blank\">打开 TulpaTutor</a> <a class=\"btn\" href=\"{{tulpa.repo}}\" rel=\"noopener\" target=\"_blank\">GitHub 上的 Tulpa</a>",
-      "about_4x_faster": "· 约快 4 倍"
+      "about_4x_faster": "· 约快 4 倍",
+      "whole_language_mcu_kernels": "整个语言可在 Pico 或 ESP32 上的 Tulpa VM 中运行，<code>x86_64-kernel</code> 目标还能编译无需 C 运行时的裸机内核，SephOS 的内核就是这样构建的。"
     },
     "tulpa": {
       "tulpa_source_available_bsl_1": "<span class=\"dot\"></span>Tulpa {{tulpa.version}} · 源码可用（BSL 1.1）",
@@ -455,7 +455,6 @@
       "state_machine_diagrams": "状态机图",
       "morty_mainboard_bom_from_std": "来自 <code>std/eda</code> 的 Morty 主板 BOM",
       "welcome_page_and_projects": "欢迎页和项目",
-      "co_simulation_with_telemetry": "带遥测的联合仿真",
       "bundled_project": "内置项目",
       "morty_a_humanoid_written_entirely": "Morty，一个完全用 Tulpa 编写的人形机器人。",
       "the_original_morty_mixed_ros": "最初的 Morty 混用了 ROS、PyTorch、Verilog 和 gEDA。Tulpa 重写版保留了该架构，现在每一部分都能运行并可被检查。",
@@ -475,7 +474,8 @@
       "copy": "复制",
       "run_it_in_ci_too": "也能在 CI 中运行。",
       "everything_the_ide_runs_also": "IDE 能运行的一切也能无界面运行：联合仿真、测试、RTL 测试平台和电路板检查。",
-      "headless_cli_amp_ci_project": "<a class=\"btn btn-primary\" href=\"docs/headless.html\">无界面 CLI 与 CI</a><a class=\"btn\" href=\"docs/projects.html\">项目配置</a>"
+      "headless_cli_amp_ci_project": "<a class=\"btn btn-primary\" href=\"docs/headless.html\">无界面 CLI 与 CI</a><a class=\"btn\" href=\"docs/projects.html\">项目配置</a>",
+      "preinstalled_on_sephos": "预装于 <a href=\"{{company.url}}/pages/sephos/\" target=\"_blank\" rel=\"noopener\">SephOS</a>，通过其权限代理运行 Tulpa"
     },
     "android": {
       "tulpa_field_android_8_0": "<span class=\"dot\"></span>Tulpa Field {{android.version}} · Android 8.0+ · iOS 16+",
@@ -537,10 +537,8 @@
       "download_apk_rav_ide_for": "<a class=\"btn btn-primary\" href=\"{{android.download}}\">下载 APK</a><a class=\"btn\" href=\"hermisim.html\">桌面版 .RAV IDE</a>"
     },
     "ai": {
-      "tulpa_ai_android_ios": "<span class=\"dot\"></span>Tulpa AI {{ai.version}} · {{ai.status}} · Android · iOS",
       "an_ai_that_knows_tulpa": "一个懂 Tulpa 的 AI，<span class=\"grad\">并且会检查自己的工作。</span>",
       "tulpa_ai_is_the_agentic": "Tulpa AI 是面向 Tulpa 开发者的智能体平台。让它编写驱动、修复编译错误或解释状态机。在回答之前，它会用真实的 <code>tulpa</code> 工具链运行代码，并修复失败之处。",
-      "the_model_how_it_works": "<a class=\"btn btn-primary\" href=\"#model\">模型</a> <a class=\"btn\" href=\"docs/ai.html\">工作原理</a> <a class=\"btn\" href=\"#access\">获取访问</a>",
       "what_it_does": "它能做什么",
       "a_pair_programmer_for_the": "面向物理世界的结对程序员。",
       "write": "编写",
@@ -553,8 +551,6 @@
       "plans_a_change_runs_tulpa": "规划一次修改，在沙箱中运行 <code>tulpa check</code>、<code>run</code>、<code>test</code> 和 <code>prove</code>，根据诊断进行修复，并向你展示待批准的差异。",
       "knows_the_ecosystem": "了解整个生态",
       "ships_with_a_knowledge_pack": "内置包含 Tulpa 文档、示例和 <code>std/</code> 的知识包，并了解 .RAV IDE、Tulpa Field 和 TulpaTutor。",
-      "built_for_phones": "为手机打造",
-      "native_android_and_swiftui_ios": "原生 Android 和 SwiftUI iOS 应用，提供流式聊天、项目、编辑器和工具。",
       "the_model": "模型",
       "trained_on_code_the_compiler": "用编译器已检查过的代码训练。",
       "tulpa_ai_is_specialized_on": "Tulpa AI 在 {{ai.examples}} 个聊天和智能体示例上进行了专门训练，每一个都经过真实编译器验证：编写、修复真实错误、解释、编写文档和多步工具使用。每个新模型都要参加与被替换模型相同的考试，只有得分更高才会上线。",
@@ -565,10 +561,15 @@
       "held_out_programs_real_tulpa": "<strong>留出程序</strong><span>模型在训练中从未见过的真实 Tulpa 程序。</span>",
       "agent_loop_end_to_end": "<strong>智能体循环</strong><span>针对 <code>tulpa</code> {{tulpa.version}} 的端到端任务：规划、运行、修复、交付。</span>",
       "access": "访问",
-      "private_preview": "私密预览。",
-      "tulpa_ai_is_in_a": "在模型和智能体成熟期间，Tulpa AI {{ai.version}} 面向 Android 和 iOS 进行私密预览。构建为已签名的预发布版本；iOS 应用通过 AltStore 或 SideStore 安装。",
-      "the_model_runs_on_hermitech": "模型运行在 HermiTech 的服务器上，权重不对外分发。",
-      "interested_in_early_access_or": "想要抢先体验或商业许可？请通过 <a href=\"{{tulpa.repo}}\" rel=\"noopener\" target=\"_blank\">GitHub</a> 联系 HermiTech LLC。"
+      "tulpa_ai_web_android_ios": "<span class=\"dot\"></span>Tulpa AI {{ai.version}} · {{ai.status}} · 网页 · Android · iOS",
+      "try_it_the_model_how": "<a class=\"btn btn-primary\" href=\"{{ai.api}}\" target=\"_blank\" rel=\"noopener\">在浏览器中免费试用</a> <a class=\"btn\" href=\"#model\">模型</a> <a class=\"btn\" href=\"docs/ai.html\">工作原理</a>",
+      "everywhere_you_work": "随处可用",
+      "in_your_browser_in_rav": "在浏览器中、在 .RAV IDE 侧边栏中、在原生 Android 和 iOS 应用中，还可作为 MCP 服务器，让 Claude、Cursor 等 MCP 客户端使用真实的 Tulpa 工具链。",
+      "free_to_try_pro_when": "免费试用，开发时升级 Pro。",
+      "chat_is_open_to_everyone": "聊天在浏览器中向所有人开放，无需账号：每个代码回答在你看到之前都已经过编译器检查和修复。Pro 增加智能体、Think 模式、工具、固件构建和 MCP 服务器，通过 Stripe Checkout 获取密钥。",
+      "the_android_and_ios_apps": "Android 和 iOS 应用为已签名的预发布版本；iOS 应用通过 AltStore 或 SideStore 安装。模型运行在 HermiTech 的服务器上，权重不对外分发。",
+      "open_the_web_chat_commercial": "<a class=\"btn btn-primary\" href=\"{{ai.api}}\" target=\"_blank\" rel=\"noopener\">打开网页聊天</a><a class=\"btn\" href=\"{{company.url}}/pages/contact/\" target=\"_blank\" rel=\"noopener\">商业许可</a>",
+      "the_web_chat_open_to": "网页聊天，向所有人开放。Pro 解锁智能体、项目、工具、仿真、硬件和扩展。"
     },
     "download": {
       "latest_releases": "<span class=\"dot\"></span>最新版本",
@@ -623,12 +624,12 @@
       "pre_release_builds_for_preview": "面向预览测试者的预发布构建",
       "request_access": "<a class=\"btn\" href=\"ai.html#access\">申请访问</a>",
       "tulpa_rav_ide_tulpa_field": "Tulpa、.RAV IDE、Tulpa Field 和 TulpaTutor 依据 Business Source License 1.1 源码可用。它们可免费用于开发、评估、教育和研究，商业生产使用需获得 HermiTech LLC 的许可。<a href=\"docs/licensing.html\">许可详情</a>。",
-      "deb_tar_gz": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v3.5.0/tulpa_3.5.0_amd64.deb\">.deb</a> <a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v3.5.0/tulpa-3.5.0-x86_64-unknown-linux-gnu.tar.gz\">.tar.gz</a>",
-      "deb_tar_gz_2": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v3.5.0/tulpa_3.5.0_arm64.deb\">.deb</a> <a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v3.5.0/tulpa-3.5.0-aarch64-unknown-linux-gnu.tar.gz\">.tar.gz</a>",
-      "deb_tar_gz_3": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v3.5.0/tulpa_3.5.0_armhf.deb\">.deb</a> <a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v3.5.0/tulpa-3.5.0-armv7-unknown-linux-gnueabihf.tar.gz\">.tar.gz</a>",
-      "tar_gz": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v3.5.0/tulpa-3.5.0-aarch64-apple-darwin.tar.gz\">.tar.gz</a>",
-      "tar_gz_2": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v3.5.0/tulpa-3.5.0-x86_64-apple-darwin.tar.gz\">.tar.gz</a>",
-      "vsix": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v3.5.0/tulpa-lang-3.5.0.vsix\">.vsix</a>",
+      "deb_tar_gz": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v{{tulpa.version}}/tulpa_{{tulpa.version}}_amd64.deb\">.deb</a> <a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v{{tulpa.version}}/tulpa-{{tulpa.version}}-x86_64-unknown-linux-gnu.tar.gz\">.tar.gz</a>",
+      "deb_tar_gz_2": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v{{tulpa.version}}/tulpa_{{tulpa.version}}_arm64.deb\">.deb</a> <a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v{{tulpa.version}}/tulpa-{{tulpa.version}}-aarch64-unknown-linux-gnu.tar.gz\">.tar.gz</a>",
+      "deb_tar_gz_3": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v{{tulpa.version}}/tulpa_{{tulpa.version}}_armhf.deb\">.deb</a> <a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v{{tulpa.version}}/tulpa-{{tulpa.version}}-armv7-unknown-linux-gnueabihf.tar.gz\">.tar.gz</a>",
+      "tar_gz": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v{{tulpa.version}}/tulpa-{{tulpa.version}}-aarch64-apple-darwin.tar.gz\">.tar.gz</a>",
+      "tar_gz_2": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v{{tulpa.version}}/tulpa-{{tulpa.version}}-x86_64-apple-darwin.tar.gz\">.tar.gz</a>",
+      "vsix": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v{{tulpa.version}}/tulpa-lang-{{tulpa.version}}.vsix\">.vsix</a>",
       "apk": "<a class=\"btn btn-primary\" href=\"{{android.download}}\">APK</a>",
       "apk_2": "<a class=\"btn\" href=\"{{tutor.apk}}\">APK</a>",
       "ipa": "<a class=\"btn\" href=\"{{tutor.ipa}}\">IPA</a>",

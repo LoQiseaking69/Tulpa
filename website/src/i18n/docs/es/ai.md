@@ -1,6 +1,6 @@
 # Tulpa AI
 
-Tulpa AI es la plataforma agéntica para desarrolladores de Tulpa: un asistente de IA que escribe, corrige y explica código Tulpa, y verifica lo que escribe con la cadena de herramientas real de `tulpa` antes de responder. Está en **vista previa privada** en Android e iOS.
+Tulpa AI es la plataforma agéntica para desarrolladores de Tulpa: un asistente de IA que escribe, corrige y explica código Tulpa, y verifica lo que escribe con la cadena de herramientas real de `tulpa` antes de responder. Está en **vista previa pública**: el chat es gratis para todos en el [chat web](https://tulpa-api-production.up.railway.app), y Pro añade el agente, las herramientas y un servidor MCP. Las apps de Android e iOS son versiones preliminares.
 
 > [!NOTE]
 > Tulpa AI es una app distinta de [Tulpa Field](android.md). Tulpa Field es un IDE sin conexión que ejecuta Tulpa en tu teléfono; Tulpa AI es un asistente que te ayuda a escribirlo.
@@ -48,4 +48,4 @@ Los últimos resultados están en la [página de Tulpa AI](../ai.html#model).
 - **Android**: una app nativa con chat en streaming, el agente, proyectos, un editor y herramientas.
 - **iOS**: una app en SwiftUI con las mismas pantallas (iOS 17+), que durante la vista previa se instala con AltStore o SideStore.
 
-El modelo se ejecuta en los servidores de HermiTech; los pesos no se distribuyen. Para acceder a la vista previa o pedir una licencia comercial, contacta con HermiTech LLC a través de [GitHub](https://github.com/LoQiseaking69/Tulpa).
+El modelo se ejecuta en los servidores de HermiTech; los pesos no se distribuyen. Pro es una suscripción mensual que se contrata desde el chat web con Stripe Checkout. Para licencias comerciales, contacta con [HermiTech Holdings LLC](https://hermi-tech-web.vercel.app/pages/contact/).

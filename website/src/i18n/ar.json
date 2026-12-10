@@ -30,7 +30,6 @@
     "f_about": "عن الشركة",
     "f_all_downloads": "كل التنزيلات",
     "f_contact": "اتصل بنا",
-    "f_depin": "TULPA DePIN",
     "f_dev_hub": "مركز المطورين",
     "f_field_apk": "Tulpa Field APK",
     "f_fits": "كيف تترابط المكونات",
@@ -53,7 +52,7 @@
     "github_label": "Tulpa على GitHub",
     "home_label": "الصفحة الرئيسية لـ Tulpa",
     "language": "اللغة",
-    "legal": "تتوفر شيفرة Tulpa و .RAV IDE و Tulpa Field و TulpaTutor بموجب Business Source License 1.1: مجانية للتطوير والتقييم والتعليم والبحث، ويُرخَّص الاستخدام التجاري في الإنتاج من {company}. Tulpa AI في معاينة خاصة. © {year} {company}.",
+    "legal": "تتوفر شيفرة Tulpa و .RAV IDE و Tulpa Field و TulpaTutor بموجب Business Source License 1.1: مجانية للتطوير والتقييم والتعليم والبحث، ويُرخَّص الاستخدام التجاري في الإنتاج من {company}. Tulpa AI في معاينة عامة. © {year} {company}.",
     "loading": "جارٍ التحميل…",
     "main_nav": "الرئيسية",
     "nav_ai": "الذكاء الاصطناعي",
@@ -74,7 +73,8 @@
     "search_ph": "ابحث في الوثائق: units و machine و cosim…",
     "site": "الموقع",
     "skip": "انتقل إلى المحتوى",
-    "source": "المصدر"
+    "source": "المصدر",
+    "f_sephos": "SephOS"
   },
   "meta": {
     "404": {
@@ -82,7 +82,7 @@
     },
     "ai": {
       "title": "Tulpa AI",
-      "description": "Tulpa AI هي المنصة الوكيلة لمطوري Tulpa: مساعد ذكاء اصطناعي يكتب شيفرة Tulpa ويصلحها ويشرحها ويتحقق من عمله بالمترجم الحقيقي. أندرويد و iOS، معاينة خاصة."
+      "description": "Tulpa AI هي المنصة الوكيلة لمطوري Tulpa: مساعد ذكاء اصطناعي يكتب شيفرة Tulpa ويصلحها ويشرحها ويتحقق من عمله بالمترجم الحقيقي. في المتصفح، وفي ‎.RAV IDE، وعلى Android و iOS، وكخادم MCP."
     },
     "android": {
       "title": "Tulpa Field لأندرويد و iOS",
@@ -276,7 +276,6 @@
       "driver_in_the_loop_simulation": "محاكاة مع التعريف داخل الحلقة",
       "deterministic_physics_feeds_emulated_chi": "تغذّي فيزياء حتمية رقائق محاكاة، وتقرؤها تعريفاتك الحقيقية. ويمكن حقن الأعطال.",
       "deploy_everything_everywhere": "انشر كل شيء في كل مكان",
-      "new_in_3_5_the": "جديد في 3.5: تعمل اللغة كاملة على Pico أو ESP32 فوق آلة Tulpa الافتراضية للبرامج الثابتة، بما في ذلك القواميس والإغلاقات والمخططات وعقد Tulpa Link.",
       "simulation_to_hardware": "من المحاكاة إلى العتاد",
       "one_command_proves_checks_on": "أمر واحد يُثبت، ويفحص على المحاكي، ويبني بحزمة تطوير اللوحة، ثم يبرمجها.",
       "verification_layered": "تحقق متعدد الطبقات",
@@ -307,7 +306,8 @@
       "write_the_controller_prove_the": "اكتب المتحكم. <span class=\"grad\">أثبت الغلاف.</span> اشحن.",
       "install_tulpa_on_linux_macos": "ثبّت Tulpa على Linux أو macOS أو Raspberry Pi، أو احصل على .RAV IDE لنظام Windows مع كل شيء مضمّن، أو ابدأ التعلم الآن في المتصفح.",
       "downloads_open_tulpatutor_tulpa_on": "<a class=\"btn btn-primary\" href=\"download.html\">التنزيلات</a> <a class=\"btn\" href=\"{{tutor.web}}\" rel=\"noopener\" target=\"_blank\">افتح TulpaTutor</a> <a class=\"btn\" href=\"{{tulpa.repo}}\" rel=\"noopener\" target=\"_blank\">Tulpa على GitHub</a>",
-      "about_4x_faster": "· أسرع بنحو 4 مرات"
+      "about_4x_faster": "· أسرع بنحو 4 مرات",
+      "whole_language_mcu_kernels": "تعمل اللغة كاملة على Pico أو ESP32 فوق آلة Tulpa الافتراضية، ويُصرِّف الهدف <code>x86_64-kernel</code> أنوية تعمل مباشرة على العتاد دون بيئة تشغيل C، مثل نواة SephOS."
     },
     "tulpa": {
       "tulpa_source_available_bsl_1": "<span class=\"dot\"></span>Tulpa {{tulpa.version}} · مصدر متاح (BSL 1.1)",
@@ -455,7 +455,6 @@
       "state_machine_diagrams": "مخططات آلات الحالة",
       "morty_mainboard_bom_from_std": "قائمة مواد اللوحة الرئيسية لـ Morty من <code>std/eda</code>",
       "welcome_page_and_projects": "صفحة الترحيب والمشاريع",
-      "co_simulation_with_telemetry": "محاكاة مشتركة مع قياس عن بُعد",
       "bundled_project": "مشروع مضمّن",
       "morty_a_humanoid_written_entirely": "Morty، روبوت بشري مكتوب بالكامل بـ Tulpa.",
       "the_original_morty_mixed_ros": "كان Morty الأصلي يمزج ROS و PyTorch و Verilog و gEDA. تحافظ إعادة كتابته بـ Tulpa على تلك البنية، وصار كل جزء الآن يعمل ويمكن التحقق منه.",
@@ -475,7 +474,8 @@
       "copy": "نسخ",
       "run_it_in_ci_too": "شغّله في التكامل المستمر أيضًا.",
       "everything_the_ide_runs_also": "كل ما تشغّله بيئة التطوير يعمل أيضًا بلا واجهة: المحاكاة المشتركة والاختبارات ومنصات اختبار RTL وفحوص اللوحات.",
-      "headless_cli_amp_ci_project": "<a class=\"btn btn-primary\" href=\"docs/headless.html\">واجهة سطر أوامر بلا واجهة والتكامل المستمر</a><a class=\"btn\" href=\"docs/projects.html\">إعداد المشروع</a>"
+      "headless_cli_amp_ci_project": "<a class=\"btn btn-primary\" href=\"docs/headless.html\">واجهة سطر أوامر بلا واجهة والتكامل المستمر</a><a class=\"btn\" href=\"docs/projects.html\">إعداد المشروع</a>",
+      "preinstalled_on_sephos": "مثبّت مسبقًا على <a href=\"{{company.url}}/pages/sephos/\" target=\"_blank\" rel=\"noopener\">SephOS</a>، ويشغّل Tulpa عبر وسيط الأذونات فيه"
     },
     "android": {
       "tulpa_field_android_8_0": "<span class=\"dot\"></span>Tulpa Field {{android.version}} · Android 8.0+ · iOS 16+",
@@ -537,10 +537,8 @@
       "download_apk_rav_ide_for": "<a class=\"btn btn-primary\" href=\"{{android.download}}\">نزّل APK</a><a class=\"btn\" href=\"hermisim.html\">.RAV IDE لسطح المكتب</a>"
     },
     "ai": {
-      "tulpa_ai_android_ios": "<span class=\"dot\"></span>Tulpa AI {{ai.version}} · {{ai.status}} · Android · iOS",
       "an_ai_that_knows_tulpa": "ذكاء اصطناعي يعرف Tulpa <span class=\"grad\">ويتحقق من عمله.</span>",
       "tulpa_ai_is_the_agentic": "Tulpa AI هي المنصة الوكيلة لمطوري Tulpa. اطلب منها كتابة تعريف أو إصلاح خطأ ترجمة أو شرح آلة حالة. قبل أن تجيب، تشغّل الشيفرة عبر أدوات <code>tulpa</code> الحقيقية وتصلح ما يفشل.",
-      "the_model_how_it_works": "<a class=\"btn btn-primary\" href=\"#model\">النموذج</a> <a class=\"btn\" href=\"docs/ai.html\">كيف يعمل</a> <a class=\"btn\" href=\"#access\">احصل على الوصول</a>",
       "what_it_does": "ما الذي تفعله",
       "a_pair_programmer_for_the": "شريك برمجة للعالم المادي.",
       "write": "الكتابة",
@@ -553,8 +551,6 @@
       "plans_a_change_runs_tulpa": "تخطط لتغيير، وتشغّل <code>tulpa check</code> و <code>run</code> و <code>test</code> و <code>prove</code> في بيئة معزولة، وتصلح وفق التشخيصات، وتعرض عليك الفروق لتوافق عليها.",
       "knows_the_ecosystem": "تعرف المنظومة",
       "ships_with_a_knowledge_pack": "تأتي بحزمة معرفة تضم وثائق Tulpa وأمثلتها و <code>std/</code>، وتعرف .RAV IDE و Tulpa Field و TulpaTutor.",
-      "built_for_phones": "مصممة للهواتف",
-      "native_android_and_swiftui_ios": "تطبيقات Android أصلية و iOS بـ SwiftUI مع محادثة متدفقة ومشاريع ومحرر وأدوات.",
       "the_model": "النموذج",
       "trained_on_code_the_compiler": "مدرّب على شيفرة فحصها المترجم مسبقًا.",
       "tulpa_ai_is_specialized_on": "تخصصت Tulpa AI على {{ai.examples}} مثالًا للمحادثة والوكيل، تحقق المترجم الحقيقي من كل واحد منها: الكتابة، وإصلاح أخطاء حقيقية، والشرح، والتوثيق، واستخدام الأدوات متعدد الخطوات. يخضع كل نموذج جديد للاختبار نفسه الذي خضع له النموذج الذي يحل محله، ولا يُطلق إلا إذا حقق درجة أعلى.",
@@ -565,10 +561,15 @@
       "held_out_programs_real_tulpa": "<strong>برامج محجوزة</strong><span>برامج Tulpa حقيقية لم يرها النموذج أثناء التدريب.</span>",
       "agent_loop_end_to_end": "<strong>حلقة الوكيل</strong><span>مهام شاملة مقابل <code>tulpa</code> {{tulpa.version}}: خطّط، شغّل، أصلح، سلّم.</span>",
       "access": "الوصول",
-      "private_preview": "معاينة خاصة.",
-      "tulpa_ai_is_in_a": "Tulpa AI {{ai.version}} في معاينة خاصة على Android و iOS ريثما ينضج النموذج والوكيل. البنيات إصدارات تجريبية موقّعة، ويُثبَّت تطبيق iOS عبر AltStore أو SideStore.",
-      "the_model_runs_on_hermitech": "يعمل النموذج على خوادم HermiTech، ولا تُوزَّع الأوزان.",
-      "interested_in_early_access_or": "هل تريد وصولًا مبكرًا أو ترخيصًا تجاريًا؟ تواصل مع HermiTech LLC عبر <a href=\"{{tulpa.repo}}\" rel=\"noopener\" target=\"_blank\">GitHub</a>."
+      "tulpa_ai_web_android_ios": "<span class=\"dot\"></span>Tulpa AI {{ai.version}} · {{ai.status}} · الويب · Android · iOS",
+      "try_it_the_model_how": "<a class=\"btn btn-primary\" href=\"{{ai.api}}\" target=\"_blank\" rel=\"noopener\">جرّبه مجانًا في متصفحك</a> <a class=\"btn\" href=\"#model\">النموذج</a> <a class=\"btn\" href=\"docs/ai.html\">كيف يعمل</a>",
+      "everywhere_you_work": "أينما تعمل",
+      "in_your_browser_in_rav": "في متصفحك، وفي اللوحة الجانبية لـ ‎.RAV IDE، وفي تطبيقات Android و iOS الأصلية، وكخادم MCP يمنح Claude و Cursor وغيرهما من عملاء MCP أدوات Tulpa الحقيقية.",
+      "free_to_try_pro_when": "مجاني للتجربة، و Pro عندما تبني.",
+      "chat_is_open_to_everyone": "الدردشة مفتوحة للجميع في المتصفح دون حساب: كل إجابة تحتوي على شيفرة يفحصها المترجم ويصلحها قبل أن تراها. يضيف Pro الوكيل ووضع Think والأدوات وبناء البرامج الثابتة وخادم MCP، بمفتاح تحصل عليه عبر Stripe Checkout.",
+      "the_android_and_ios_apps": "تطبيقا Android و iOS إصداران تجريبيان موقّعان، ويُثبَّت تطبيق iOS عبر AltStore أو SideStore. يعمل النموذج على خوادم HermiTech ولا تُوزَّع الأوزان.",
+      "open_the_web_chat_commercial": "<a class=\"btn btn-primary\" href=\"{{ai.api}}\" target=\"_blank\" rel=\"noopener\">افتح الدردشة على الويب</a><a class=\"btn\" href=\"{{company.url}}/pages/contact/\" target=\"_blank\" rel=\"noopener\">الترخيص التجاري</a>",
+      "the_web_chat_open_to": "الدردشة على الويب مفتوحة للجميع. يفتح Pro الوكيل والمشاريع والأدوات والمحاكاة والعتاد والإضافات."
     },
     "download": {
       "latest_releases": "<span class=\"dot\"></span>أحدث الإصدارات",
@@ -623,12 +624,12 @@
       "pre_release_builds_for_preview": "بنيات تجريبية لمختبري المعاينة",
       "request_access": "<a class=\"btn\" href=\"ai.html#access\">اطلب الوصول</a>",
       "tulpa_rav_ide_tulpa_field": "تتوفر شيفرة Tulpa و .RAV IDE و Tulpa Field و TulpaTutor بموجب Business Source License 1.1. وهي مجانية للتطوير والتقييم والتعليم والبحث، ويتطلب الاستخدام التجاري في الإنتاج ترخيصًا من HermiTech LLC. <a href=\"docs/licensing.html\">تفاصيل الترخيص</a>.",
-      "deb_tar_gz": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v3.5.0/tulpa_3.5.0_amd64.deb\">.deb</a> <a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v3.5.0/tulpa-3.5.0-x86_64-unknown-linux-gnu.tar.gz\">.tar.gz</a>",
-      "deb_tar_gz_2": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v3.5.0/tulpa_3.5.0_arm64.deb\">.deb</a> <a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v3.5.0/tulpa-3.5.0-aarch64-unknown-linux-gnu.tar.gz\">.tar.gz</a>",
-      "deb_tar_gz_3": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v3.5.0/tulpa_3.5.0_armhf.deb\">.deb</a> <a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v3.5.0/tulpa-3.5.0-armv7-unknown-linux-gnueabihf.tar.gz\">.tar.gz</a>",
-      "tar_gz": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v3.5.0/tulpa-3.5.0-aarch64-apple-darwin.tar.gz\">.tar.gz</a>",
-      "tar_gz_2": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v3.5.0/tulpa-3.5.0-x86_64-apple-darwin.tar.gz\">.tar.gz</a>",
-      "vsix": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v3.5.0/tulpa-lang-3.5.0.vsix\">.vsix</a>",
+      "deb_tar_gz": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v{{tulpa.version}}/tulpa_{{tulpa.version}}_amd64.deb\">.deb</a> <a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v{{tulpa.version}}/tulpa-{{tulpa.version}}-x86_64-unknown-linux-gnu.tar.gz\">.tar.gz</a>",
+      "deb_tar_gz_2": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v{{tulpa.version}}/tulpa_{{tulpa.version}}_arm64.deb\">.deb</a> <a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v{{tulpa.version}}/tulpa-{{tulpa.version}}-aarch64-unknown-linux-gnu.tar.gz\">.tar.gz</a>",
+      "deb_tar_gz_3": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v{{tulpa.version}}/tulpa_{{tulpa.version}}_armhf.deb\">.deb</a> <a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v{{tulpa.version}}/tulpa-{{tulpa.version}}-armv7-unknown-linux-gnueabihf.tar.gz\">.tar.gz</a>",
+      "tar_gz": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v{{tulpa.version}}/tulpa-{{tulpa.version}}-aarch64-apple-darwin.tar.gz\">.tar.gz</a>",
+      "tar_gz_2": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v{{tulpa.version}}/tulpa-{{tulpa.version}}-x86_64-apple-darwin.tar.gz\">.tar.gz</a>",
+      "vsix": "<a class=\"btn\" href=\"{{tulpa.repo}}/releases/download/v{{tulpa.version}}/tulpa-lang-{{tulpa.version}}.vsix\">.vsix</a>",
       "apk": "<a class=\"btn btn-primary\" href=\"{{android.download}}\">APK</a>",
       "apk_2": "<a class=\"btn\" href=\"{{tutor.apk}}\">APK</a>",
       "ipa": "<a class=\"btn\" href=\"{{tutor.ipa}}\">IPA</a>",
