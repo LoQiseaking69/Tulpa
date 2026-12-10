@@ -118,12 +118,25 @@ fn interpreter(o: &Opts, args: &[String]) -> Interpreter {
     i
 }
 
+/// Set when this process is a bundle running its embedded program.
+static IN_BUNDLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn run_file(file: &str, args: &[String], o: &Opts) -> ExitCode {
     let (_, prog) = match load(file) {
         Ok(x) => x,
         Err(c) => return c,
     };
     let mut i = interpreter(o, args);
+    // SCRIPT: the program's own path, so it can start another copy of itself (nil in a bundle,
+    // where the executable itself is the program)
+    let script = if IN_BUNDLE.load(std::sync::atomic::Ordering::Relaxed) {
+        tulpa::Value::Nil
+    } else {
+        std::fs::canonicalize(file)
+            .map(|p| tulpa::Value::str(p.display().to_string()))
+            .unwrap_or(tulpa::Value::Nil)
+    };
+    tulpa::interp::define(&i.globals, "SCRIPT", script);
     set_base(&mut i, file);
     let result = i.run(&prog);
     let mut code = match result {
@@ -872,12 +885,24 @@ fn native(rest: &[String], build: bool) -> ExitCode {
     let opts = tulpa::llvm::Options {
         embedded: target.is_some(),
         sim: sim_hal || target.is_some_and(|t| t.hal == tulpa::native::Hal::Sim),
+        kernel: target.is_some_and(|t| t.hal == tulpa::native::Hal::Kernel),
         module_aliases: aliases,
     };
     let mut report = tulpa::llvm::emit_program(&prog, &stem, &opts);
     // The dynamic tier: when the program's top level is outside the static native subset and
     // the target is a microcontroller, the whole program runs on the Tulpa VM for firmware.
     let top_failed = report.skipped.iter().any(|(n, _)| n == "<program>");
+    let kernel = target.is_some_and(|t| t.hal == tulpa::native::Hal::Kernel);
+    if kernel && (dynamic || top_failed) {
+        // A kernel has no C runtime to host the Tulpa VM: the whole program must be static.
+        for (name, why) in &report.skipped {
+            eprintln!("  skipped {name}: {why}");
+        }
+        eprintln!(
+            "tulpa: a bare-metal kernel must fit the static native subset (see 'skipped' above)"
+        );
+        return ExitCode::from(1);
+    }
     let use_dyn = !shared && (dynamic || (top_failed && target.is_some_and(|t| t.embedded)));
     if use_dyn {
         let p = match tulpa::dyncode::serialize(
@@ -1030,7 +1055,11 @@ fn native(rest: &[String], build: bool) -> ExitCode {
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(std::path::Path::new("."))
         .to_path_buf();
-    if report.needs_runtime || target.is_some() {
+    if kernel && report.needs_runtime {
+        eprintln!("tulpa: the program calls into the C runtime (print, devices or time::), which a bare-metal kernel does not have; drive the hardware with hw:: instead");
+        return ExitCode::from(1);
+    }
+    if (report.needs_runtime || target.is_some()) && !kernel {
         if let Err(e) = std::fs::write(out_dir.join("tulpa_hal.h"), tulpa::native::HAL_H) {
             eprintln!("tulpa: {e}");
             return ExitCode::from(2);
@@ -1102,7 +1131,9 @@ fn native(rest: &[String], build: bool) -> ExitCode {
     }
     if !exe {
         eprintln!("built {out} (+ {header}, {ll})");
-        if let Some(t) = target {
+        if kernel {
+            eprintln!("link it with your boot stage; the kernel object needs no C runtime (entry point: tulpa_entry)");
+        } else if let Some(t) = target {
             if t.embedded {
                 let hal = t.hal.source().map(|(n, _)| n).unwrap_or("your HAL port");
                 eprintln!(
@@ -1468,6 +1499,7 @@ fn real_main() -> ExitCode {
     // A bundle (see `tulpa bundle`) runs its embedded program; the command line is the
     // program's own arguments.
     if let Some(p) = tulpa::bundle::embedded() {
+        IN_BUNDLE.store(true, std::sync::atomic::Ordering::Relaxed);
         match tulpa::bundle::extract(&p) {
             Ok((main, lib)) => {
                 let mut path = vec![lib];

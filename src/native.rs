@@ -50,6 +50,8 @@ pub enum Hal {
     EspIdf,
     /// Bare object for your own HAL (generic Cortex-M / RISC-V targets).
     Custom,
+    /// Bare-metal kernel: no C runtime and no HAL; the program drives the hardware with `hw::*`.
+    Kernel,
 }
 
 impl Hal {
@@ -59,7 +61,7 @@ impl Hal {
             Hal::Linux => Some(("hal_linux.c", HAL_LINUX)),
             Hal::Pico => Some(("hal_pico.c", HAL_PICO)),
             Hal::EspIdf => Some(("hal_esp_idf.c", HAL_ESP_IDF)),
-            Hal::Custom => None,
+            Hal::Custom | Hal::Kernel => None,
         }
     }
 }
@@ -205,6 +207,21 @@ pub const TARGETS: &[Target] = &[
         xtensa: false,
         exe: false,
     },
+    Target {
+        name: "x86_64-kernel",
+        about: "bare-metal x86-64 kernel object (no C runtime; hw:: port I/O and memory access)",
+        cflags: &[
+            "--target=x86_64-unknown-none-elf",
+            "-ffreestanding",
+            "-fno-pic",
+            "-mno-red-zone",
+            "-mcmodel=kernel",
+        ],
+        embedded: true,
+        hal: Hal::Kernel,
+        xtensa: false,
+        exe: false,
+    },
 ];
 
 pub fn target(name: &str) -> Option<&'static Target> {
@@ -244,7 +261,7 @@ pub fn new_project(dir: &Path, board: &str) -> Result<Vec<PathBuf>, String> {
             "unknown board '{board}' (use one of: {})",
             TARGETS
                 .iter()
-                .filter(|t| t.hal != Hal::Custom && t.name != "sim")
+                .filter(|t| !matches!(t.hal, Hal::Custom | Hal::Kernel) && t.name != "sim")
                 .map(|t| t.name)
                 .collect::<Vec<_>>()
                 .join(", ")
@@ -326,6 +343,11 @@ pub fn new_project(dir: &Path, board: &str) -> Result<Vec<PathBuf>, String> {
         Hal::Custom => {
             return Err(format!(
                 "{board} is a generic target; use `tulpa runtime <dir> --target {board}`"
+            ))
+        }
+        Hal::Kernel => {
+            return Err(format!(
+                "{board} builds a kernel object: `tulpa build kernel.rav --target {board} -o kernel.o`, then link it with your boot stage"
             ))
         }
     }

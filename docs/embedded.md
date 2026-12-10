@@ -34,6 +34,7 @@ tulpa deploy                                    # prove, check, build and flash 
 | `esp32c3`, `esp32c6` | ESP32-C3/C6 (RISC-V) | ESP-IDF 5.x |
 | `esp32`, `esp32s2`, `esp32s3` | ESP32 / S2 / S3 (Xtensa) | ESP-IDF 5.x, plus Espressif's clang |
 | `cortex-m0`, `cortex-m4f`, `riscv32` | generic | your own startup code and HAL |
+| `x86_64-kernel` | bare-metal x86-64 (an operating-system kernel) | your boot stage and linker script; no C runtime |
 
 For the ESP32, S2 and S3, Tulpa needs Espressif's clang, because upstream LLVM has no
 `-mcpu=esp32`. Install it with `python $IDF_PATH/tools/idf_tools.py install esp-clang`. `tulpa`
@@ -314,3 +315,27 @@ would. `TULPA_MAX_XFER` sets the largest bus transfer (the default is 256 bytes)
   `qemu-system-riscv32 -M virt`.
 - **Board builds.** CI builds the `rp2040` scaffold with the Pico SDK and checks that each
   firmware target produces an object file.
+
+## Bare-metal kernels (`x86_64-kernel`)
+
+`tulpa build kernel.rav --target x86_64-kernel -o kernel.o` compiles a whole program for a CPU
+with nothing underneath it: no C library, no HAL, no runtime. The object exports the top-level
+code as `tulpa_entry` and carries its own `memset`/`memcpy`/`memmove`/`memcmp`. It is built
+freestanding (`-mno-red-zone -mcmodel=kernel`), so link it at a high or low address with your
+own linker script and a boot stage that sets up long mode, a stack and SSE, then calls
+`tulpa_entry`. SephOS Track B (`kernel/sephos.rav`) is a complete example.
+
+The program drives the hardware with `hw::`, available only in this target:
+
+| Call | Meaning |
+|---|---|
+| `hw::inb/inw/inl(port)`, `hw::outb/outw/outl(port, v)` | x86 port I/O |
+| `hw::peek8/16/32/64(addr)`, `hw::poke8/16/32/64(addr, v)` | volatile physical-memory access (reads zero-extend) |
+| `hw::sym("name")` | the address of a symbol the linker or boot stage defines |
+| `hw::addr(s)` | the address of a string literal's bytes (NUL-terminated) |
+| `hw::cli()`, `hw::sti()`, `hw::halt()`, `hw::pause()` | CPU control |
+
+Contracts, overflow, division by zero and array bounds stay checked. A violation calls the
+program's own `fn panic(msg: str)` when it has one (and stops the CPU if that returns), or stops
+the CPU directly. A program that needs the C runtime (`print`, devices, `time::`) is refused
+with a message pointing at `hw::`.

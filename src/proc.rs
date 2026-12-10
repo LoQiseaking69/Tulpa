@@ -188,6 +188,19 @@ struct Opts {
     max_output: usize,
     text: bool,
     limits: Limits,
+    /// "inherit", or [stdin, stdout, stderr] descriptors the child gets in place of pipes
+    stdio: Option<Stdio3>,
+    /// identity to run the child as (needs privilege); groups: supplementary gids
+    uid: Option<u32>,
+    gid: Option<u32>,
+    groups: Option<Vec<u32>>,
+}
+
+#[derive(Clone, Copy)]
+enum Stdio3 {
+    Inherit,
+    #[cfg_attr(not(unix), allow(dead_code))]
+    Fds(i32, i32, i32),
 }
 
 #[derive(Default, Clone, Copy)]
@@ -248,6 +261,34 @@ fn opts(v: Option<&Value>, what: &str) -> Result<Opts, String> {
             "max_output" => {
                 o.max_output = v.as_i64().filter(|n| *n > 0).ok_or(format!("{what}: max_output must be a positive int"))? as usize
             }
+            "stdio" => {
+                o.stdio = match v {
+                    Value::Nil => None,
+                    Value::Str(m) if m.as_ref() == "inherit" => Some(Stdio3::Inherit),
+                    Value::List(l) => {
+                        let l = l.borrow();
+                        let fd = |i: usize| -> Result<i32, String> {
+                            l.get(i).and_then(|x| x.as_i64()).filter(|n| *n >= 0).map(|n| n as i32)
+                                .ok_or(format!("{what}: stdio must be \"inherit\" or [stdin, stdout, stderr] descriptors"))
+                        };
+                        if l.len() != 3 || !cfg!(unix) {
+                            return Err(format!("{what}: stdio must be \"inherit\" or [stdin, stdout, stderr] descriptors (Unix)"));
+                        }
+                        Some(Stdio3::Fds(fd(0)?, fd(1)?, fd(2)?))
+                    }
+                    _ => return Err(format!("{what}: stdio must be \"inherit\" or [stdin, stdout, stderr] descriptors")),
+                }
+            }
+            "uid" | "gid" => {
+                let n = v.as_i64().filter(|n| (0..=u32::MAX as i64).contains(n))
+                    .ok_or(format!("{what}: {key} must be a non-negative int"))? as u32;
+                if key == "uid" { o.uid = Some(n) } else { o.gid = Some(n) }
+            }
+            "groups" => {
+                let Value::List(l) = v else { return Err(format!("{what}: groups must be a list of gids")) };
+                o.groups = Some(l.borrow().iter().map(|g| g.as_i64().filter(|n| *n >= 0).map(|n| n as u32)
+                    .ok_or(format!("{what}: groups must be a list of gids"))).collect::<Result<_, _>>()?);
+            }
             "limits" => {
                 let Value::Dict(l) = v else { return Err(format!("{what}: limits must be a dict")) };
                 for (lk, lv) in l.borrow().entries.iter() {
@@ -271,7 +312,7 @@ fn opts(v: Option<&Value>, what: &str) -> Result<Opts, String> {
             }
             other => {
                 return Err(format!(
-                    "{what}: unknown option '{other}' (cwd, env, clear_env, stdin, timeout, capture, merge_stderr, check, text, max_output, limits)"
+                    "{what}: unknown option '{other}' (cwd, env, clear_env, stdin, timeout, capture, merge_stderr, check, text, max_output, limits, stdio, uid, gid, groups)"
                 ))
             }
         }
@@ -297,7 +338,51 @@ fn build(cmd: &str, args: &[String], o: &Opts) -> Command {
     }
     #[cfg(unix)]
     apply_limits(&mut c, o.limits);
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        if let Some(g) = o.groups.clone() {
+            unsafe {
+                c.pre_exec(move || {
+                    let v: Vec<libc::gid_t> = g.iter().map(|x| *x as libc::gid_t).collect();
+                    if libc::setgroups(
+                        v.len() as _,
+                        if v.is_empty() {
+                            std::ptr::null()
+                        } else {
+                            v.as_ptr()
+                        },
+                    ) != 0
+                    {
+                        return Err(std::io::Error::last_os_error());
+                    }
+                    Ok(())
+                });
+            }
+        }
+        if let Some(g) = o.gid {
+            c.gid(g);
+        }
+        if let Some(u) = o.uid {
+            c.uid(u);
+        }
+    }
     c
+}
+
+/// A child's stdin/stdout/stderr from descriptors the program owns (duplicated, so the
+/// program's copies stay valid).
+#[cfg(unix)]
+fn fd_stdio(fd: i32) -> Result<Stdio, String> {
+    use std::os::fd::FromRawFd;
+    let d = unsafe { libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, 3) };
+    if d < 0 {
+        return Err(format!(
+            "proc: descriptor {fd}: {}",
+            std::io::Error::last_os_error()
+        ));
+    }
+    Ok(Stdio::from(unsafe { std::os::fd::OwnedFd::from_raw_fd(d) }))
 }
 
 #[cfg(unix)]
@@ -439,6 +524,24 @@ impl Process {
         } else {
             c.stdout(Stdio::inherit());
             c.stderr(Stdio::inherit());
+        }
+        match o.stdio {
+            None => {}
+            Some(Stdio3::Inherit) => {
+                c.stdin(Stdio::inherit());
+                c.stdout(Stdio::inherit());
+                c.stderr(Stdio::inherit());
+            }
+            #[cfg(unix)]
+            Some(Stdio3::Fds(i, out, e)) => {
+                c.stdin(fd_stdio(i)?);
+                c.stdout(fd_stdio(out)?);
+                c.stderr(fd_stdio(e)?);
+            }
+            #[cfg(not(unix))]
+            Some(Stdio3::Fds(..)) => {
+                return Err("proc: stdio descriptors need a Unix system".into())
+            }
         }
         let mut child = c.spawn().map_err(|e| match e.kind() {
             std::io::ErrorKind::NotFound => format!("proc: program not found: '{cmd}'"),
