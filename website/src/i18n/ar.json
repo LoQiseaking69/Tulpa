@@ -307,7 +307,7 @@
       "install_tulpa_on_linux_macos": "ثبّت Tulpa على Linux أو macOS أو Raspberry Pi، أو احصل على .RAV IDE لنظام Windows مع كل شيء مضمّن، أو ابدأ التعلم الآن في المتصفح.",
       "downloads_open_tulpatutor_tulpa_on": "<a class=\"btn btn-primary\" href=\"download.html\">التنزيلات</a> <a class=\"btn\" href=\"{{tutor.web}}\" rel=\"noopener\" target=\"_blank\">افتح TulpaTutor</a> <a class=\"btn\" href=\"{{tulpa.repo}}\" rel=\"noopener\" target=\"_blank\">Tulpa على GitHub</a>",
       "about_4x_faster": "· أسرع بنحو 4 مرات",
-      "whole_language_mcu_kernels": "تعمل اللغة كاملة على Pico أو ESP32 فوق آلة Tulpa الافتراضية، ويُصرِّف الهدف <code>x86_64-kernel</code> أنوية تعمل مباشرة على العتاد دون بيئة تشغيل C، مثل نواة SephOS."
+      "whole_language_mcu_kernels": "تعمل اللغة كاملة على Pico أو ESP32 فوق آلة Tulpa الافتراضية. وعند بنائها من المصدر، تُصرِّف Tulpa أيضًا أنوية x86-64 تعمل مباشرة على العتاد دون بيئة تشغيل C، مثل نواة SephOS."
     },
     "tulpa": {
       "tulpa_source_available_bsl_1": "<span class=\"dot\"></span>Tulpa {{tulpa.version}} · مصدر متاح (BSL 1.1)",
@@ -566,7 +566,7 @@
       "everywhere_you_work": "أينما تعمل",
       "in_your_browser_in_rav": "في متصفحك، وفي اللوحة الجانبية لـ ‎.RAV IDE، وفي تطبيقات Android و iOS الأصلية، وكخادم MCP يمنح Claude و Cursor وغيرهما من عملاء MCP أدوات Tulpa الحقيقية.",
       "free_to_try_pro_when": "مجاني للتجربة، و Pro عندما تبني.",
-      "chat_is_open_to_everyone": "الدردشة مفتوحة للجميع في المتصفح دون حساب: كل إجابة تحتوي على شيفرة يفحصها المترجم ويصلحها قبل أن تراها. يضيف Pro الوكيل ووضع Think والأدوات وبناء البرامج الثابتة وخادم MCP، بمفتاح تحصل عليه عبر Stripe Checkout.",
+      "chat_is_open_to_everyone": "الدردشة مفتوحة للجميع في المتصفح دون حساب: كل إجابة تحتوي على شيفرة يفحصها المترجم ويصلحها قبل أن تراها. يضيف Pro، الذي يُفتح قريبًا، الوكيل ووضع Think والأدوات وبناء البرامج الثابتة وخادم MCP.",
       "the_android_and_ios_apps": "تطبيقا Android و iOS إصداران تجريبيان موقّعان، ويُثبَّت تطبيق iOS عبر AltStore أو SideStore. يعمل النموذج على خوادم HermiTech ولا تُوزَّع الأوزان.",
       "open_the_web_chat_commercial": "<a class=\"btn btn-primary\" href=\"{{ai.api}}\" target=\"_blank\" rel=\"noopener\">افتح الدردشة على الويب</a><a class=\"btn\" href=\"{{company.url}}/pages/contact/\" target=\"_blank\" rel=\"noopener\">الترخيص التجاري</a>",
       "the_web_chat_open_to": "الدردشة على الويب مفتوحة للجميع. يفتح Pro الوكيل والمشاريع والأدوات والمحاكاة والعتاد والإضافات."

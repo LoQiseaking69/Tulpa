@@ -48,4 +48,4 @@
 - **Android**: تطبيق أصلي بمحادثة متدفقة والوكيل والمشاريع ومحرر وأدوات.
 - **iOS**: تطبيق SwiftUI بالشاشات نفسها (‏iOS 17+)، يُثبَّت عبر AltStore أو SideStore خلال المعاينة.
 
-يعمل النموذج على خوادم HermiTech، ولا تُوزَّع الأوزان. اشتراك Pro شهري يُفعَّل من الدردشة على الويب عبر Stripe Checkout. للترخيص التجاري، تواصل مع [HermiTech Holdings LLC](https://hermi-tech-web.vercel.app/pages/contact/).
+يعمل النموذج على خوادم HermiTech، ولا تُوزَّع الأوزان. سيُتاح الترقّي إلى Pro قريبًا من الدردشة على الويب. للترخيص التجاري، تواصل مع [HermiTech Holdings LLC](https://hermi-tech-web.vercel.app/pages/contact/).

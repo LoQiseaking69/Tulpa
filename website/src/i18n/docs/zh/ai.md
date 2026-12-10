@@ -48,4 +48,4 @@ Tulpa AI 模型专门针对由 Tulpa 工具链本身生成的聊天和智能体�
 - **Android**：原生应用，提供流式聊天、智能体、项目、编辑器和工具。
 - **iOS**：SwiftUI 应用，界面相同（iOS 17+），预览期间通过 AltStore 或 SideStore 安装。
 
-模型运行在 HermiTech 的服务器上；权重不对外分发。Pro 为按月订阅，可在网页聊天中通过 Stripe Checkout 开通。如需商业许可，请联系 [HermiTech Holdings LLC](https://hermi-tech-web.vercel.app/pages/contact/)。
+模型运行在 HermiTech 的服务器上；权重不对外分发。Pro 升级即将在网页聊天中开放。如需商业许可，请联系 [HermiTech Holdings LLC](https://hermi-tech-web.vercel.app/pages/contact/)。

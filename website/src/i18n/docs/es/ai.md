@@ -48,4 +48,4 @@ Los últimos resultados están en la [página de Tulpa AI](../ai.html#model).
 - **Android**: una app nativa con chat en streaming, el agente, proyectos, un editor y herramientas.
 - **iOS**: una app en SwiftUI con las mismas pantallas (iOS 17+), que durante la vista previa se instala con AltStore o SideStore.
 
-El modelo se ejecuta en los servidores de HermiTech; los pesos no se distribuyen. Pro es una suscripción mensual que se contrata desde el chat web con Stripe Checkout. Para licencias comerciales, contacta con [HermiTech Holdings LLC](https://hermi-tech-web.vercel.app/pages/contact/).
+El modelo se ejecuta en los servidores de HermiTech; los pesos no se distribuyen. La suscripción Pro se abrirá pronto desde el chat web. Para licencias comerciales, contacta con [HermiTech Holdings LLC](https://hermi-tech-web.vercel.app/pages/contact/).

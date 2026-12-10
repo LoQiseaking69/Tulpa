@@ -66,6 +66,6 @@ The latest results are on the [Tulpa AI page](../ai.html#model).
 - **iOS**: a SwiftUI app with the same screens (iOS 17+), installed with AltStore or
   SideStore during the preview.
 
-The model runs on HermiTech's servers; the weights are not distributed. Pro is a monthly
-subscription through Stripe Checkout, started from the web chat. For commercial licensing,
+The model runs on HermiTech's servers; the weights are not distributed. Pro upgrades open
+soon from the web chat. For commercial licensing,
 contact [HermiTech Holdings LLC](https://hermi-tech-web.vercel.app/pages/contact/).

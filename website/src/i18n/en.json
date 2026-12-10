@@ -36,7 +36,7 @@
       "everywhere_you_work": "Everywhere you work",
       "in_your_browser_in_rav": "In your browser, in the .RAV IDE side panel, in native Android and iOS apps, and as an MCP server that gives Claude, Cursor and other MCP clients the real Tulpa toolchain.",
       "free_to_try_pro_when": "Free to try. Pro when you build.",
-      "chat_is_open_to_everyone": "Chat is open to everyone in the browser, with no account: every code answer is compiler-checked and repaired before you see it. Pro adds the agent, Think mode, tools, firmware builds and the MCP server, with a key you get through Stripe Checkout.",
+      "chat_is_open_to_everyone": "Chat is open to everyone in the browser, with no account: every code answer is compiler-checked and repaired before you see it. Pro, opening soon, adds the agent, Think mode, tools, firmware builds and the MCP server.",
       "the_android_and_ios_apps": "The Android and iOS apps are signed pre-releases; the iOS app installs with AltStore or SideStore. The model runs on HermiTech's servers, and the weights are not distributed.",
       "open_the_web_chat_commercial": "<a class=\"btn btn-primary\" href=\"{{ai.api}}\" target=\"_blank\" rel=\"noopener\">Open the web chat</a><a class=\"btn\" href=\"{{company.url}}/pages/contact/\" target=\"_blank\" rel=\"noopener\">Commercial licensing</a>",
       "the_web_chat_open_to": "The web chat, open to everyone. Pro unlocks the agent, projects, tools, simulations, hardware and extensions."
@@ -359,7 +359,7 @@
       "install_tulpa_on_linux_macos": "Install Tulpa on Linux, macOS or a Raspberry Pi, get .RAV IDE for Windows with everything bundled, or start learning in the browser right now.",
       "downloads_open_tulpatutor_tulpa_on": "<a class=\"btn btn-primary\" href=\"download.html\">Downloads</a> <a class=\"btn\" href=\"{{tutor.web}}\" rel=\"noopener\" target=\"_blank\">Open TulpaTutor</a> <a class=\"btn\" href=\"{{tulpa.repo}}\" rel=\"noopener\" target=\"_blank\">Tulpa on GitHub</a>",
       "about_4x_faster": "· about 4× faster",
-      "whole_language_mcu_kernels": "The whole language runs on a Pico or an ESP32 on the Tulpa VM, and the <code>x86_64-kernel</code> target compiles bare-metal kernels with no C runtime, like the one in SephOS."
+      "whole_language_mcu_kernels": "The whole language runs on a Pico or an ESP32 on the Tulpa VM. Built from source, Tulpa also compiles bare-metal x86-64 kernels with no C runtime, like the one in SephOS."
     },
     "tulpa": {
       "tulpa_source_available_bsl_1": "<span class=\"dot\"></span>Tulpa {{tulpa.version}} · source-available (BSL 1.1)",

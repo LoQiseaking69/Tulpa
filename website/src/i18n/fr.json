@@ -307,7 +307,7 @@
       "install_tulpa_on_linux_macos": "Installez Tulpa sur Linux, macOS ou un Raspberry Pi, prenez .RAV IDE pour Windows avec tout inclus, ou commencez à apprendre dès maintenant dans le navigateur.",
       "downloads_open_tulpatutor_tulpa_on": "<a class=\"btn btn-primary\" href=\"download.html\">Téléchargements</a> <a class=\"btn\" href=\"{{tutor.web}}\" rel=\"noopener\" target=\"_blank\">Ouvrir TulpaTutor</a> <a class=\"btn\" href=\"{{tulpa.repo}}\" rel=\"noopener\" target=\"_blank\">Tulpa sur GitHub</a>",
       "about_4x_faster": "· environ 4× plus rapide",
-      "whole_language_mcu_kernels": "Tout le langage tourne sur un Pico ou un ESP32 sur la VM Tulpa, et la cible <code>x86_64-kernel</code> compile des noyaux bare-metal sans runtime C, comme celui de SephOS."
+      "whole_language_mcu_kernels": "Tout le langage tourne sur un Pico ou un ESP32 sur la VM Tulpa. Compilé depuis les sources, Tulpa produit aussi des noyaux x86-64 bare-metal sans runtime C, comme celui de SephOS."
     },
     "tulpa": {
       "tulpa_source_available_bsl_1": "<span class=\"dot\"></span>Tulpa {{tulpa.version}} · source disponible (BSL 1.1)",
@@ -566,7 +566,7 @@
       "everywhere_you_work": "Partout où vous travaillez",
       "in_your_browser_in_rav": "Dans votre navigateur, dans le panneau latéral de .RAV IDE, dans les apps natives Android et iOS, et comme serveur MCP qui donne à Claude, Cursor et aux autres clients MCP la vraie chaîne d’outils Tulpa.",
       "free_to_try_pro_when": "Gratuit pour essayer. Pro quand vous construisez.",
-      "chat_is_open_to_everyone": "Le chat est ouvert à tous dans le navigateur, sans compte : chaque réponse contenant du code est vérifiée par le compilateur et réparée avant que vous ne la voyiez. Pro ajoute l’agent, le mode Think, les outils, la compilation de firmware et le serveur MCP, avec une clé obtenue via Stripe Checkout.",
+      "chat_is_open_to_everyone": "Le chat est ouvert à tous dans le navigateur, sans compte : chaque réponse contenant du code est vérifiée par le compilateur et réparée avant que vous ne la voyiez. Pro, bientôt ouvert, ajoute l’agent, le mode Think, les outils, la compilation de firmware et le serveur MCP.",
       "the_android_and_ios_apps": "Les apps Android et iOS sont des préversions signées ; l’app iOS s’installe avec AltStore ou SideStore. Le modèle tourne sur les serveurs de HermiTech et les poids ne sont pas distribués.",
       "open_the_web_chat_commercial": "<a class=\"btn btn-primary\" href=\"{{ai.api}}\" target=\"_blank\" rel=\"noopener\">Ouvrir le chat web</a><a class=\"btn\" href=\"{{company.url}}/pages/contact/\" target=\"_blank\" rel=\"noopener\">Licences commerciales</a>",
       "the_web_chat_open_to": "Le chat web, ouvert à tous. Pro débloque l’agent, les projets, les outils, les simulations, le matériel et les extensions."

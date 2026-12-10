@@ -318,6 +318,10 @@ would. `TULPA_MAX_XFER` sets the largest bus transfer (the default is 256 bytes)
 
 ## Bare-metal kernels (`x86_64-kernel`)
 
+> [!NOTE]
+> This target is on `main` and comes with the next release. The v3.6.0 binaries don't have it yet,
+> so [build from source](../website/src/docs/installation.md) to use it.
+
 `tulpa build kernel.rav --target x86_64-kernel -o kernel.o` compiles a whole program for a CPU
 with nothing underneath it: no C library, no HAL, no runtime. The object exports the top-level
 code as `tulpa_entry` and carries its own `memset`/`memcpy`/`memmove`/`memcmp`. It is built

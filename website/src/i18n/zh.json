@@ -307,7 +307,7 @@
       "install_tulpa_on_linux_macos": "在 Linux、macOS 或树莓派上安装 Tulpa，获取一切都已打包好的 Windows 版 .RAV IDE，或者现在就在浏览器中开始学习。",
       "downloads_open_tulpatutor_tulpa_on": "<a class=\"btn btn-primary\" href=\"download.html\">下载</a> <a class=\"btn\" href=\"{{tutor.web}}\" rel=\"noopener\" target=\"_blank\">打开 TulpaTutor</a> <a class=\"btn\" href=\"{{tulpa.repo}}\" rel=\"noopener\" target=\"_blank\">GitHub 上的 Tulpa</a>",
       "about_4x_faster": "· 约快 4 倍",
-      "whole_language_mcu_kernels": "整个语言可在 Pico 或 ESP32 上的 Tulpa VM 中运行，<code>x86_64-kernel</code> 目标还能编译无需 C 运行时的裸机内核，SephOS 的内核就是这样构建的。"
+      "whole_language_mcu_kernels": "整个语言可在 Pico 或 ESP32 上的 Tulpa VM 中运行。从源码构建时，Tulpa 还能编译无需 C 运行时的 x86-64 裸机内核，SephOS 的内核就是这样构建的。"
     },
     "tulpa": {
       "tulpa_source_available_bsl_1": "<span class=\"dot\"></span>Tulpa {{tulpa.version}} · 源码可用（BSL 1.1）",
@@ -566,7 +566,7 @@
       "everywhere_you_work": "随处可用",
       "in_your_browser_in_rav": "在浏览器中、在 .RAV IDE 侧边栏中、在原生 Android 和 iOS 应用中，还可作为 MCP 服务器，让 Claude、Cursor 等 MCP 客户端使用真实的 Tulpa 工具链。",
       "free_to_try_pro_when": "免费试用，开发时升级 Pro。",
-      "chat_is_open_to_everyone": "聊天在浏览器中向所有人开放，无需账号：每个代码回答在你看到之前都已经过编译器检查和修复。Pro 增加智能体、Think 模式、工具、固件构建和 MCP 服务器，通过 Stripe Checkout 获取密钥。",
+      "chat_is_open_to_everyone": "聊天在浏览器中向所有人开放，无需账号：每个代码回答在你看到之前都已经过编译器检查和修复。即将开放的 Pro 将增加智能体、Think 模式、工具、固件构建和 MCP 服务器。",
       "the_android_and_ios_apps": "Android 和 iOS 应用为已签名的预发布版本；iOS 应用通过 AltStore 或 SideStore 安装。模型运行在 HermiTech 的服务器上，权重不对外分发。",
       "open_the_web_chat_commercial": "<a class=\"btn btn-primary\" href=\"{{ai.api}}\" target=\"_blank\" rel=\"noopener\">打开网页聊天</a><a class=\"btn\" href=\"{{company.url}}/pages/contact/\" target=\"_blank\" rel=\"noopener\">商业许可</a>",
       "the_web_chat_open_to": "网页聊天，向所有人开放。Pro 解锁智能体、项目、工具、仿真、硬件和扩展。"
