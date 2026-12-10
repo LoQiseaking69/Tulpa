@@ -10,6 +10,7 @@
 pub mod ast;
 pub mod builtins;
 pub mod bundle;
+pub mod crypto;
 pub mod depin;
 pub mod devices;
 pub mod dyncode;
@@ -27,6 +28,7 @@ pub mod lsp_robot;
 pub mod mujoco;
 pub mod native;
 pub mod nn;
+pub mod os;
 pub mod parser;
 pub mod pkg;
 pub mod proc;

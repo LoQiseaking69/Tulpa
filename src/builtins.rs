@@ -74,6 +74,13 @@ fn num_value(f: f64) -> Value {
 const GLOBALS: &[(&str, NativeFn)] = &[
     ("print", b_print),
     ("println", b_print),
+    ("eprint", b_eprint),
+    ("write_out", |i, a| {
+        // the text exactly as given (no separator, no newline), to stdout
+        let t: Vec<String> = a.iter().map(|v| v.to_string()).collect();
+        i.write_out(&t.join(""));
+        Ok(Value::Nil)
+    }),
     ("input", b_input),
     ("len", b_len),
     ("str", b_str),
@@ -279,6 +286,20 @@ const GLOBALS: &[(&str, NativeFn)] = &[
             .map_err(|e| e.to_string())
     }),
     ("append_file", b_append_file),
+    ("read_bytes", |_, a| {
+        arity("read_bytes", &a, 1, 1)?;
+        std::fs::read(s_arg("read_bytes", &a[0])?)
+            .map(|b| Value::from_bytes(&b))
+            .map_err(|e| e.to_string())
+    }),
+    ("write_bytes", |_, a| {
+        arity("write_bytes", &a, 2, 2)?;
+        let path = s_arg("write_bytes", &a[0])?;
+        make_parent(&path)?;
+        std::fs::write(path, a[1].to_bytes()?)
+            .map(|_| Value::Nil)
+            .map_err(|e| e.to_string())
+    }),
     ("format", b_format),
     ("hex", |_, a| {
         arity("hex", &a, 1, 1)?;
@@ -387,6 +408,8 @@ const MODULES: &[&str] = &[
     "mujoco",
     "proc",
     "depin",
+    "os",
+    "crypto",
 ];
 
 pub fn module_exists(m: &str) -> bool {
@@ -429,6 +452,8 @@ pub fn path(m: &str, name: &str) -> Option<Value> {
         ("tlink", _) => crate::link::path(name),
         ("mujoco", _) => crate::mujoco::path(name),
         ("proc", _) => crate::proc::path(name),
+        ("os", _) => crate::os::path(name),
+        ("crypto", _) => crate::crypto::path(name),
         ("depin", _) => crate::depin::path(name),
         _ => devices::path(m, name),
     }
@@ -530,6 +555,22 @@ fn b_print(i: I, a: Vec<Value>) -> Res {
         );
     }
     i.write_out(&format!("{}\n", s.join(" ")));
+    Ok(Value::Nil)
+}
+
+/// Like print, to standard error (diagnostics that must not mix with a program's output).
+fn b_eprint(i: I, a: Vec<Value>) -> Res {
+    use std::io::Write;
+    let mut s: Vec<String> = Vec::with_capacity(a.len());
+    for v in &a {
+        s.push(
+            i.stringify(v)
+                .map_err(|c| unwrap_ctrl(Err(c)).unwrap_err())?,
+        );
+    }
+    let mut e = std::io::stderr().lock();
+    let _ = writeln!(e, "{}", s.join(" "));
+    let _ = e.flush();
     Ok(Value::Nil)
 }
 
@@ -1569,7 +1610,7 @@ fn dict_method(i: I, d: &Rc<std::cell::RefCell<Dict>>, name: &str, a: Vec<Value>
 /// Names of all global builtins and constants (for tooling such as the language server).
 pub fn global_names() -> Vec<&'static str> {
     let mut v: Vec<&'static str> = GLOBALS.iter().map(|(n, _)| *n).collect();
-    v.extend(["PI", "TAU", "E", "HIGH", "LOW", "ARGS"]);
+    v.extend(["PI", "TAU", "E", "HIGH", "LOW", "ARGS", "SCRIPT"]);
     v
 }
 
@@ -1594,6 +1635,8 @@ pub fn module_members(m: &str) -> Vec<&'static str> {
         "cosim" => vec!["connect", "available"],
         "mujoco" => crate::mujoco::NAMES.to_vec(),
         "proc" => crate::proc::NAMES.to_vec(),
+        "os" => crate::os::NAMES.to_vec(),
+        "crypto" => crate::crypto::NAMES.to_vec(),
         "depin" => crate::depin::NAMES.to_vec(),
         "tlink" => crate::link::names(),
         "math" | "std" => GLOBALS.iter().map(|(n, _)| *n).collect(),

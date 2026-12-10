@@ -503,7 +503,8 @@ Setup for VS Code and Neovim is in `editors/`.
 
 ## Standard library (globals)
 
-- **I/O:** `print(...)`, `input(prompt)`, `read_file`, `write_file`, `append_file`
+- **I/O:** `print(...)`, `eprint(...)` (to stderr), `write_out(...)` (no newline), `input(prompt)`, `read_file`, `write_file`, `append_file`, `read_bytes`, `write_bytes`
+- **Program:** `ARGS` (the arguments), `SCRIPT` (the program's own path; `nil` in a bundle, where `os::exe()` is the program)
 - **Conversion:** `str int float bool repr type list dict`
   - `int("0x1F")` parses hex and `int("101", 2)` takes a radix.
 - **Math:** `abs min max sum round floor ceil sqrt pow exp log log10 sin cos tan asin acos atan atan2 hypot radians degrees clamp lerp`
@@ -525,6 +526,13 @@ other Tulpa drafts still run, but it isn't required.
 - `kin::velocity(v0, a, t)`, `kin::position(x0, v0, a, t)`, `kin::acceleration(dv, t)`,
   `kin::time_of_flight(v, deg)`, `kin::range(v, deg)`, `kin::max_height(v, deg)`
 - `kin::fk2(l1, l2, θ1, θ2)` returns `[x, y]`. `kin::ik2(l1, l2, x, y, elbow_up=false)` returns `[θ1, θ2]`. Angles are in degrees.
+- `os::` — the system beneath the program: `stat exists is_dir is_file list_dir mkdir remove
+  remove_tree rename copy chmod chown realpath write_new append_mode`, `uid euid gid egid groups
+  pid exe argv0 hostname`, and Unix domain sockets (`unix_listen(path, mode, gid)` →
+  `accept()`; `unix_connect(path)` / `unix_from_fd(fd)` → `peer()` (kernel-verified pid/uid/gid),
+  `send(text, fds)`, `recv()` → `{data, fds}`, `read_line()`, `gone()`, `detach()`), `close(fd)`.
+  `proc::start`/`run` take `stdio: "inherit" | [in, out, err]`, `uid`, `gid` and `groups`.
+- `crypto::sha256 sha256_file hmac_sha256 random_hex ed25519_keygen ed25519_public ed25519_sign ed25519_verify`
 - `GPIO::new`, `I2C::new`, `SPI::new`, `UART::new`, `PID::new`, `sim::*`: see the
   [device guide](device_integration.md)
 

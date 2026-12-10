@@ -261,6 +261,10 @@ pub struct Options {
     pub embedded: bool,
     /// Allow `sim::*` calls (they link against the simulation HAL).
     pub sim: bool,
+    /// Bare-metal kernel (`--target x86_64-kernel`): no C runtime at all. The module carries its
+    /// own `memset`/`memcpy`/`memmove`/`memcmp`, violations go to the program's
+    /// `fn panic(msg: str)` (or trap), and `hw::*` port I/O and memory access are available.
+    pub kernel: bool,
     /// Names bound to imported modules (`import "x" as m`): `m.f()` calls the merged `f`.
     pub module_aliases: Vec<String>,
 }
@@ -1019,11 +1023,29 @@ pub fn emit_program(prog: &[Stmt], module: &str, opts: &Options) -> Report {
         }
         let _ = writeln!(ir, "@tulpa.checking = internal global i1 false");
     }
-    ir.push_str(if opts.embedded {
+    let kernel_panic = sigs
+        .get("panic")
+        .filter(|s| s.params.len() == 1 && s.params[0].1 == Ty::Str);
+    let kernel_rt = kernel_panic.map(|s| {
+        let ret = if s.void { "void" } else { s.ret.ll() };
+        RUNTIME_KERNEL_PANIC.replace(
+            "call void @tulpa_panic",
+            &format!("call {ret} @tulpa_panic"),
+        )
+    });
+    ir.push_str(if opts.kernel {
+        match &kernel_rt {
+            Some(rt) => rt.as_str(),
+            None => RUNTIME_KERNEL_TRAP,
+        }
+    } else if opts.embedded {
         RUNTIME_EMBEDDED
     } else {
         RUNTIME
     });
+    if opts.kernel {
+        ir.push_str(RUNTIME_KERNEL_MEM);
+    }
     let mut decl_list: Vec<&&str> = decls.iter().collect();
     decl_list.sort();
     for d in decl_list {
@@ -1190,6 +1212,107 @@ declare void @tulpa_hal_panic(ptr) noreturn
 define weak void @tulpa_violation(ptr %msg) noreturn {
   call void @tulpa_hal_panic(ptr %msg)
   unreachable
+}
+"#;
+
+/// Bare-metal kernels: violations go to the program's own `fn panic(msg: str)`; if it returns,
+/// the CPU is stopped.
+const RUNTIME_KERNEL_PANIC: &str = r#"
+declare double @llvm.pow.f64(double, double)
+declare double @llvm.powi.f64.i32(double, i32)
+declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64)
+declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64)
+declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64)
+
+define weak void @tulpa_violation(ptr %msg) noreturn {
+  call void @tulpa_panic(ptr %msg)
+  br label %halt
+halt:
+  call void asm sideeffect "cli; hlt", "~{memory}"()
+  br label %halt
+}
+"#;
+
+/// Bare-metal kernels without a `panic` function: violations stop the CPU.
+const RUNTIME_KERNEL_TRAP: &str = r#"
+declare double @llvm.pow.f64(double, double)
+declare double @llvm.powi.f64.i32(double, i32)
+declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64)
+declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64)
+declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64)
+
+define weak void @tulpa_violation(ptr %msg) noreturn {
+  br label %halt
+halt:
+  call void asm sideeffect "cli; hlt", "~{memory}"()
+  br label %halt
+}
+"#;
+
+/// The memory primitives LLVM may call for copies and fills. A kernel has no C library, so the
+/// compiler emits them itself, with string instructions (they cannot call back into themselves).
+const RUNTIME_KERNEL_MEM: &str = r#"
+define weak ptr @memset(ptr %d, i32 %c, i64 %n) "no-builtins" {
+  %b = trunc i32 %c to i8
+  call void asm sideeffect "rep stosb", "{rdi},{al},{rcx},~{rdi},~{rcx},~{memory}"(ptr %d, i8 %b, i64 %n)
+  ret ptr %d
+}
+define weak ptr @memcpy(ptr %d, ptr %s, i64 %n) "no-builtins" {
+  call void asm sideeffect "rep movsb", "{rdi},{rsi},{rcx},~{rdi},~{rsi},~{rcx},~{memory}"(ptr %d, ptr %s, i64 %n)
+  ret ptr %d
+}
+define weak ptr @memmove(ptr %d, ptr %s, i64 %n) "no-builtins" {
+  %di = ptrtoint ptr %d to i64
+  %si = ptrtoint ptr %s to i64
+  %fwd = icmp ule i64 %di, %si
+  %end = add i64 %si, %n
+  %far = icmp uge i64 %di, %end
+  %f = or i1 %fwd, %far
+  br i1 %f, label %forward, label %backward
+forward:
+  call void asm sideeffect "rep movsb", "{rdi},{rsi},{rcx},~{rdi},~{rsi},~{rcx},~{memory}"(ptr %d, ptr %s, i64 %n)
+  ret ptr %d
+backward:
+  %z = icmp eq i64 %n, 0
+  br i1 %z, label %done, label %back2
+back2:
+  %dl = getelementptr i8, ptr %d, i64 %n
+  %dl1 = getelementptr i8, ptr %dl, i64 -1
+  %sl = getelementptr i8, ptr %s, i64 %n
+  %sl1 = getelementptr i8, ptr %sl, i64 -1
+  call void asm sideeffect "std; rep movsb; cld", "{rdi},{rsi},{rcx},~{rdi},~{rsi},~{rcx},~{memory},~{dirflag}"(ptr %dl1, ptr %sl1, i64 %n)
+  br label %done
+done:
+  ret ptr %d
+}
+define weak i32 @memcmp(ptr %a, ptr %b, i64 %n) "no-builtins" {
+entry:
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %entry ], [ %i1, %next ]
+  %more = icmp ult i64 %i, %n
+  br i1 %more, label %body, label %eq
+body:
+  %pa = getelementptr i8, ptr %a, i64 %i
+  %pb = getelementptr i8, ptr %b, i64 %i
+  %x = load volatile i8, ptr %pa
+  %y = load volatile i8, ptr %pb
+  %same = icmp eq i8 %x, %y
+  %i1 = add i64 %i, 1
+  br i1 %same, label %next, label %diff
+next:
+  br label %loop
+diff:
+  %xi = zext i8 %x to i32
+  %yi = zext i8 %y to i32
+  %r = sub i32 %xi, %yi
+  ret i32 %r
+eq:
+  ret i32 0
+}
+define weak i32 @bcmp(ptr %a, ptr %b, i64 %n) "no-builtins" {
+  %r = call i32 @memcmp(ptr %a, ptr %b, i64 %n)
+  ret i32 %r
 }
 "#;
 
@@ -3214,6 +3337,7 @@ impl<'a> FnGen<'a> {
                 Ok(("0".into(), Ty::I64))
             }
             ("sim", _) => self.sim_call(n, args),
+            ("hw", _) => self.hw_call(n, args),
             ("math", f) => {
                 let mut vals = Vec::new();
                 for i in 0..args.len() {
@@ -3222,6 +3346,129 @@ impl<'a> FnGen<'a> {
                 self.builtin(f, vals)
             }
             _ => Err(format!("{m}::{n} is not supported natively")),
+        }
+    }
+
+    /// `hw::*`: port I/O, volatile physical memory and CPU control for bare-metal kernels
+    /// (`--target x86_64-kernel`). Addresses and values are ints; reads zero-extend.
+    fn hw_call(&mut self, n: &str, args: &[Expr]) -> G<(String, Ty)> {
+        if !self.ctx.opts.kernel {
+            return Err(format!(
+                "hw::{n} is only available in bare-metal kernel builds (--target x86_64-kernel)"
+            ));
+        }
+        let int_arg = |g: &mut Self, i: usize| -> G<String> {
+            let v = g
+                .arg(args, i)?
+                .ok_or_else(|| format!("hw::{n} is missing argument {}", i + 1))?;
+            g.convert(v, Ty::I64)
+        };
+        // (LLVM int type, accumulator register) for each access width
+        let width = |name: &str| -> (&'static str, &'static str) {
+            match name {
+                "inb" | "outb" | "peek8" | "poke8" => ("i8", "al"),
+                "inw" | "outw" | "peek16" | "poke16" => ("i16", "ax"),
+                "inl" | "outl" | "peek32" | "poke32" => ("i32", "eax"),
+                _ => ("i64", "rax"),
+            }
+        };
+        match n {
+            "inb" | "inw" | "inl" => {
+                let (ty, reg) = width(n);
+                let port = int_arg(self, 0)?;
+                let p16 = self.t();
+                self.line(format!("{p16} = trunc i64 {port} to i16"));
+                let v = self.t();
+                self.line(format!(
+                    "{v} = call {ty} asm sideeffect \"in %dx, %{reg}\", \"={{{reg}}},{{dx}},~{{memory}}\"(i16 {p16})"
+                ));
+                let r = self.t();
+                self.line(format!("{r} = zext {ty} {v} to i64"));
+                Ok((r, Ty::I64))
+            }
+            "outb" | "outw" | "outl" => {
+                let (ty, reg) = width(n);
+                let port = int_arg(self, 0)?;
+                let val = int_arg(self, 1)?;
+                let p16 = self.t();
+                self.line(format!("{p16} = trunc i64 {port} to i16"));
+                let v = self.t();
+                self.line(format!("{v} = trunc i64 {val} to {ty}"));
+                self.line(format!(
+                    "call void asm sideeffect \"out %{reg}, %dx\", \"{{{reg}}},{{dx}},~{{memory}}\"({ty} {v}, i16 {p16})"
+                ));
+                Ok(("0".into(), Ty::I64))
+            }
+            "peek8" | "peek16" | "peek32" | "peek64" => {
+                let (ty, _) = width(n);
+                let addr = int_arg(self, 0)?;
+                let p = self.t();
+                self.line(format!("{p} = inttoptr i64 {addr} to ptr"));
+                let v = self.t();
+                self.line(format!("{v} = load volatile {ty}, ptr {p}, align 1"));
+                if ty == "i64" {
+                    return Ok((v, Ty::I64));
+                }
+                let r = self.t();
+                self.line(format!("{r} = zext {ty} {v} to i64"));
+                Ok((r, Ty::I64))
+            }
+            "poke8" | "poke16" | "poke32" | "poke64" => {
+                let (ty, _) = width(n);
+                let addr = int_arg(self, 0)?;
+                let val = int_arg(self, 1)?;
+                let p = self.t();
+                self.line(format!("{p} = inttoptr i64 {addr} to ptr"));
+                let v = if ty == "i64" {
+                    val
+                } else {
+                    let v = self.t();
+                    self.line(format!("{v} = trunc i64 {val} to {ty}"));
+                    v
+                };
+                self.line(format!("store volatile {ty} {v}, ptr {p}, align 1"));
+                Ok(("0".into(), Ty::I64))
+            }
+            "halt" | "pause" | "cli" | "sti" => {
+                let ins = match n {
+                    "halt" => "hlt",
+                    other => other,
+                };
+                self.line(format!(
+                    "call void asm sideeffect \"{ins}\", \"~{{memory}}\"()"
+                ));
+                Ok(("0".into(), Ty::I64))
+            }
+            "sym" => {
+                // hw::sym("name"): the address of a symbol the linker or boot code defines
+                let name = match args.first() {
+                    Some(Expr::Str(s))
+                        if !s.is_empty()
+                            && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                            && !s.starts_with(|c: char| c.is_ascii_digit()) =>
+                    {
+                        s.clone()
+                    }
+                    _ => return Err("hw::sym needs a string literal naming a C symbol".into()),
+                };
+                let decl: &'static str =
+                    Box::leak(format!("@{name} = external global i8").into_boxed_str());
+                self.decls.insert(decl);
+                let r = self.t();
+                self.line(format!("{r} = ptrtoint ptr @{name} to i64"));
+                Ok((r, Ty::I64))
+            }
+            "addr" => {
+                // hw::addr(s): the address of a string's bytes (NUL-terminated)
+                let v = self.arg(args, 0)?.ok_or("hw::addr needs a string")?;
+                if v.1 != Ty::Str {
+                    return Err("hw::addr takes a string".into());
+                }
+                let r = self.t();
+                self.line(format!("{r} = ptrtoint ptr {} to i64", v.0));
+                Ok((r, Ty::I64))
+            }
+            _ => Err(format!("hw::{n} is not a hardware intrinsic")),
         }
     }
 

@@ -1,0 +1,45 @@
+# os:: and crypto::, run with:  tulpa test tests/tulpa/os_crypto_test.rav
+
+define_test!(files_and_metadata, {
+    let d = f"/tmp/tulpa-os-{os::pid()}"
+    os::remove_tree(d)
+    os::mkdir(d + "/a/b")
+    os::write_new(d + "/a/k", "secret", int("600", 8))
+    assert_eq!(os::stat(d + "/a/k").mode, int("600", 8))
+    assert_eq!(os::stat(d + "/nope"), nil)
+    let failed = false
+    try { os::write_new(d + "/a/k", "again") } catch e { failed = true }
+    assert failed
+    write_bytes(d + "/a/b/bin", [0, 255, 10])
+    assert_eq!(read_bytes(d + "/a/b/bin"), [0, 255, 10])
+    os::rename(d + "/a/b/bin", d + "/a/bin")
+    assert_eq!(os::list_dir(d + "/a"), ["b", "bin", "k"])
+    os::remove_tree(d)
+    assert not os::exists(d)
+})
+
+define_test!(ed25519_and_sha256, {
+    assert_eq!(crypto::sha256("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    write_file(f"/tmp/tulpa-sha-{os::pid()}", "abc")
+    assert_eq!(crypto::sha256_file(f"/tmp/tulpa-sha-{os::pid()}"), crypto::sha256("abc"))
+    let k = crypto::ed25519_keygen()
+    let sig = crypto::ed25519_sign(k.secret, "msg")
+    assert crypto::ed25519_verify(k.public, "msg", sig)
+    assert not crypto::ed25519_verify(k.public, "msh", sig)
+    assert_eq!(crypto::ed25519_public(k.secret), k.public)
+})
+
+define_test!(unix_sockets_pass_descriptors, {
+    let p = f"/tmp/tulpa-sock-{os::pid()}"
+    let l = os::unix_listen(p, int("600", 8))
+    let c = os::unix_connect(p)
+    let s = l.accept()
+    c.send("hi\n", [1])
+    let m = s.recv()
+    assert_eq!(m.data, "hi\n")
+    assert_eq!(len(m.fds), 1)
+    assert_eq!(s.peer().pid, os::pid())
+    os::close(m.fds[0])
+    c.close()
+    assert s.gone()
+})
