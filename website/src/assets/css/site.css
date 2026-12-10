@@ -534,3 +534,7 @@ body.is-docs .footer { margin-top: 0; }
 [dir="rtl"] .prose .anchor { left: auto; right: -22px; }
 [dir="rtl"] .pager .next { text-align: left; }
 [dir="rtl"] pre, [dir="rtl"] code, [dir="rtl"] .code, [dir="rtl"] .window, [dir="rtl"] .install-line, [dir="rtl"] .window-out, [dir="rtl"] .bench, [dir="rtl"] table code { direction: ltr; text-align: left; unicode-bidi: isolate; }
+
+/* Screenshot with a caption under it */
+.shot-caption { margin: 0 auto; max-width: 980px; }
+.shot-caption figcaption { padding: 12px 16px 14px; font-size: 14px; color: var(--muted, #9aa4b8); border-top: 1px solid var(--line, rgba(255,255,255,.08)); }

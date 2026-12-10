@@ -14,7 +14,7 @@ La idea central de Tulpa es que el software que interactúa con el mundo físico
 | **.RAV IDE** | IDE de escritorio y suite de simulación: cosimulación MuJoCo, telemetría, demostraciones, despliegue | Instalador para Windows; Linux y macOS desde el código fuente | 2.5.0 |
 | **Tulpa Field** | Todo el runtime en tu teléfono: editor, sensores, cosimulación 3D, REPL | Android 8.0+, iOS 16+ | 1.6.0 |
 | **TulpaTutor** | Curso interactivo sobre el runtime real compilado a WebAssembly | Web, Android, iOS | 1.1.0 |
-| **Tulpa AI** | Asistente agéntico que escribe, corrige y explica Tulpa y lo comprueba con el compilador | Android, iOS (vista previa privada) | 0.2.0 |
+| **Tulpa AI** | Asistente agéntico que escribe, corrige y explica Tulpa y lo comprueba con el compilador | Web, Android, iOS (vista previa pública) | 0.2.0 |
 
 [Cómo encaja todo](ecosystem.md) explica qué producto usar en cada caso y cómo comparten la misma cadena de herramientas.
 

@@ -1,15 +1,15 @@
-<!--{"title": "Tulpa AI", "active": "ai", "description": "Tulpa AI is the agentic platform for Tulpa developers: an AI assistant that writes, fixes and explains Tulpa code and checks its work against the real compiler. Android and iOS, private preview.", "search": "Tulpa AI assistant agent agentic chat model LLM code generation fix compiler errors explain docs exam benchmark Android iOS preview"}-->
+<!--{"title": "Tulpa AI", "active": "ai", "description": "Tulpa AI is the agentic platform for Tulpa developers: an AI assistant that writes, fixes and explains Tulpa code and checks its work against the real compiler. in your browser, in .RAV IDE, on Android and iOS, and as an MCP server.", "search": "Tulpa AI assistant agent agentic chat model LLM code generation fix compiler errors explain docs exam benchmark Android iOS preview"}-->
 <section class="page-hero">
   <div class="wrap hero-grid">
     <div>
       <img src="assets/img/ai/mark.png" alt="" width="64" height="64" style="border-radius:14px">
-      <span data-t="ai.tulpa_ai_android_ios" class="eyebrow" style="margin-top:18px"><span class="dot"></span>Tulpa AI {{ai.version}} · {{ai.status}} · Android · iOS</span>
+      <span data-t="ai.tulpa_ai_web_android_ios" class="eyebrow" style="margin-top:18px"><span class="dot"></span>Tulpa AI {{ai.version}} · {{ai.status}} · Web · Android · iOS</span>
       <h1 data-t="ai.an_ai_that_knows_tulpa">An AI that knows Tulpa, <span class="grad">and checks its work.</span></h1>
       <p data-t="ai.tulpa_ai_is_the_agentic" class="sub">Tulpa AI is the agentic platform for Tulpa developers. Ask it to write a driver, fix a compiler error or explain a state machine. Before it answers, it runs the code through the real <code>tulpa</code> toolchain and repairs what fails.</p>
-      <div data-t="ai.the_model_how_it_works" class="cta-row">
-        <a class="btn btn-primary" href="#model">The model</a>
+      <div data-t="ai.try_it_the_model_how" class="cta-row">
+        <a class="btn btn-primary" href="{{ai.api}}" target="_blank" rel="noopener">Try it free in your browser</a>
+        <a class="btn" href="#model">The model</a>
         <a class="btn" href="docs/ai.html">How it works</a>
-        <a class="btn" href="#access">Get access</a>
       </div>
     </div>
     <div class="frame reveal"><img src="assets/img/ai/startup.webp" alt="Tulpa AI: the agentic platform for Tulpa developers"></div>
@@ -28,8 +28,14 @@
       <div class="card reveal"><h3 data-t="ai.explain">Explain</h3><p data-t="ai.walks_through_unfamiliar_code_and">Walks through unfamiliar code and language features, from units of measure to safety envelopes.</p></div>
       <div class="card reveal"><h3 data-t="ai.agent_mode">Agent mode</h3><p data-t="ai.plans_a_change_runs_tulpa">Plans a change, runs <code>tulpa check</code>, <code>run</code>, <code>test</code> and <code>prove</code> in a sandbox, repairs from the diagnostics and shows you a diff to approve.</p></div>
       <div class="card reveal"><h3 data-t="ai.knows_the_ecosystem">Knows the ecosystem</h3><p data-t="ai.ships_with_a_knowledge_pack">Ships with a knowledge pack of the Tulpa docs, examples and <code>std/</code>, and knows .RAV IDE, Tulpa Field and TulpaTutor.</p></div>
-      <div class="card reveal"><h3 data-t="ai.built_for_phones">Built for phones</h3><p data-t="ai.native_android_and_swiftui_ios">Native Android and SwiftUI iOS apps with streaming chat, projects, an editor and tools.</p></div>
+      <div class="card reveal"><h3 data-t="ai.everywhere_you_work">Everywhere you work</h3><p data-t="ai.in_your_browser_in_rav">In your browser, in the .RAV IDE side panel, in native Android and iOS apps, and as an MCP server that gives Claude, Cursor and other MCP clients the real Tulpa toolchain.</p></div>
     </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <figure class="frame reveal shot-caption"><img src="assets/img/ai/web-preview.webp" alt="The Tulpa AI web chat: presets, the verified-by-tulpa badge and the composer" width="1400" height="1106" loading="lazy" data-zoom><figcaption data-t="ai.the_web_chat_open_to">The web chat, open to everyone. Pro unlocks the agent, projects, tools, simulations, hardware and extensions.</figcaption></figure>
   </div>
 </section>
 
@@ -58,10 +64,10 @@
     </div>
     <div class="reveal" id="access">
       <span data-t="ai.access" class="kicker">Access</span>
-      <h2 data-t="ai.private_preview">Private preview.</h2>
-      <p data-t="ai.tulpa_ai_is_in_a">Tulpa AI {{ai.version}} is in a private preview for Android and iOS while the model and agent mature. Builds are signed pre-releases; the iOS app installs with AltStore or SideStore.</p>
-      <p data-t="ai.the_model_runs_on_hermitech">The model runs on HermiTech's servers, and the weights are not distributed.</p>
-      <p data-t="ai.interested_in_early_access_or" class="note">Interested in early access or a commercial licence? Contact HermiTech LLC through <a href="{{tulpa.repo}}" target="_blank" rel="noopener">GitHub</a>.</p>
+      <h2 data-t="ai.free_to_try_pro_when">Free to try. Pro when you build.</h2>
+      <p data-t="ai.chat_is_open_to_everyone">Chat is open to everyone in the browser, with no account: every code answer is compiler-checked and repaired before you see it. Pro, opening soon, adds the agent, Think mode, tools, firmware builds and the MCP server.</p>
+      <p data-t="ai.the_android_and_ios_apps">The Android and iOS apps are signed pre-releases; the iOS app installs with AltStore or SideStore. The model runs on HermiTech's servers, and the weights are not distributed.</p>
+      <div data-t="ai.open_the_web_chat_commercial" class="cta-row"><a class="btn btn-primary" href="{{ai.api}}" target="_blank" rel="noopener">Open the web chat</a><a class="btn" href="{{company.url}}/pages/contact/" target="_blank" rel="noopener">Commercial licensing</a></div>
     </div>
   </div>
 </section>

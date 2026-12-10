@@ -47,4 +47,4 @@ always has the latest builds.
 ## Licensing
 
 Tulpa, .RAV IDE, Tulpa Field and TulpaTutor are source-available under the Business Source
-License 1.1. Tulpa AI is a private preview. See [Licensing](licensing.md).
+License 1.1. Tulpa AI is in public preview: free web chat, with a Pro subscription for the agent and tools. See [Licensing](licensing.md).

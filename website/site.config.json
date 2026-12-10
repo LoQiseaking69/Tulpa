@@ -50,7 +50,7 @@
   "ai": {
     "version": "0.2.0",
     "build": "pre.87",
-    "status": "Private preview",
+    "status": "Public preview",
     "model": "Tulpa AI v1",
     "base": "Qwen3.5-4B (Apache-2.0)",
     "examples": "1,645",

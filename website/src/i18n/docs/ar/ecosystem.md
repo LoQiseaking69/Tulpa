@@ -37,4 +37,4 @@
 
 ## الترخيص
 
-تتوفر شيفرة Tulpa و .RAV IDE و Tulpa Field و TulpaTutor بموجب Business Source License 1.1. أما Tulpa AI فهي في معاينة خاصة. راجع [الترخيص](licensing.md).
+تتوفر شيفرة Tulpa و .RAV IDE و Tulpa Field و TulpaTutor بموجب Business Source License 1.1. أما Tulpa AI فهي في معاينة عامة: دردشة ويب مجانية واشتراك Pro للوكيل والأدوات. راجع [الترخيص](licensing.md).

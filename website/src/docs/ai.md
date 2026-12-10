@@ -2,7 +2,8 @@
 
 Tulpa AI is the agentic platform for Tulpa developers: an AI assistant that writes, fixes and
 explains Tulpa code, and verifies what it writes with the real `tulpa` toolchain before it
-answers. It's in a **private preview** on Android and iOS.
+answers. It's in a **public preview**: chat is free for everyone in the [web chat](https://tulpa-api-production.up.railway.app), and
+Pro adds the agent, tools and an MCP server. The Android and iOS apps are pre-releases.
 
 > [!NOTE]
 > Tulpa AI is a separate app from [Tulpa Field](android.md). Tulpa Field is an offline IDE
@@ -47,9 +48,17 @@ Every model is graded by the real `tulpa` compiler, not by another model:
 | Knowledge | Compiler-verified questions on the language and its libraries |
 | Code generation | pass@1 on executable tasks: the program must run and print the right output |
 | Held-out programs | Real Tulpa programs that were never in the training data |
-| Agent | End-to-end tasks in the agent loop against `tulpa` 3.5.0 |
+| Agent | End-to-end tasks in the agent loop against `tulpa` 3.6.0 |
 
 The latest results are on the [Tulpa AI page](../ai.html#model).
+
+## Where to use it
+
+- **Web chat**: open [the web chat](https://tulpa-api-production.up.railway.app) in any browser. No account needed; code in every
+  answer is compiler-checked and repaired first. Think mode, tools and the agent are Pro.
+- **.RAV IDE**: the right-side chat panel, with a subscription.
+- **MCP server**: with a Pro key, `https://<api>/mcp` gives Claude, Claude Code, Cursor or any
+  MCP client the real Tulpa toolchain (check, run, test, prove, simulate, firmware builds).
 
 ## Apps
 
@@ -57,6 +66,6 @@ The latest results are on the [Tulpa AI page](../ai.html#model).
 - **iOS**: a SwiftUI app with the same screens (iOS 17+), installed with AltStore or
   SideStore during the preview.
 
-The model runs on HermiTech's servers; the weights are not distributed. For preview access or
-commercial licensing, contact HermiTech LLC through
-[GitHub](https://github.com/LoQiseaking69/Tulpa).
+The model runs on HermiTech's servers; the weights are not distributed. Pro upgrades open
+soon from the web chat. For commercial licensing,
+contact [HermiTech Holdings LLC](https://hermi-tech-web.vercel.app/pages/contact/).
