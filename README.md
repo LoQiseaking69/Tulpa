@@ -155,7 +155,8 @@ Tulpa has three execution tiers:
 3. **LLVM native compilation:** `tulpa build` emits textual LLVM IR for a whole program and
    compiles it with clang 14+. The output is a standalone executable (`--exe`, targets `sim` and
    `linux`), a firmware object for a microcontroller (`--target rp2040`, `esp32`, `esp32s3`,
-   `esp32c3`, ...), or a shared library, each with a C header for integration. It compiles:
+   `esp32c3`, ...), a bare-metal x86-64 kernel object (`--target x86_64-kernel`), or a shared
+   library, each with a C header for integration. It compiles:
    - numbers, booleans, quantities with units, strings, and fixed-size arrays;
    - structs with invariants, methods and interfaces;
    - GPIO, I2C, SPI, UART, PWM and Servo devices;
@@ -239,6 +240,9 @@ Tulpa ships native modules plus a standard library written in Tulpa.
 | `json::` | JSON encode/decode and files |
 | `tlm::` | Live telemetry for plots and events |
 | `cosim::` | Lock-step physics co-simulation over TCP |
+| `os::` | File metadata and directories, process identity, Unix domain sockets with kernel-verified peer credentials and descriptor passing |
+| `crypto::` | SHA-256 (also streamed from files), HMAC-SHA256, secure random, Ed25519 keys, signatures and verification |
+| `hw::` | Port I/O, volatile memory and CPU control, in `x86_64-kernel` builds only |
 
 ### Standard library
 
