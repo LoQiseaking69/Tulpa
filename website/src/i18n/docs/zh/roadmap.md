@@ -23,7 +23,7 @@
 | **.RAV IDE 2.7** | Tulpa 3.7：Packages 视图（浏览、安装、更新、固定和发布注册表中的包）和注册表设置。2.7.1 启动时适配屏幕：在笔记本和虚拟机窗口中最大化，编辑器保持为主区域。预装于 SephOS。 |
 | **.RAV IDE 2.6** | VS Code 风格的活动栏和侧边栏，以及 Tulpa AI 聊天栏，API 密钥保存在系统凭据存储中。 |
 | **.RAV IDE 2.5** | Tulpa 3.6：Robotics 面板和菜单（模型验证、控制、物理、录制/回放、RL 实验）、联合仿真协议 2，以及供远程程序使用的、基于 TLS 1.3 的无界面联合仿真服务器。 |
-| **.RAV IDE 2.4** | 由 HermiSim 更名为 .RAV IDE，启用新标识和新截图。现有安装、`hermisim.json` 项目和 `Documents\HermiSim` 文件夹继续可用，安装程序会就地升级。仓库现为 [dotRAV_IDE](https://github.com/LoQiseaking69/dotRAV_IDE)。 |
+| **.RAV IDE 2.4** | 全新标识与截图；安装程序就地升级旧版本，并保留现有项目和设置。 仓库现为 [dotRAV_IDE](https://github.com/LoQiseaking69/dotRAV_IDE)。 |
 | **.RAV IDE 2.3** | Tulpa 3.5：固件构建会报告所用的层级（静态原生代码或 Tulpa VM）、为串口上的开发板提供 Link Bridge 操作，以及 Firmware VM lab 项目。 |
 | **.RAV IDE 2.2** | Proofs 面板、Deploy Project to Board、Bundle、Tulpa Link Network 面板，以及内置的 Autonomy lab 项目。 |
 | **.RAV IDE 2.1** | Tulpa 3.3 工作流：Run Natively、Build Firmware for Board…、New Firmware Project…、`native`/`firmware` 运行类型、驱动 SDK 高亮和文档。 |

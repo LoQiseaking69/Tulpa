@@ -17,7 +17,7 @@ Un programme qui fonctionne à un endroit fonctionne donc ailleurs, et les exemp
 | Vous voulez | Utilisez |
 |---|---|
 | Apprendre le langage depuis zéro | [TulpaTutor](tutor.md) : leçons, exercices et bac à sable, rien à installer |
-| Écrire et tester du logiciel robotique sur un ordinateur | [.RAV IDE](hermisim.md), ou la [CLI](cli.md) avec l’[extension d’éditeur](editors.md) |
+| Écrire et tester du logiciel robotique sur un ordinateur | [.RAV IDE](rav-ide.md), ou la [CLI](cli.md) avec l’[extension d’éditeur](editors.md) |
 | Simuler un robot avec de la physique | La [co-simulation .RAV IDE](cosimulation.md) sur ordinateur, ou [Tulpa Field](android-sim.md) sur téléphone |
 | Programmer les capteurs de votre téléphone | [Tulpa Field et le module `phone::`](android-phone.md) |
 | Produire un firmware pour un Pico ou un ESP32 | Les [cibles embarquées](embedded.md) de la CLI, ou **Build Firmware for Board…** dans .RAV IDE |

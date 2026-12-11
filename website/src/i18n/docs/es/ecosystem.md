@@ -17,7 +17,7 @@ Así, un programa que funciona en un sitio funciona en los demás, y los ejemplo
 | Quieres | Usa |
 |---|---|
 | Aprender el lenguaje desde cero | [TulpaTutor](tutor.md): lecciones, ejercicios y un entorno de pruebas, nada que instalar |
-| Escribir y probar software robótico en un ordenador | [.RAV IDE](hermisim.md), o la [CLI](cli.md) con la [extensión del editor](editors.md) |
+| Escribir y probar software robótico en un ordenador | [.RAV IDE](rav-ide.md), o la [CLI](cli.md) con la [extensión del editor](editors.md) |
 | Simular un robot con física | La [cosimulación de .RAV IDE](cosimulation.md) en el escritorio, o [Tulpa Field](android-sim.md) en un teléfono |
 | Programar los sensores de tu teléfono | [Tulpa Field y el módulo `phone::`](android-phone.md) |
 | Compilar firmware para una Pico o un ESP32 | Los [destinos embebidos](embedded.md) de la CLI, o **Build Firmware for Board…** en .RAV IDE |

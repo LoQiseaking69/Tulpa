@@ -3,5 +3,32 @@
   "installCommand": "npm ci",
   "buildCommand": "node build.mjs",
   "outputDirectory": "_site",
-  "trailingSlash": false
+  "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/hermisim.html",
+      "destination": "/rav-ide.html",
+      "permanent": true
+    },
+    {
+      "source": "/hermisim",
+      "destination": "/rav-ide.html",
+      "permanent": true
+    },
+    {
+      "source": "/docs/hermisim.html",
+      "destination": "/docs/rav-ide.html",
+      "permanent": true
+    },
+    {
+      "source": "/:lang(es|fr|zh|ar)/hermisim.html",
+      "destination": "/:lang/rav-ide.html",
+      "permanent": true
+    },
+    {
+      "source": "/:lang(es|fr|zh|ar)/docs/hermisim.html",
+      "destination": "/:lang/docs/rav-ide.html",
+      "permanent": true
+    }
+  ]
 }

@@ -230,7 +230,7 @@ ${alts.map((a) => `<link rel="alternate" hreflang="${a.l}" href="${a.href}">`).j
     </a>
     <nav class="mainnav" aria-label="${u('main_nav', 'Main')}">
       ${link('tulpa.html', u('nav_language', 'Language'), 'tulpa')}
-      ${link('hermisim.html', '.RAV IDE', 'hermisim')}
+      ${link('rav-ide.html', '.RAV IDE', 'hermisim')}
       ${link('android.html', u('nav_field', 'Field'), 'android')}
       ${link('tutor.html', u('nav_tutor', 'Tutor'), 'tutor')}
       ${link('ai.html', u('nav_ai', 'AI'), 'ai')}
@@ -260,7 +260,7 @@ ${body}
         <p class="footer-versions">Tulpa ${esc(config.tulpa.version)} · .RAV IDE ${esc(config.hermisim.version)} · Field ${esc(config.android.version)} · Tutor ${esc(config.tutor.version)} · AI ${esc(config.ai.version)}</p></div>
     </div>
     <div class="footer-cols">
-      <div><h4>${u('f_products', 'Products')}</h4><a href="${root}tulpa.html">${u('f_tulpa_language', 'Tulpa language')}</a><a href="${root}hermisim.html">.RAV IDE</a><a href="${root}android.html">Tulpa Field</a><a href="${root}tutor.html">TulpaTutor</a><a href="${root}ai.html">Tulpa AI</a></div>
+      <div><h4>${u('f_products', 'Products')}</h4><a href="${root}tulpa.html">${u('f_tulpa_language', 'Tulpa language')}</a><a href="${root}rav-ide.html">.RAV IDE</a><a href="${root}android.html">Tulpa Field</a><a href="${root}tutor.html">TulpaTutor</a><a href="${root}ai.html">Tulpa AI</a></div>
       <div><h4>${u('f_learn', 'Learn')}</h4><a href="${root}docs/quickstart.html">${u('f_quickstart', 'Quick start')}</a><a href="${root}docs/language-guide.html">${u('f_language_guide', 'Language guide')}</a><a href="${root}docs/examples.html">${u('nav_examples', 'Examples')}</a><a href="${config.tutor.web}" target="_blank" rel="noopener">${u('f_tutor_web', 'TulpaTutor web app')}</a></div>
       <div><h4>${u('f_get_it', 'Get it')}</h4><a href="${root}download.html">${u('f_all_downloads', 'All downloads')}</a><a href="${config.tulpa.releases}" target="_blank" rel="noopener">Tulpa ${esc(config.tulpa.version)}</a><a href="${config.hermisim.releases}" target="_blank" rel="noopener">${u('f_ide_windows', '.RAV IDE for Windows')}</a><a href="${config.android.download}">${u('f_field_apk', 'Tulpa Field APK')}</a></div>
       <div><h4>${u('f_project', 'Project')}</h4><a href="${config.tulpa.repo}" target="_blank" rel="noopener">${u('github_label', 'Tulpa on GitHub')}</a><a href="${root}docs/ecosystem.html">${u('f_fits', 'How it fits together')}</a><a href="${root}docs/roadmap.html">${u('f_roadmap', 'Roadmap')}</a><a href="${root}docs/licensing.html">${u('f_licensing', 'Licensing')}</a></div>

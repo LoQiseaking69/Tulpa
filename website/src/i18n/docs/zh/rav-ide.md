@@ -1,8 +1,5 @@
 # IDE 导览
 
-> [!NOTE]
-> .RAV IDE 在 2.3 及之前的版本中名为 **HermiSim**。2.4 版会就地升级 HermiSim 安装，并保留现有项目和设置。
-
 .RAV IDE 是一个工程工作台，可以在同一个窗口中用 Tulpa 编写机器人软件并进行测试：由 Tulpa 程序同步驱动的 MuJoCo 物理仿真、在波形查看器中查看的周期精确 RTL 模型、以代码描述的电路板，以及实时遥测。
 
 ![.RAV IDE 在联合仿真器中运行 Morty 项目](../assets/img/screens/02_cosim.webp)

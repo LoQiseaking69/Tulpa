@@ -1,6 +1,6 @@
 # Proyectos y configuraciones de ejecución
 
-Un proyecto de .RAV IDE es una carpeta. Si contiene un `ravide.json`, .RAV IDE lee de él el nombre del proyecto, su modelo de simulación, su archivo de entrada y sus configuraciones de ejecución. Sin él, la carpeta se abre igualmente y puedes ejecutar el archivo actual. Los proyectos creados antes del cambio de marca conservan su `hermisim.json`; .RAV IDE y Tulpa Field leen cualquiera de los dos nombres.
+Un proyecto de .RAV IDE es una carpeta. Si contiene un `ravide.json`, .RAV IDE lee de él el nombre del proyecto, su modelo de simulación, su archivo de entrada y sus configuraciones de ejecución. Sin él, la carpeta se abre igualmente y puedes ejecutar el archivo actual.RAV IDE y Tulpa Field leen cualquiera de los dos nombres.
 
 ## `ravide.json`
 

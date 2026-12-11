@@ -1,8 +1,5 @@
 # Recorrido por el IDE
 
-> [!NOTE]
-> .RAV IDE se llamaba **HermiSim** hasta la versión 2.3. La versión 2.4 actualiza una instalación de HermiSim en su sitio y conserva los proyectos y ajustes existentes.
-
 .RAV IDE es un banco de trabajo de ingeniería para escribir software robótico en Tulpa y probarlo en una sola ventana: física MuJoCo controlada al mismo paso desde programas Tulpa, modelos RTL con precisión de ciclo en un visor de formas de onda, placas descritas como código y telemetría en vivo.
 
 ![.RAV IDE ejecutando el proyecto Morty en el cosimulador](../assets/img/screens/02_cosim.webp)

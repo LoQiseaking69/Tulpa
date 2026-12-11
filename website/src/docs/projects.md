@@ -2,8 +2,7 @@
 
 A .RAV IDE project is a folder. If it contains a `ravide.json`, .RAV IDE reads the project's
 name, its simulation model, its entry file and its run configurations from it. Without one, the
-folder still opens and you can run the current file. Projects made before the rebrand keep
-their `hermisim.json`; .RAV IDE and Tulpa Field read either name.
+folder still opens and you can run the current file.
 
 ## `ravide.json`
 
