@@ -6,7 +6,7 @@ GitHub picks a language and a highlighter for each file with [Linguist](https://
 |---|---|---|
 | TextMate grammar `source.tulpa` | `LoQiseaking69/tulpa-grammar` (MIT, its own repository) | Built and tested. The public repository still needs creating. |
 | Linguist entry, samples, grammar registration | [`editors/linguist/`](../editors/linguist) and `0001-Add-Tulpa.patch` | Built and tested locally. Not submitted. |
-| `.tlp` accepted by the toolchain | PR #19 (`feat/tlp-extension`) | Done, with tests |
+| `.tulpa` as the second extension (`.tlp` kept as legacy) | PR #19 (`feat/tlp-extension`) | Done, with tests |
 | Stopgap highlighting | `.gitattributes` in Tulpa, .RAV IDE and Seph-OS | Applied |
 | Upstream eligibility | see [below](#upstream-eligibility) | Not met for either extension |
 
@@ -15,8 +15,9 @@ GitHub picks a language and a highlighter for each file with [Linguist](https://
 Every repository that holds Tulpa source carries:
 
 ```gitattributes
-*.rav linguist-language=Python linguist-detectable=false
-*.tlp linguist-language=Python linguist-detectable=false
+*.rav   linguist-language=Python linguist-detectable=false
+*.tulpa linguist-language=Python linguist-detectable=false
+*.tlp   linguist-language=Python linguist-detectable=false
 ```
 
 - `linguist-language=Python` makes GitHub highlight Tulpa files with Python's grammar.
@@ -41,7 +42,7 @@ Tulpa's `#` comments (1,803 lines), f-strings (564 lines), `and`/`or`/`not`, `el
 
 - Repository: `LoQiseaking69/tulpa-grammar`, MIT, separate from this BSL 1.1 code base so Linguist can vendor it.
 - File: `syntaxes/tulpa.tmLanguage.json`, generated from `tools/build_grammar.py`.
-- Scope: `source.tulpa`, file types `rav` and `tlp`.
+- Scope: `source.tulpa`, file types `rav`, `tulpa` and the legacy `tlp`.
 
 Every rule follows the compiler: `src/lexer.rs` (tokens, keywords, number and string formats, primes), `src/parser.rs` (declarations, contracts, machines, `after … within … ensure`, imports, type annotations, f-string format specs), `src/units.rs` (unit syntax) and `src/builtins.rs` (builtin functions and constants). Context-sensitive words (`state`, `on`, `enter`, `exit`, `after`, `within`, `from`, `as`) are only keywords where the parser makes them keywords.
 
@@ -62,7 +63,7 @@ Tulpa:
   color: "#00e5ff"            # the site's --cyan accent
   extensions:
   - ".rav"                     # primary
-  - ".tlp"
+  - ".tulpa"
   tm_scope: source.tulpa
   ace_mode: python
   codemirror_mode: python
@@ -73,7 +74,7 @@ Tulpa:
 - `ace_mode`, `codemirror_mode` and the MIME type use Python for the reasons in the table above. Neither Ace nor CodeMirror 5 has a closer mode.
 - **Samples** (`samples/Tulpa/`) were written for the PR and may be released under Linguist's MIT license:
   - `lift_gate.rav`: interface, struct invariant, `machine`, `when … for`, `after … within … ensure`, `always`
-  - `battery_budget.tlp`: contracts with `result'`, units, `match` with range patterns, pipes and lambdas, `while … invariant`, `check()`
+  - `battery_budget.tulpa`: contracts with `result'`, units, `match` with range patterns, pipes and lambdas, `while … invariant`, `check()`
   - `tmp102.rav`: an I2C driver with `impl`, bit manipulation and `define_test!`
 - **Grammar registration**: a submodule `vendor/grammars/tulpa-grammar`, an entry in `grammars.yml`, a line in `vendor/README.md` and `vendor/licenses/git_submodule/tulpa-grammar.dep.yml`.
 - `0001-Add-Tulpa.patch` is the whole change as one commit on Linguist `ebda35e` (9 Dec 2026).
@@ -81,9 +82,9 @@ Tulpa:
 ### Sample verification (Tulpa 3.6.0)
 
 ```
-$ tulpa check lift_gate.rav battery_budget.tlp tmp102.rav   → ok ×3
+$ tulpa check lift_gate.rav battery_budget.tulpa tmp102.rav → ok ×3
 $ tulpa lift_gate.rav                                        → exit 0; path ends "… lowering -> raising -> fault -> down"
-$ tulpa battery_budget.tlp                                   → exit 0; "derate: ok", "hover_power: ok"
+$ tulpa battery_budget.tulpa                                 → exit 0; "derate: ok", "hover_power: ok"
 $ tulpa test tmp102.rav                                      → 3 passed, 0 failed
 $ tulpa prove <each>                                         → 0 refuted (6/2/6 proved, 3/4/2 unproved)
 ```
@@ -133,29 +134,65 @@ From Linguist's live [CONTRIBUTING.md](https://github.com/github-linguist/lingui
 - a reasonable distribution across unique `user/repo` pairs. Results dominated by the language's own owner are filtered with `-user:<owner>`;
 - very new or hobby languages are closed without review.
 
-**Public Tulpa repositories:** Tulpa, .RAV IDE (`dotRAV_IDE`), Seph-OS and TulpaTutor are public. TulpaTutor holds no `.rav` or `.tlp` files; its 429 code blocks are Markdown ```` ```tulpa ```` fences. `HermiTech-L3C/Tulpa` is a fork and does not count. Tulpa-AI and the `*-copy` repositories are private and do not count.
+**Public Tulpa repositories:** Tulpa, .RAV IDE (`dotRAV_IDE`), Seph-OS and TulpaTutor are public. TulpaTutor holds no `.rav`, `.tulpa` or `.tlp` files; its 429 code blocks are Markdown ```` ```tulpa ```` fences. `HermiTech-L3C/Tulpa` is a fork and does not count. Tulpa-AI and the `*-copy` repositories are private and do not count.
 
-**Counts from GitHub code search (`extension:rav` / `extension:tlp`, forks excluded), 11 Dec 2026:**
+**Counts from GitHub code search (`extension:…`, forks excluded), 11 Dec 2026:**
 
-| | `.rav` | `.tlp` |
+| | `.rav` | `.tulpa` |
 |---|---|---|
-| Files on GitHub | 1,584 | 2,864 |
+| Files on GitHub | 1,584 | 0 |
 | Tulpa files, public | about 102 in the search index (Tulpa 56, Seph-OS 30, .RAV IDE 16). The repositories hold 154. | 0 |
-| Tulpa owners | 1 (LoQiseaking69) | none |
+| Tulpa owners | 1 (LoQiseaking69) | none yet |
 | With `-user:LoQiseaking69` | 0 Tulpa files | 0 |
-| Main other users | Raven verifier `nyu-acsys/raven` (578), Raven language `marinasundstrom/raven` (157), ms2 and VRAP data files | guitar tabs `rafael-santiago/guitar-tabs`, Prolog tabling `logicmoo/*`, Tulip graphs `Tulip-Dev/tulip`, LP benchmarks, CNApy maps, Ingres: 50 repositories in the first 500 results |
+| Other users of the extension | Raven verifier `nyu-acsys/raven` (578), Raven language `marinasundstrom/raven` (157), ms2 and VRAP data files | none |
 
-Check the numbers yourself in the web search: <https://github.com/search?type=code&q=NOT+is%3Afork+path%3A*.rav> and `…path%3A*.tlp`, adding `+-user%3ALoQiseaking69`.
+Check the numbers yourself in the web search: <https://github.com/search?type=code&q=NOT+is%3Afork+path%3A*.rav> and `…path%3A*.tulpa`, adding `+-user%3ALoQiseaking69`.
+
+### Choosing the second extension
+
+The first choice, `.tlp`, is already used by 2,864 files on GitHub: guitar tabs, Prolog tabling, Tulip graphs, LP benchmarks and more, across 50+ repositories. Registering it would mislabel all of them, so Linguist would refuse it. Alternatives, by the same search:
+
+| Extension | Files on GitHub | Already used by |
+|---|---|---|
+| **`.tulpa`** | **0** | nothing; no Linguist entry |
+| `.corvus` | 7 | poker database dumps |
+| `.tul` | 51 | various |
+| `.huginn` | 75 | the Huginn programming language |
+| `.raven` | 329 | various |
+| `.rvn` | 2,656 | various |
+
+**`.tulpa` is the pick.** It is the only candidate nobody uses, it names the language outright, and it matches the ```` ```tulpa ```` code-fence name already used in these docs and in TulpaTutor's 429 lesson code blocks. The toolchain, editors and apps accept it (PR #19). `.tlp` is still accepted so nothing written with it breaks, but it is no longer advertised and stays out of the Linguist entry.
 
 **Verdict:**
-- **`.rav`: does not qualify.** It falls about 20× short of 2,000 files, all from one owner. Most existing `.rav` files belong to two unrelated languages, so even past the threshold reviewers would expect it to be told apart from Raven.
-- **`.tlp`: does not qualify, and is a poor choice.** No Tulpa files use it yet, and 2,864 files in many unrelated formats do. Registering it would label all of them Tulpa, so Linguist would reject it as a false-positive risk. Keep `.rav` as the extension you publish. Before investing in `.tlp`, consider whether it is worth carrying at all.
+- **`.rav`: does not qualify yet.** It falls about 20× short of 2,000 files, all from one owner. Most existing `.rav` files belong to two unrelated languages, so even past the threshold reviewers will want the heuristic below.
+- **`.tulpa`: does not qualify yet**, with 0 files, but nothing stands in its way except usage. Linguist judges each extension on its own, so the entry can list `.tulpa` only once `.tulpa` itself has 2,000 files. Until then, submit with `.rav` alone.
 
 **Outstanding before an upstream PR:**
 1. Create `LoQiseaking69/tulpa-grammar` (public, MIT) and push the prepared repository.
-2. Organic adoption: at least 2,000 public `.rav` files in the last year across many unrelated users. Copying files between your own repositories, mirroring, or generating repositories to raise the count does not meet the requirement. Linguist filters those out and will close the PR.
-3. Drop `.tlp` from the entry, or justify it with independent usage.
-4. Rerun the full checks in a Codespace and use the PR template: search links, the samples' license (written for the PR, MIT), and the grammar license (MIT).
+2. Real adoption, as described in [Meeting the requirements](#meeting-the-requirements).
+3. Rerun the full checks in a Codespace and use the PR template: search links, the samples' license (written for the PR, MIT), and the grammar license (MIT).
+
+### Meeting the requirements
+
+The bar is about **2,000 public `.rav` files a year from people other than you**, spread over many repositories. Typical Tulpa projects hold 5–10 source files (the 154 files here sit in 3 repositories), so that means roughly **200–400 outside repositories a year**. Linguist reviewers click through the search results and filter out the owner, so only real projects by other people count. Copying, mirroring or generating repositories gets the PR closed and the language remembered for it.
+
+Two rules decide how fast the count grows:
+- **Put every file on one extension.** Each extension needs its own 2,000, so a split between `.rav` and `.tulpa` delays both. Make `.rav` the default everywhere: `tulpa new`, `tulpa pkg init`, templates, the docs and Tulpa Field (all already default to `.rav`). Use `.tulpa` where a self-describing name helps, and add it to Linguist once it has its own usage.
+- **Make it easy to put Tulpa code in a public GitHub repository.** Code that stays in an app, a gist or a private repository is invisible to code search.
+
+The levers, roughly in order of files per hour of work:
+
+| Lever | What it adds |
+|---|---|
+| **TulpaTutor "save to GitHub" (opt-in)** | Each learner who finishes a track pushes their exercises to their own repository. It is the largest source of outside users you already have. |
+| **A GitHub template repository** (`Use this template`) | Each start is an outside repository with several `.rav` files, the `.gitattributes` and CI running `tulpa check`. Link it from the README, the site and `tulpa new`. |
+| **Publish the VS Code extension** on the Marketplace and Open VSX | Developers find Tulpa where they already look, and highlighting works locally. |
+| **Package registry on GitHub** | Encourage `tulpa pkg publish` from public GitHub repositories, so every package is outside code in `.rav`. |
+| **Challenges and courses** | Robotics or hardware challenges, workshops and university courses where people submit repositories. |
+| **Community posts** | Show HN, r/robotics, r/embedded, Hackster and similar, each linking the template. |
+| **GitHub topic** | Tag repositories `tulpa-lang` so people can find each other's code. |
+
+**Track progress** monthly with the web search above plus `-user:LoQiseaking69`. Submit once the count passes 2,000 with a healthy spread of owners.
 
 ### If another `.rav` language is added first
 

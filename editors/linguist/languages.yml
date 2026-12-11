@@ -3,7 +3,7 @@ Tulpa:
   color: "#00e5ff"
   extensions:
   - ".rav"
-  - ".tlp"
+  - ".tulpa"
   tm_scope: source.tulpa
   ace_mode: python
   codemirror_mode: python

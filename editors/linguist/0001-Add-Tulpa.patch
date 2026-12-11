@@ -1,22 +1,22 @@
-From 9d332d3f0caef384b4e74f51da42478906f38ce1 Mon Sep 17 00:00:00 2001
+From a61f7109f6c8f255fa713fe51d4f9e3421c76e26 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 11 Dec 2026 02:21:33 -0500
 Subject: [PATCH] Add Tulpa
 
-Tulpa (.rav, .tlp) with its TextMate grammar (source.tulpa) from
+Tulpa (.rav, .tulpa) with its TextMate grammar (source.tulpa) from
 LoQiseaking69/tulpa-grammar (MIT) and three samples.
 ---
  .gitmodules                                   |   3 +
  grammars.yml                                  |   2 +
  lib/linguist/languages.yml                    |  11 ++
- samples/Tulpa/battery_budget.tlp              |  97 ++++++++++++++
+ samples/Tulpa/battery_budget.tulpa            |  97 ++++++++++++++
  samples/Tulpa/lift_gate.rav                   | 118 ++++++++++++++++++
  samples/Tulpa/tmp102.rav                      |  98 +++++++++++++++
  vendor/README.md                              |   1 +
  vendor/grammars/tulpa-grammar                 |   1 +
  .../git_submodule/tulpa-grammar.dep.yml       |  31 +++++
  9 files changed, 362 insertions(+)
- create mode 100644 samples/Tulpa/battery_budget.tlp
+ create mode 100644 samples/Tulpa/battery_budget.tulpa
  create mode 100644 samples/Tulpa/lift_gate.rav
  create mode 100644 samples/Tulpa/tmp102.rav
  create mode 160000 vendor/grammars/tulpa-grammar
@@ -50,7 +50,7 @@ index 8bf5605..13c8561 100644
  - source.sparql
  - source.turtle
 diff --git a/lib/linguist/languages.yml b/lib/linguist/languages.yml
-index 6166445..2bd70f4 100644
+index 6166445..9665855 100644
 --- a/lib/linguist/languages.yml
 +++ b/lib/linguist/languages.yml
 @@ -8601,6 +8601,17 @@ Tree-sitter Query:
@@ -62,7 +62,7 @@ index 6166445..2bd70f4 100644
 +  color: "#00e5ff"
 +  extensions:
 +  - ".rav"
-+  - ".tlp"
++  - ".tulpa"
 +  tm_scope: source.tulpa
 +  ace_mode: python
 +  codemirror_mode: python
@@ -71,11 +71,11 @@ index 6166445..2bd70f4 100644
  Turing:
    type: programming
    color: "#cf142b"
-diff --git a/samples/Tulpa/battery_budget.tlp b/samples/Tulpa/battery_budget.tlp
+diff --git a/samples/Tulpa/battery_budget.tulpa b/samples/Tulpa/battery_budget.tulpa
 new file mode 100644
 index 0000000..bfdca66
 --- /dev/null
-+++ b/samples/Tulpa/battery_budget.tlp
++++ b/samples/Tulpa/battery_budget.tulpa
 @@ -0,0 +1,97 @@
 +// Mission energy budget for a survey drone: which legs fit on one pack, with reserve,
 +// and how long the pack needs on the charger afterwards. Every quantity carries its unit,
@@ -416,20 +416,20 @@ index 76da999..e1dc200 100644
  - **Twig:** [Anomareh/PHP-Twig.tmbundle](https://github.com/Anomareh/PHP-Twig.tmbundle)
 diff --git a/vendor/grammars/tulpa-grammar b/vendor/grammars/tulpa-grammar
 new file mode 160000
-index 0000000..c6fd846
+index 0000000..de24c5a
 --- /dev/null
 +++ b/vendor/grammars/tulpa-grammar
 @@ -0,0 +1 @@
-+Subproject commit c6fd8463ef24b868306cf3dfb28cf2e1a9e0e7df
++Subproject commit de24c5a3ecf001eadc2ca981b99de1259874725c
 diff --git a/vendor/licenses/git_submodule/tulpa-grammar.dep.yml b/vendor/licenses/git_submodule/tulpa-grammar.dep.yml
 new file mode 100644
-index 0000000..ca691f1
+index 0000000..3850ea9
 --- /dev/null
 +++ b/vendor/licenses/git_submodule/tulpa-grammar.dep.yml
 @@ -0,0 +1,31 @@
 +---
 +name: tulpa-grammar
-+version: 'c6fd8463ef24b868306cf3dfb28cf2e1a9e0e7df'
++version: 'de24c5a3ecf001eadc2ca981b99de1259874725c'
 +type: git_submodule
 +homepage: https://github.com/LoQiseaking69/tulpa-grammar
 +license: mit
