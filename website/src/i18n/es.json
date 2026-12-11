@@ -541,6 +541,7 @@
       "g_learn": "Aprender y sensar",
       "cap_morty_walk": "Morty Mk II caminando, controlado por main.rav",
       "cap_morty_stride": "Marcha bípeda con std/walker",
+      "cap_model": "Inspector de modelo: morty.xml validado, con todas las articulaciones",
       "cap_physics": "Física en vivo: paso de tiempo, gravedad, integrador",
       "cap_record": "Instantáneas exactas y grabación de trayectorias",
       "cap_cartpole": "Co-simulación del péndulo invertido",
