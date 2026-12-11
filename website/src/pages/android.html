@@ -15,7 +15,7 @@
     </div>
     <div class="phones reveal">
       <img src="assets/img/android/home.jpg" alt="Tulpa Field welcome page" data-zoom>
-      <img src="assets/img/android/sim.jpg" alt="Morty humanoid in the 3D Sim view" data-zoom>
+      <img src="assets/img/android/sim.jpg" alt="Morty Mk II humanoid in the 3D Sim view" data-zoom>
       <img src="assets/img/android/run.jpg" alt="Live gauges and plots from the phone's sensors" data-zoom>
     </div>
   </div>
@@ -34,21 +34,40 @@
       <a class="card reveal" href="docs/android.html#run-plots-and-gauges"><div class="ico a"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 15l4-4 3 3 6-7"/></svg></div><h3 data-t="android.live_instruments">Live instruments</h3><p data-t="android.tlm_plot_charts_phone_gauge"><code>tlm::plot</code> charts, <code>phone::gauge</code> readouts, event markers and shareable artifacts while a program runs.</p></a>
       <a class="card reveal" href="docs/android.html#machines-verify-and-the-repl"><div class="ico"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v5H4zm10 11h6v5h-6zM7 9v4a2 2 0 0 0 2 2h5"/></svg></div><h3 data-t="android.machines_amp_verification">Machines &amp; verification</h3><p data-t="android.every_machine_drawn_as_a">Every <code>machine</code> drawn as a tappable graph. One tap fuzzes the file's contracts and shrinks failures to a minimal counterexample.</p></a>
       <a class="card reveal" href="docs/android.html#learn"><div class="ico r"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5V21h16"/></svg></div><h3 data-t="android.learn_by_running">Learn by running</h3><p data-t="android.35_examples_including_the_full">35 examples, including the full Morty humanoid stack, the Driver SDK, planning and Tulpa Link, and an in-app guide whose code blocks run with one tap.</p></a>
+      <a class="card reveal" href="docs/packages.html"><div class="ico c"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M3 7l9-4 9 4-9 4zm0 0v10l9 4 9-4V7M12 11v10"/></svg></div><h3 data-t="android.pkg_title">Package &amp; publish</h3><p data-t="android.pkg_desc">Turn a project into a package, manage dependencies, publish to the Tulpa registry with a key that never leaves the phone, and push the project to GitHub.</p></a>
     </div>
   </div>
 </section>
 
 <section class="section alt">
   <div class="wrap">
-    <div class="section-head reveal"><span data-t="android.gallery" class="kicker">Gallery</span><h2 data-t="android.captured_on_an_android_14">Captured on an Android 14 emulator by CI.</h2></div>
+    <div class="section-head reveal"><span data-t="android.gallery" class="kicker">Gallery</span><h2 data-t="android.gallery_head">Tulpa Field 1.7, on a real phone.</h2></div>
+    <h3 class="reveal" data-t="android.g_sim" style="margin:2rem 0 1rem">Simulation &amp; robotics</h3>
+    <div class="phone-gallery">
+      <figure class="reveal"><video src="assets/img/android/morty-walk.mp4" poster="assets/img/android/sim.jpg" autoplay muted loop playsinline aria-label="Morty Mk II walking in the 3D Sim view"></video><figcaption data-t="android.cap_morty_walk">Morty Mk II walking, driven by main.rav</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/android/sim-walk.jpg" alt="Morty Mk II mid-stride" loading="lazy" data-zoom><figcaption data-t="android.cap_morty_stride">Bipedal gait from std/walker</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/android/robotics-physics.jpg" alt="Robotics physics controls" loading="lazy" data-zoom><figcaption data-t="android.cap_physics">Live physics: timestep, gravity, integrator</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/android/robotics-record.jpg" alt="Robotics snapshots and recording" loading="lazy" data-zoom><figcaption data-t="android.cap_record">Exact snapshots and trajectory recording</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/android/sim-cartpole.jpg" alt="Cart-pole co-simulation" loading="lazy" data-zoom><figcaption data-t="android.cap_cartpole">Cart-pole co-simulation</figcaption></figure>
+    </div>
+    <h3 class="reveal" data-t="android.g_pkg" style="margin:2rem 0 1rem">Package &amp; publish</h3>
+    <div class="phone-gallery">
+      <figure class="reveal"><img src="assets/img/android/packages-develop.jpg" alt="Packages: develop" loading="lazy" data-zoom><figcaption data-t="android.cap_pkg_develop">Turn any project into a Tulpa package</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/android/packages-github.jpg" alt="Packages: push to GitHub" loading="lazy" data-zoom><figcaption data-t="android.cap_pkg_github">Push to GitHub in one commit</figcaption></figure>
+    </div>
+    <h3 class="reveal" data-t="android.g_code" style="margin:2rem 0 1rem">Write, run &amp; verify</h3>
     <div class="phone-gallery">
       <figure class="reveal"><img src="assets/img/android/home.jpg" alt="Welcome page" loading="lazy" data-zoom><figcaption data-t="android.welcome_page">Welcome page</figcaption></figure>
-      <figure class="reveal"><img src="assets/img/android/sim.jpg" alt="3D co-simulation" loading="lazy" data-zoom><figcaption data-t="android.mujoco_co_simulation_in_3d">MuJoCo co-simulation in 3D</figcaption></figure>
       <figure class="reveal"><img src="assets/img/android/editor.jpg" alt="Editor" loading="lazy" data-zoom><figcaption data-t="android.editor_and_symbol_bar">Editor and symbol bar</figcaption></figure>
       <figure class="reveal"><img src="assets/img/android/run.jpg" alt="Gauges and plots" loading="lazy" data-zoom><figcaption data-t="android.gauges_and_live_plots">Gauges and live plots</figcaption></figure>
       <figure class="reveal"><img src="assets/img/android/machines.jpg" alt="Machine inspector" loading="lazy" data-zoom><figcaption data-t="android.machine_inspector">Machine inspector</figcaption></figure>
       <figure class="reveal"><img src="assets/img/android/verify.jpg" alt="Contract verification" loading="lazy" data-zoom><figcaption data-t="android.contract_fuzzing">Contract fuzzing</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/android/repl.jpg" alt="REPL" loading="lazy" data-zoom><figcaption data-t="android.cap_repl">REPL</figcaption></figure>
+    </div>
+    <h3 class="reveal" data-t="android.g_learn" style="margin:2rem 0 1rem">Learn &amp; sense</h3>
+    <div class="phone-gallery">
       <figure class="reveal"><img src="assets/img/android/guide.jpg" alt="In-app guide" loading="lazy" data-zoom><figcaption data-t="android.guide_with_runnable_code">Guide with runnable code</figcaption></figure>
+      <figure class="reveal"><img src="assets/img/android/library.jpg" alt="Example library" loading="lazy" data-zoom><figcaption data-t="android.cap_library">Example library</figcaption></figure>
       <figure class="reveal"><img src="assets/img/android/sensors.jpg" alt="Sensors" loading="lazy" data-zoom><figcaption data-t="android.live_sensor_readings">Live sensor readings</figcaption></figure>
     </div>
   </div>
