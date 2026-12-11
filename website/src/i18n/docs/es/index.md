@@ -11,7 +11,7 @@ La idea central de Tulpa es que el software que interactúa con el mundo físico
 | Producto | Qué es | Dónde funciona | Versión |
 |---|---|---|---|
 | **Tulpa** | El lenguaje y sus herramientas: intérprete, VM de bytecode, compilador LLVM, VM para firmware, LSP | Linux, macOS, Raspberry Pi, RP2040, ESP32 | 3.7.0 |
-| **.RAV IDE** | IDE de escritorio y suite de simulación: cosimulación MuJoCo, telemetría, demostraciones, despliegue | Instalador para Windows; Linux y macOS desde el código fuente | 2.7.0 |
+| **.RAV IDE** | IDE de escritorio y suite de simulación: cosimulación MuJoCo, telemetría, demostraciones, despliegue | Instalador para Windows; Linux y macOS desde el código fuente | 2.7.1 |
 | **Tulpa Field** | Todo el runtime en tu teléfono: editor, sensores, cosimulación 3D, REPL | Android 8.0+, iOS 16+ | 1.6.0 |
 | **TulpaTutor** | Curso interactivo sobre el runtime real compilado a WebAssembly | Web, Android, iOS | 1.1.0 |
 | **Tulpa AI** | Asistente agéntico que escribe, corrige y explica Tulpa y lo comprueba con el compilador | Web, Android, iOS (vista previa pública) | 0.2.0 |

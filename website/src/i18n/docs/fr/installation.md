@@ -25,7 +25,10 @@ Les paquets sont produits par le workflow `release` à chaque tag `v*` et joints
 | VS Code | `tulpa-lang-<version>.vsix` | `code --install-extension tulpa-lang-<version>.vsix` |
 
 > [!NOTE]
-> La dernière version est la **v3.6.0**, celle de l’écosystème robotique : MuJoCo natif et `std/mujoco`, apprentissage par renforcement (`std/rl`, `std/gym`), processus, Tulpa Link chiffré (y compris en firmware) et paquets avec le registre communautaire, en plus de la VM pour firmware, de l’autonomie, de `tulpa prove` et du reste de la 3.5.
+> La dernière version est la **v3.7.0** : le registre pour les développeurs externes (identifiants et
+> pages d’auteur, contrôles de publication avec aperçu et confirmation, `tulpa pkg outdated`, `pin` et
+> `resolve`, un cache hors ligne, la prise en charge des proxys et le registre hébergé par défaut), avec la vue
+> Packages de .RAV IDE 2.7, en plus de l’écosystème robotique de la 3.6.
 
 ## Compiler Tulpa depuis les sources
 

@@ -39,7 +39,7 @@ Cada modelo lo califica el compilador real de `tulpa`, no otro modelo:
 | Conocimiento | Preguntas verificadas por el compilador sobre el lenguaje y sus bibliotecas |
 | Generación de código | pass@1 en tareas ejecutables: el programa debe ejecutarse e imprimir la salida correcta |
 | Programas reservados | Programas Tulpa reales que nunca estuvieron en los datos de entrenamiento |
-| Agente | Tareas de principio a fin en el bucle del agente con `tulpa` 3.5.0 |
+| Agente | Tareas de principio a fin en el bucle del agente con `tulpa` 3.7.0 |
 
 Los últimos resultados están en la [página de Tulpa AI](../ai.html#model).
 

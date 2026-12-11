@@ -39,7 +39,7 @@ Chaque modèle est noté par le vrai compilateur `tulpa`, pas par un autre modè
 | Connaissances | Questions vérifiées par le compilateur sur le langage et ses bibliothèques |
 | Génération de code | pass@1 sur des tâches exécutables : le programme doit tourner et afficher la bonne sortie |
 | Programmes mis de côté | De vrais programmes Tulpa jamais présents dans les données d’entraînement |
-| Agent | Tâches de bout en bout dans la boucle de l’agent avec `tulpa` 3.5.0 |
+| Agent | Tâches de bout en bout dans la boucle de l’agent avec `tulpa` 3.7.0 |
 
 Les derniers résultats sont sur la [page Tulpa AI](../ai.html#model).
 

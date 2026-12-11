@@ -6,6 +6,7 @@
 
 | 版本 | 亮点 |
 |---|---|
+| **Tulpa 3.7** | 面向外部开发者的包注册表：作者标识与作者页面、带预览和确认的发布检查、`tulpa pkg outdated`、`pin` 和 `resolve`、离线缓存、代理支持，并默认使用托管注册表。包含 SephOS 所需的功能：`x86_64-kernel` 目标、`os::`、`crypto::` 和进程 I/O。 |
 | **Tulpa 3.6** | 机器人生态：原生 MuJoCo 和带类型的 `std/mujoco` API（原生或联合仿真，协议 2）；理解机器人领域的 LSP；`proc::` / `std/proc`，支持通过 Link 远程执行；主机和固件节点上的 Tulpa Link 端到端加密，以及联合仿真的 TLS 1.3；包管理与社区注册表，支持签名发布和按平台的原生构建；在 MuJoCo、MJX 和 MuJoCo Warp 上的强化学习（PPO、SAC、TD3、DQN），提供 JAX/PyTorch 后端、实验管理和 ONNX 导出。 |
 | **Tulpa 3.5** | 在微控制器上运行整个语言：固件版 Tulpa VM，`tulpa build --target <board>` 会为静态子集之外的程序自动使用它；固件中基于 UDP 和 UART 的 Tulpa Link 节点，以及 `tulpa link bridge`；固件中的 `pack::` 和 `json::`。依据 Business Source License 1.1 授权。 |
 | **Tulpa 3.4** | 自主（`std/plan`：行为树、GOAP、HTN、任务）；Tulpa Link 中间件（`std/link`）；静态证明（`tulpa prove`）；确定性物理和仿真芯片（`std/world`、`std/emu`）；穷举探索（`std/verify`）；原生 `match`；独立包和 `tulpa deploy`。 |
@@ -19,6 +20,8 @@
 
 | 版本 | 亮点 |
 |---|---|
+| **.RAV IDE 2.7** | Tulpa 3.7：Packages 视图（浏览、安装、更新、固定和发布注册表中的包）和注册表设置。2.7.1 启动时适配屏幕：在笔记本和虚拟机窗口中最大化，编辑器保持为主区域。预装于 SephOS。 |
+| **.RAV IDE 2.6** | VS Code 风格的活动栏和侧边栏，以及 Tulpa AI 聊天栏，API 密钥保存在系统凭据存储中。 |
 | **.RAV IDE 2.5** | Tulpa 3.6：Robotics 面板和菜单（模型验证、控制、物理、录制/回放、RL 实验）、联合仿真协议 2，以及供远程程序使用的、基于 TLS 1.3 的无界面联合仿真服务器。 |
 | **.RAV IDE 2.4** | 由 HermiSim 更名为 .RAV IDE，启用新标识和新截图。现有安装、`hermisim.json` 项目和 `Documents\HermiSim` 文件夹继续可用，安装程序会就地升级。仓库现为 [dotRAV_IDE](https://github.com/LoQiseaking69/dotRAV_IDE)。 |
 | **.RAV IDE 2.3** | Tulpa 3.5：固件构建会报告所用的层级（静态原生代码或 Tulpa VM）、为串口上的开发板提供 Link Bridge 操作，以及 Firmware VM lab 项目。 |
