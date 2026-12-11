@@ -17,7 +17,7 @@ Tulpa 生态中的每款产品运行的都是同一门语言。Tulpa 只有一�
 | 你想要 | 使用 |
 |---|---|
 | 从零开始学习这门语言 | [TulpaTutor](tutor.md)：课程、练习和演练场，无需安装 |
-| 在电脑上编写和测试机器人软件 | [.RAV IDE](hermisim.md)，或 [CLI](cli.md) 加[编辑器扩展](editors.md) |
+| 在电脑上编写和测试机器人软件 | [.RAV IDE](rav-ide.md)，或 [CLI](cli.md) 加[编辑器扩展](editors.md) |
 | 对着物理仿真来模拟机器人 | 桌面上用 [.RAV IDE 联合仿真](cosimulation.md)，手机上用 [Tulpa Field](android-sim.md) |
 | 为手机传感器编程 | [Tulpa Field 和 `phone::` 模块](android-phone.md) |
 | 为 Pico 或 ESP32 构建固件 | CLI 的[嵌入式目标](embedded.md)，或 .RAV IDE 中的 **Build Firmware for Board…** |

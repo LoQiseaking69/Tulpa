@@ -23,7 +23,7 @@
 | **.RAV IDE 2.7** | Tulpa 3.7: the Packages view (browse, install, update, pin and publish registry packages) and a registry setting. 2.7.1 fits the screen on launch: maximised on laptops and VM windows, with the editor kept as the main area. Preinstalled on SephOS. |
 | **.RAV IDE 2.6** | A VS Code-style activity bar and side bar, and the Tulpa AI chat column, with the API key in the OS credential store. |
 | **.RAV IDE 2.5** | Tulpa 3.6: the Robotics panel and menu (model validation, controls, physics, record/replay, RL experiments), co-simulation protocol 2, and a headless co-simulation server over TLS 1.3 for remote programs. |
-| **.RAV IDE 2.4** | Rebranded from HermiSim to .RAV IDE, with a new identity and screenshots. Existing installs, `hermisim.json` projects and the `Documents\HermiSim` folder keep working, and the installer upgrades in place. The repository is now [dotRAV_IDE](https://github.com/LoQiseaking69/dotRAV_IDE). |
+| **.RAV IDE 2.4** | New identity and screenshots; the installer upgrades earlier installs in place and keeps existing projects and settings. The repository is now [dotRAV_IDE](https://github.com/LoQiseaking69/dotRAV_IDE). |
 | **.RAV IDE 2.3** | Tulpa 3.5: firmware builds report the tier they used (static native code or the Tulpa VM), a Link Bridge action for boards on a serial port, and the Firmware VM lab project. |
 | **.RAV IDE 2.2** | Proofs dock, Deploy Project to Board, Bundle, a Tulpa Link Network dock, and the bundled Autonomy lab project. |
 | **.RAV IDE 2.1** | Tulpa 3.3 workflows: Run Natively, Build Firmware for Board…, New Firmware Project…, `native`/`firmware` run kinds, Driver SDK highlighting and docs. |

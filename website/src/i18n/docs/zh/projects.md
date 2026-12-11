@@ -1,6 +1,6 @@
 # 项目与运行配置
 
-.RAV IDE 项目就是一个文件夹。如果其中包含 `ravide.json`，.RAV IDE 会从中读取项目名称、仿真模型、入口文件和运行配置。没有它，文件夹照样可以打开，你也能运行当前文件。品牌更名前创建的项目保留它们的 `hermisim.json`；.RAV IDE 和 Tulpa Field 两个名字都认。
+.RAV IDE 项目就是一个文件夹。如果其中包含 `ravide.json`，.RAV IDE 会从中读取项目名称、仿真模型、入口文件和运行配置。没有它，文件夹照样可以打开，你也能运行当前文件。RAV IDE 和 Tulpa Field 两个名字都认。
 
 ## `ravide.json`
 

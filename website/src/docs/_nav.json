@@ -123,8 +123,8 @@
     "section": ".RAV IDE",
     "pages": [
       {
-        "slug": "hermisim",
-        "file": "hermisim.md",
+        "slug": "rav-ide",
+        "file": "rav-ide.md",
         "title": "IDE tour"
       },
       {

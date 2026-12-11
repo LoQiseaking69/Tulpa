@@ -20,7 +20,7 @@ in CI.
 | You want to | Use |
 |---|---|
 | Learn the language from scratch | [TulpaTutor](tutor.md): lessons, exercises and a playground, nothing to install |
-| Write and test robot software on a computer | [.RAV IDE](hermisim.md), or the [CLI](cli.md) with the [editor extension](editors.md) |
+| Write and test robot software on a computer | [.RAV IDE](rav-ide.md), or the [CLI](cli.md) with the [editor extension](editors.md) |
 | Simulate a robot against physics | [.RAV IDE co-simulation](cosimulation.md) on the desktop, or [Tulpa Field](android-sim.md) on a phone |
 | Program your phone's sensors | [Tulpa Field and the `phone::` module](android-phone.md) |
 | Build firmware for a Pico or an ESP32 | The CLI's [embedded targets](embedded.md), or **Build Firmware for Board…** in .RAV IDE |
