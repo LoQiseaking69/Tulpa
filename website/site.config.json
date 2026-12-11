@@ -10,13 +10,13 @@
     "legal": "HermiTech Holdings LLC"
   },
   "tulpa": {
-    "version": "3.6.0",
-    "release": "v3.6.0",
+    "version": "3.7.0",
+    "release": "v3.7.0",
     "repo": "https://github.com/LoQiseaking69/Tulpa",
-    "releases": "https://github.com/LoQiseaking69/Tulpa/releases/tag/v3.6.0"
+    "releases": "https://github.com/LoQiseaking69/Tulpa/releases/tag/v3.7.0"
   },
   "hermisim": {
-    "version": "2.5.0",
+    "version": "2.7.0",
     "repo": "https://github.com/LoQiseaking69/dotRAV_IDE",
     "releases": "https://github.com/LoQiseaking69/dotRAV_IDE/releases/latest"
   },

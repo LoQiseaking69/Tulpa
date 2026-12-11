@@ -406,7 +406,7 @@ same way through `tulpa::embed` (run/REPL/analysis API) and `tulpa::host` (host-
 ## Install
 
 Download a release package from [Releases](https://github.com/LoQiseaking69/Tulpa/releases).
-The `release` workflow builds them on every `v*` tag. The latest release is **v3.6.0**.
+The `release` workflow builds them on every `v*` tag. The latest release is **v3.7.0**.
 
 - **Linux** (x86_64, arm64 for Raspberry Pi 3/4/5, armv7): download
   `tulpa-<version>-<target>.tar.gz`, unpack it, and run `./install.sh`, or
@@ -674,18 +674,20 @@ differential-tested against the interpreter.
   - **Reinforcement learning:** PPO, SAC, TD3 and DQN (`std/rl`) on vectorised MuJoCo, MJX and
     MuJoCo Warp environments (`std/gym`), plus domain randomisation, curricula, experiments,
     ONNX export, and JAX/PyTorch backends.
-- **Tulpa Field:** the Android IDE, the `phone::` host module, and the `tulpa::embed` /
-  `tulpa::host` embedding API.
-
-### In progress (3.7)
-- **Registry for outside developers:** author handles and author pages (`tulpa pkg profile
+- **3.7:** the registry for outside developers.
+  - **Registry:** author handles and author pages (`tulpa pkg profile
   --handle`, `tulpa pkg author`, `/api/publisher`), search by author with sorting
   (downloads, recent, new, name, rating), `tulpa pkg outdated`, `pin`/`unpin` and `resolve`,
   publish checks (README, license, description, the package's own tests) with
   `--preview --json` and a required confirmation, an offline metadata cache for every read
   command, and a container for the hosted registry (`deploy/registry/`). See
-  [Packages](docs/packages.md).
-- **DePIN:** `depin::` and `std/depin`: device identity, attestation with owner endorsement,
+  [Packages](docs/packages.md). The hosted registry
+    (`https://registry-production-7223d8f3.up.railway.app`) is the default and takes publishes
+    from any developer; HTTPS traffic honours `HTTPS_PROXY` / `NO_PROXY`. The first outside
+    packages are `tulpa-ui`, `tulpa-ui-desktop` and `tulpa-transformer` by @LoQiseaking69.
+  - **.RAV IDE 2.7:** the Packages view (browse, package and author pages, install, update,
+    pin, remove, publish).
+  - **Experimental:**  `depin::` and `std/depin`: device identity, attestation with owner endorsement,
   signed contribution receipts with replay, cap and duplicate-work protection, epoch Merkle
   roots and exact reward splits, chain-neutral settlement adapters and payout trees, the
   `tulpa depin` CLI (incl. `attest` for QR onboarding); the standalone `tulpa-depin` crate;
@@ -693,6 +695,8 @@ differential-tested against the interpreter.
   the `std/ros2` bridge. Next: Solana settlement programs,
   fleet services and operator apps ([plan](docs/ecosystem_plan.md); infrastructure in
   [tulpa-depin-infra](https://github.com/LoQiseaking69/tulpa-depin-infra)).
+- **Tulpa Field:** the Android IDE, the `phone::` host module, and the `tulpa::embed` /
+  `tulpa::host` embedding API.
 
 ### Planned
 - CAN-FD and ISO-TP (UDS diagnostics) on top of the CAN layer.
