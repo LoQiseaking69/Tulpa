@@ -16,7 +16,7 @@ RUN useradd --system --home /data tulpa && mkdir -p /data && chown tulpa /data
 COPY --from=build /src/target/release/tulpa /usr/local/bin/tulpa
 COPY deploy/registry/entrypoint.sh /usr/local/bin/registry-entrypoint
 USER tulpa
-VOLUME /data
+# persistent storage: mount a volume at /data (Railway/Render volumes; `docker run -v name:/data`)
 ENV PORT=8470 TULPA_REGISTRY_ROOT=/data/registry
 EXPOSE 8470
 ENTRYPOINT ["/usr/local/bin/registry-entrypoint"]
