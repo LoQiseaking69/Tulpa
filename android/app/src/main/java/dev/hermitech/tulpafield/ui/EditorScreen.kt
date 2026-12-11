@@ -133,6 +133,7 @@ fun EditorScreen(vm: AppViewModel, menu: @Composable () -> Unit) {
                             HorizontalDivider()
                             DropdownMenuItem(text = { Text("Machines") }, leadingIcon = { Icon(Icons.Default.Hub, null) }, onClick = { overflow = false; vm.go(Screen.Machines) })
                             DropdownMenuItem(text = { Text("Verify & tests") }, leadingIcon = { Icon(Icons.Default.Verified, null) }, onClick = { overflow = false; vm.go(Screen.Verify) })
+                            DropdownMenuItem(text = { Text("Package & publish") }, leadingIcon = { Icon(Icons.Default.Inventory2, null) }, onClick = { overflow = false; vm.go(Screen.Packages) })
                             DropdownMenuItem(text = { Text("Bytecode") }, leadingIcon = { Icon(Icons.Default.Memory, null) }, onClick = { overflow = false; vm.go(Screen.Bytecode) })
                             DropdownMenuItem(text = { Text("Load into REPL") }, leadingIcon = { Icon(Icons.Default.Terminal, null) }, onClick = { overflow = false; vm.loadIntoRepl(st.text.text, st.file!!.name) })
                         }

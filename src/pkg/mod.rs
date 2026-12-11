@@ -1401,23 +1401,32 @@ fn publish_checks(
     } else if f.has("no-tests") {
         warnings.push("tests skipped (--no-tests)".into());
     } else {
-        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let out = std::process::Command::new(exe)
-            .arg("test")
-            .args(&tests)
-            .current_dir(&p.root)
-            .output()
-            .map_err(|e| format!("cannot run tests: {e}"))?;
-        let text = String::from_utf8_lossy(&out.stdout).to_string()
-            + &String::from_utf8_lossy(&out.stderr);
+        // Embedded hosts (Tulpa Field, .RAV IDE) have no `tulpa` executable to spawn:
+        // TULPA_INPROC_TESTS runs the package's tests inside this process instead.
+        let (success, text) = if std::env::var_os("TULPA_INPROC_TESTS").is_some() {
+            inproc_tests(&p.root, &tests)
+        } else {
+            let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+            let out = std::process::Command::new(exe)
+                .arg("test")
+                .args(&tests)
+                .current_dir(&p.root)
+                .output()
+                .map_err(|e| format!("cannot run tests: {e}"))?;
+            (
+                out.status.success(),
+                String::from_utf8_lossy(&out.stdout).to_string()
+                    + &String::from_utf8_lossy(&out.stderr),
+            )
+        };
         let total = text
             .lines()
             .rev()
             .find(|l| l.starts_with("total:"))
             .unwrap_or("")
             .to_string();
-        test_report = json!({"files": test_report["files"], "ran": true, "passed": out.status.success(), "summary": total, "output": text});
-        if !out.status.success() {
+        test_report = json!({"files": test_report["files"], "ran": true, "passed": success, "summary": total, "output": text});
+        if !success {
             problems.push(format!(
                 "tests failed: {}",
                 if total.is_empty() {
@@ -1484,6 +1493,65 @@ fn publish_checks(
         "registry": url, "new_package": new_name, "problems": problems, "warnings": warnings,
     });
     Ok((listing, a))
+}
+
+/// Runs test files in-process with the embedding API; returns (all passed, report text
+/// ending in a `total:` line like `tulpa test` prints).
+fn inproc_tests(root: &Path, files: &[PathBuf]) -> (bool, String) {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    let buf = Rc::new(RefCell::new(String::new()));
+    let (mut passed, mut failed) = (0u64, 0u64);
+    for f in files {
+        let src = match std::fs::read_to_string(f) {
+            Ok(s) => s,
+            Err(e) => {
+                failed += 1;
+                buf.borrow_mut()
+                    .push_str(&format!("{}: {e}\n", f.display()));
+                continue;
+            }
+        };
+        let b = buf.clone();
+        let cfg = crate::embed::RunConfig {
+            base_dir: f.parent().unwrap_or(root).to_path_buf(),
+            args: vec![],
+            virtual_time: true,
+            output: Rc::new(move |t: &str| b.borrow_mut().push_str(t)),
+            input: None,
+            cancel: Default::default(),
+        };
+        let name = f.strip_prefix(root).unwrap_or(f).display().to_string();
+        match crate::embed::tests(&src, &name, cfg).map(|r| serde_json::from_str::<J>(&r)) {
+            Ok(Ok(j)) if j.get("error").is_none() => {
+                passed += j["passed"].as_u64().unwrap_or(0);
+                for x in j["failed"].as_array().into_iter().flatten() {
+                    failed += 1;
+                    buf.borrow_mut().push_str(&format!(
+                        "FAIL {name}: {} — {}\n",
+                        x["name"].as_str().unwrap_or("?"),
+                        x["error"].as_str().unwrap_or("")
+                    ));
+                }
+            }
+            Ok(Ok(j)) => {
+                failed += 1;
+                buf.borrow_mut()
+                    .push_str(&format!("{name}: {}\n", j["error"]));
+            }
+            Ok(Err(e)) => {
+                failed += 1;
+                buf.borrow_mut().push_str(&format!("{name}: {e}\n"));
+            }
+            Err(e) => {
+                failed += 1;
+                buf.borrow_mut().push_str(&format!("{name}: {e}\n"));
+            }
+        }
+    }
+    let mut text = buf.borrow().clone();
+    text.push_str(&format!("total: {passed} passed, {failed} failed\n"));
+    (failed == 0, text)
 }
 
 fn print_listing(l: &J) {

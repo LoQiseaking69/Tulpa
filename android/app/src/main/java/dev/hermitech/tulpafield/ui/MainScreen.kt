@@ -71,6 +71,7 @@ fun MainScreen(vm: AppViewModel, onImport: () -> Unit, onExit: () -> Unit) {
                 Screen.Bytecode -> BytecodeScreen(vm)
                 Screen.Settings -> SettingsScreen(vm)
                 Screen.Robotics -> RoboticsScreen(vm)
+                Screen.Packages -> PackagesScreen(vm)
             }
         }
     }
@@ -86,6 +87,7 @@ private fun ToolsMenu(vm: AppViewModel) {
                 Triple("Sensors", Icons.Default.Sensors, Screen.Sensors),
                 Triple("Machines", Icons.Default.Hub, Screen.Machines),
                 Triple("Verify & tests", Icons.Default.Verified, Screen.Verify),
+                Triple("Packages", Icons.Default.Inventory2, Screen.Packages),
                 Triple("Bytecode", Icons.Default.Memory, Screen.Bytecode),
                 Triple("Settings", Icons.Default.Settings, Screen.Settings),
             ).forEach { (label, icon, s) ->
