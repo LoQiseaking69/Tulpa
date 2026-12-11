@@ -25,7 +25,9 @@ Tulpa 以单个二进制文件 `tulpa` 加上 `std/` 库的形式发布。.RAV I
 | VS Code | `tulpa-lang-<version>.vsix` | `code --install-extension tulpa-lang-<version>.vsix` |
 
 > [!NOTE]
-> 最新版本是 **v3.6.0**，即机器人生态版本：原生 MuJoCo 与 `std/mujoco`、强化学习（`std/rl`、`std/gym`）、进程、加密的 Tulpa Link（固件中也可用），以及带社区注册表的包管理，这些都建立在固件虚拟机、自主、`tulpa prove` 以及 3.5 的其他功能之上。
+> 最新版本是 **v3.7.0**：面向外部开发者的包注册表（作者标识与作者页面、带预览和确认的发布检查、
+> `tulpa pkg outdated`、`pin` 和 `resolve`、离线缓存、代理支持，并默认使用托管注册表），
+> 以及 .RAV IDE 2.7 的 Packages 视图，建立在 3.6 的机器人生态之上。
 
 ## 从源码构建 Tulpa
 

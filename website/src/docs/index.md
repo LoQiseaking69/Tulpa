@@ -16,7 +16,7 @@ than external libraries.
 | Product | What it is | Runs on | Version |
 |---|---|---|---|
 | **Tulpa** | The language and toolchain: interpreter, bytecode VM, LLVM compiler, firmware VM, LSP | Linux, macOS, Raspberry Pi, RP2040, ESP32 | 3.7.0 |
-| **.RAV IDE** | Desktop IDE and simulation suite: MuJoCo co-simulation, telemetry, proofs, deploy | Windows installer; Linux and macOS from source | 2.7.0 |
+| **.RAV IDE** | Desktop IDE and simulation suite: MuJoCo co-simulation, telemetry, proofs, deploy | Windows installer; Linux and macOS from source | 2.7.1 |
 | **Tulpa Field** | The whole runtime on your phone: editor, sensors, 3D co-simulation, REPL | Android 8.0+, iOS 16+ | 1.6.0 |
 | **TulpaTutor** | Interactive course on the real runtime compiled to WebAssembly | Web, Android, iOS | 1.1.0 |
 | **Tulpa AI** | Agentic assistant that writes, fixes and explains Tulpa and checks it with the compiler | Web, Android, iOS (public preview) | 0.2.0 |

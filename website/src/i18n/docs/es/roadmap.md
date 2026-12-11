@@ -6,6 +6,7 @@
 
 | Versión | Novedades |
 |---|---|
+| **Tulpa 3.7** | El registro de paquetes para desarrolladores externos: identificadores y páginas de autor, comprobaciones al publicar con vista previa y confirmación, `tulpa pkg outdated`, `pin` y `resolve`, una caché sin conexión, soporte de proxy y el registro alojado por defecto. Incluye lo que necesita SephOS: el destino `x86_64-kernel`, `os::`, `crypto::` y la E/S de procesos. |
 | **Tulpa 3.6** | El ecosistema robótico: MuJoCo nativo y la API tipada `std/mujoco` (nativa o cosimulada, protocolo 2); un LSP consciente de la robótica; `proc::` / `std/proc` con ejecución remota sobre Link; cifrado de extremo a extremo de Tulpa Link en nodos host y de firmware, y TLS 1.3 para la cosimulación; paquetes y el registro comunitario con versiones firmadas y compilaciones nativas por plataforma; aprendizaje por refuerzo (PPO, SAC, TD3, DQN) sobre MuJoCo, MJX y MuJoCo Warp, con backends JAX/PyTorch, experimentos y exportación a ONNX. |
 | **Tulpa 3.5** | Todo el lenguaje en microcontroladores: la VM de Tulpa para firmware, que `tulpa build --target <board>` usa automáticamente para programas fuera del subconjunto estático; un nodo Tulpa Link en firmware sobre UDP y UART, con `tulpa link bridge`; `pack::` y `json::` en firmware. Con licencia Business Source License 1.1. |
 | **Tulpa 3.4** | Autonomía (`std/plan`: árboles de comportamiento, GOAP, HTN, misiones); middleware Tulpa Link (`std/link`); demostraciones estáticas (`tulpa prove`); física determinista y chips emulados (`std/world`, `std/emu`); exploración exhaustiva (`std/verify`); `match` nativo; paquetes autónomos y `tulpa deploy`. |
@@ -19,6 +20,8 @@
 
 | Versión | Novedades |
 |---|---|
+| **.RAV IDE 2.7** | Tulpa 3.7: la vista Packages (explorar, instalar, actualizar, fijar y publicar paquetes del registro) y un ajuste de registro. La 2.7.1 se ajusta a la pantalla al abrirse: maximizada en portátiles y ventanas de VM, con el editor como área principal. Preinstalado en SephOS. |
+| **.RAV IDE 2.6** | Una barra de actividad y una barra lateral al estilo de VS Code, y la columna de chat de Tulpa AI, con la clave de API en el almacén de credenciales del sistema. |
 | **.RAV IDE 2.5** | Tulpa 3.6: el panel y el menú Robotics (validación de modelos, controles, física, grabación y reproducción, experimentos de RL), el protocolo de cosimulación 2 y un servidor de cosimulación sin interfaz sobre TLS 1.3 para programas remotos. |
 | **.RAV IDE 2.4** | Cambio de nombre de HermiSim a .RAV IDE, con nueva identidad y capturas. Las instalaciones existentes, los proyectos `hermisim.json` y la carpeta `Documents\HermiSim` siguen funcionando, y el instalador actualiza en su sitio. El repositorio es ahora [dotRAV_IDE](https://github.com/LoQiseaking69/dotRAV_IDE). |
 | **.RAV IDE 2.3** | Tulpa 3.5: las compilaciones de firmware indican el nivel usado (código nativo estático o la VM de Tulpa), una acción Link Bridge para placas en un puerto serie y el proyecto Firmware VM lab. |
