@@ -43,9 +43,14 @@ open in the Sim tab.
 ## Examples
 
 - **Cart-pole balance:** an LQR controller balances a pole and recovers from a shove.
-- **Morty — humanoid balance:** the complete Morty stack from .RAV IDE, with capture-point
-  balance, a physics-informed COM model, the FPGA governor link and a behaviour machine,
-  driving an 18-actuator humanoid on your phone.
+- **Morty — bipedal walking:** Morty Mk II, a 24-actuator humanoid, walks on your phone. The
+  `std/walker` library plans the footsteps, previews the centre of mass over the ZMP reference,
+  swings the feet and solves the legs; joint servos with gravity feed-forward track it. When it
+  stops it balances with the capture point. Run arguments: `20` (seconds, walking), `20 turn`
+  (walk a curve), `20 push` (stand and recover from shoves). The stack also has a
+  physics-informed fall forecaster, the FPGA governor link and a behaviour machine.
+- **Bipedal walking, step by step:** the same `std/walker` algorithms without a simulator, with
+  live plots of the ZMP reference, the COM and the swing foot.
 
 From the Sim tab's ⓘ sheet, **New co-sim project for this model** creates a project with a
 `ravide.json` and a starter controller that lists the model's actuators.

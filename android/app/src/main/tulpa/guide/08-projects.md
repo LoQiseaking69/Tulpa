@@ -19,5 +19,5 @@ row, where you can share them to a desktop running .RAV IDE or GTKWave.
 
 ## Libraries
 
-`import "std/rtl"`, `"std/eda"`, `"std/lipm"`, `"std/rl"`, `"std/topics"` and `"std/frame"` work
+`import "std/rtl"`, `"std/eda"`, `"std/lipm"`, `"std/walker"`, `"std/rl"`, `"std/topics"` and `"std/frame"` work
 exactly as on the desktop — the same library files ship inside the app.

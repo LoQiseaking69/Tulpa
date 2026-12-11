@@ -510,7 +510,7 @@
       "the_same_program_on_the": "同一个程序，桌面与现场通用。",
       "tulpa_field_speaks_rav_ide": "Tulpa Field 支持 .RAV IDE 的联合仿真协议。针对 <code>cosim::</code> 编写的程序无需修改即可在手机自带的 MuJoCo 模型上运行，或通过 Wi-Fi 驱动桌面上的 .RAV IDE。",
       "rav_ide_workspaces_work_as": "<strong>.RAV IDE 工作区可直接使用</strong><span>模型取自 <code>ravide.json</code>，其次是程序旁的任意 MJCF <code>.xml</code>。</span>",
-      "morty_on_a_phone_capture": "<strong>手机上的 Morty</strong><span>捕获点平衡、PINN、FPGA 调速器链路和行为状态机，驱动一个 18 执行器的人形机器人。</span>",
+      "morty_on_a_phone_capture": "<strong>手机上的 Morty</strong><span>Morty Mk II 用 std/walker 行走（落脚点、ZMP 预观控制、腿部逆运动学），随后以捕获点保持平衡，并带有预测跌倒的 PINN 和 FPGA 调速器链路，驱动一个 24 执行器的人形机器人。</span>",
       "bring_your_own_robot_import": "<strong>带上你自己的机器人</strong><span>导入任意 MJCF 模型，然后从模型面板为它创建联合仿真项目。</span>",
       "read_the_co_simulation_guide": "<a href=\"docs/android-sim.html\">阅读联合仿真指南 →</a>",
       "install": "安装",

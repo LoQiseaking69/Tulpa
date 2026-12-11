@@ -22,6 +22,7 @@ learning controllers, wire protocols, hardware models and board design. .RAV IDE
 | `std/eda` | Tulpa | Schematic capture as code: ERC, power budgets in units, netlist/BOM export |
 | `std/rl` | Tulpa | PPO, SAC, TD3, DQN, replay, training loop, experiments, deployment, ONNX export, JAX/PyTorch backends ([guide](rl.md)) |
 | `std/lipm` | Tulpa | Linear inverted pendulum, ZMP, capture point, support polygons |
+| `std/walker` | Tulpa | Bipedal walking: footstep planning, ZMP preview control, swing trajectories, 6-DoF leg IK, gravity feed-forward, capture-point step adjustment |
 | `std/topics` | Tulpa | ROS-style typed publish/subscribe built on signals |
 | `std/frame` | Tulpa | COBS + CRC-16 packet framing for UART/BLE/sockets |
 | `std/plan` | Tulpa | Autonomy: behavior trees, GOAP planning, HTN decomposition, utility choice, missions (3.4) |
@@ -182,6 +183,7 @@ The library ships `Divider` and `Fifo` building blocks. Morty's `fpga/` folder c
 See the header comment of each file in `stdlib/` for a runnable example.
 - **`rl`:** `PPO(obs_dim, act_dim, hidden, lr, clip, epochs, ...)` with `act(obs, deterministic)`, `buffer.add`, `update(last_obs)`, `save/load`.
 - **`lipm`:** `omega`, `capture_point`, `zmp`, `residual`, `step`, `support_polygon`, `margin`, `hull`.
+- **`walker`:** `plan_steps`, `adjust_step`, `dcm`, `Gait`, `zmp_reference`, `Preview` (`step`, `reset`, `set_state`, `zmp`), `swing`, `swing_yaw`, `leg_ik`, `leg_fk`, `leg_jacobian`, `support_torques`, `Walker` (`start`, `update`, `set_landing`, `dcm_ref`). Morty Mk II walks with it (`examples/morty/lib/gait.rav` in Tulpa Field).
 - **`topics`:** `Bus.publish/subscribe/topic`, plus `JointState`, `Wrench`, `Imu` and `Float64MultiArray` constructors.
 - **`frame`:** `encode(payload, type, seq)` and `Decoder.feed(bytes)`, which resynchronises on the next `0x00` after corruption.
 

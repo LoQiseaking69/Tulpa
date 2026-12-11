@@ -1,0 +1,32 @@
+# Bipedal walking, step by step (std/walker): plan footsteps, turn them into a ZMP reference,
+# let the preview controller find a COM path that keeps the ZMP on it, and solve the legs.
+import "std/walker"
+
+let gait = walker.Gait(step_time: 0.6, double_support: 0.15, swing_height: 0.06, stride: 0.12)
+let feet = {left: [0.0, 0.095], right: [0.0, -0.095]}
+
+# 1. footsteps: 6 steps along a gentle left curve (0.15 m/s forward, 0.2 rad/s turn)
+let steps = walker.plan_steps(feet, gait, 6, [0.15, 0.0, 0.2], "right", 0.5)
+for s in steps { print("step", s.str()) }
+
+# 2–3. ZMP reference and preview control (COM height 0.9 m, 100 Hz)
+let w = walker.Walker(gait: gait, z_c: 0.9, dt: 0.01, ankle_height: 0.07)
+w.start(feet, [0.0, 0.0], 6, [0.15, 0.0, 0.2], 0.5, "right")
+print(f"preview gains: Ki={w.preview.ki:.1f}  horizon {w.preview.preview_steps()} samples")
+let k = 0
+while not w.done {
+    let r = w.update()
+    tlm::plot("zmp ref y", r.zmp[1], r.t)
+    tlm::plot("com y", r.com[1], r.t)
+    tlm::plot("swing foot z", max(r.feet.left[2], r.feet.right[2]) - 0.07, r.t)
+    # 5. leg IK for the left leg: pelvis 0.85 m up, over the COM, facing the walk heading
+    if k % 60 == 30 {
+        let yaw = r.heading
+        let hip = [r.com[0] - 0.095 * sin(yaw), r.com[1] + 0.095 * cos(yaw), 0.85 - 0.1]
+        let f = r.feet.left
+        let q = walker.leg_ik(hip, yaw, [f[0], f[1], f[2]], f[3])
+        print(f"t={r.t:4.2f}s  support={r.support:<6} com=({r.com[0]:.3f}, {r.com[1]:+.3f})  left knee {degrees(q[3]):5.1f}°")
+    }
+    k += 1
+}
+print(f"finished: feet at {w.feet.left.map(|v| round(v, 2))} and {w.feet.right.map(|v| round(v, 2))}")

@@ -51,13 +51,14 @@
  },
  {
   "id": "morty",
-  "title": "Morty \u2014 humanoid balance (3D co-sim)",
+  "title": "Morty \u2014 bipedal walking (3D co-sim)",
   "category": "Simulation",
-  "summary": "The full Morty stack from .RAV IDE: capture-point balance, PINN, FPGA governor link and a behaviour machine, driving an 18-actuator humanoid.",
+  "summary": "Morty Mk II walks: footstep planning, ZMP preview control, swing trajectories and leg IK from std/walker, then stops and balances. The full stack also has push recovery (args: 20 push), a PINN fall forecaster and the FPGA governor link, on a 24-actuator humanoid.",
   "tags": [
    "cosim",
    "3d",
    "robotics",
+   "walking",
    "nn"
   ],
   "args": [
@@ -192,6 +193,17 @@
   "tags": [
    "robotics",
    "std"
+  ]
+ },
+ {
+  "id": "walker_gait",
+  "title": "Bipedal walking, step by step",
+  "category": "Robotics",
+  "summary": "std/walker: footsteps on a curve, the ZMP reference, preview control of the COM, swing trajectories and leg IK, with live plots.",
+  "tags": [
+   "robotics",
+   "std",
+   "walking"
   ]
  },
  {

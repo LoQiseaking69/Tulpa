@@ -12,11 +12,12 @@ This is the file shipped with the Morty project (trimmed):
 ```json
 {
   "name": "Morty",
-  "description": "Bipedal humanoid control reimagined in Tulpa.",
+  "description": "Morty Mk II: bipedal walking and balance, reimagined in Tulpa.",
   "model": "../../models/morty.xml",
   "entry": "main.rav",
   "run_configurations": [
-    {"name": "Morty — balance demo (sim)", "kind": "cosim", "file": "main.rav", "args": ["20"], "realtime": 1.0},
+    {"name": "Morty — walking demo (sim)", "kind": "cosim", "file": "main.rav", "args": ["20"], "realtime": 1.0},
+    {"name": "Morty — push recovery (sim)", "kind": "cosim", "file": "main.rav", "args": ["20", "push"], "realtime": 1.0},
     {"name": "Train residual policy (PPO)", "kind": "cosim", "file": "train.rav", "args": ["40", "resume"], "realtime": 0.0},
     {"name": "FPGA testbench (RTL → VCD)", "kind": "run", "file": "fpga/testbench.rav"},
     {"name": "Mainboard ERC / power / BOM", "kind": "run", "file": "board/motherboard.rav"},

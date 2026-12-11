@@ -106,8 +106,8 @@ texts
 has "co-sim" && echo "ok: Sim view shows the co-sim run" || echo "!! Sim HUD not showing co-sim"
 sleep 11; tap "Run"; sleep 2; shot 16-run-cartpole
 has "balanced" && echo "ok: cart-pole balanced in co-sim" || { echo "!! cart-pole did not balance"; texts; FAIL=1; }
-search morty; tap "Morty — humanoid balance (3D co-sim)"; sleep 2; tap "Run"; sleep 9; alive; shot 17-sim-morty
-tap "Run"; sleep 2; has "MORTY online" && echo "ok: Morty online" || { echo "!! Morty did not start"; texts; FAIL=1; }
+search morty; tap "Morty — bipedal walking (3D co-sim)"; sleep 2; tap "Run"; sleep 9; alive; shot 17-sim-morty
+tap "Run"; sleep 2; has "MORTY Mk II online" && echo "ok: Morty online" || { echo "!! Morty did not start"; texts; FAIL=1; }
 tap "Sim"; sleep 6; shot 18-sim-morty-later
 tap "Stop" || true; sleep 2
 # ---- robotics workspace on the open model: validation, physics options over protocol 2 ----

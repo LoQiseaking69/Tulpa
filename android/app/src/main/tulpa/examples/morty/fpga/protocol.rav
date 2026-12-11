@@ -1,26 +1,29 @@
 # Morty Governor Protocol (MGP) — the byte format between the control computer and the
 # FPGA torque governor. Shared by the RTL model, the behavioural model and the live link.
 #
-#   command  (39 B): 0xA5 | seq | 18 × int16 LE torque [0.01 N·m] | crc8(seq..data)
-#   response (40 B): 0x5A | seq | 18 × int16 LE governed torque | flags | crc8(seq..flags)
+#   command  (51 B): 0xA5 | seq | 24 × int16 LE torque [0.01 N·m] | crc8(seq..data)
+#   response (52 B): 0x5A | seq | 24 × int16 LE governed torque | flags | crc8(seq..flags)
+#
+# MGP v2 (Morty Mk II): 24 channels — legs with hip yaw, waist, neck, shoulder yaw. v1 had 18.
 #
 #   flags: bit0 CRC error · bit1 torque clamped · bit2 slew limited · bit3 watchdog tripped
 
 const SYNC_CMD = 0xA5
 const SYNC_RSP = 0x5A
-const N_JOINTS = 18
-const CMD_LEN = 39
-const RSP_LEN = 40
-const SCALE = 100.0            # counts per N·m (or N for the grippers)
+const N_JOINTS = 24
+const CMD_LEN = 3 + 2 * N_JOINTS     # 51
+const RSP_LEN = 4 + 2 * N_JOINTS     # 52
+const SCALE = 100.0            # counts per N·m
 
 const F_CRC = 1
 const F_CLAMP = 2
 const F_SLEW = 4
 const F_WATCHDOG = 8
 
-# Per-actuator limits in counts, in the model's actuator order (legs, arms, grippers).
-const LIMITS = [15000, 20000, 25000, 12000, 8000,  15000, 20000, 25000, 12000, 8000,
-                6000, 6000, 4000,  6000, 6000, 4000,  3000, 3000]
+# Per-actuator limits in counts (= the model's ctrlrange × SCALE), in actuator order:
+# legs (hip_z hip_x hip_y knee ankle_y ankle_x) ×2, waist, neck, arms ×2, grippers.
+const LIMITS = [10000, 20000, 25000, 30000, 16000, 10000,  10000, 20000, 25000, 30000, 16000, 10000,
+                12000, 1500,  6000, 6000, 4000, 5000,  6000, 6000, 4000, 5000,  800, 800]
 
 fn slew_limits() { LIMITS }          # max change per packet: one full limit (blocks bang-bang reversals)
 
@@ -66,7 +69,7 @@ struct GovernorModel {
     tripped: bool = false
     fn init(self) { self.prev = [0; N_JOINTS] }
     fn trip(self) { self.tripped = true; self.prev = [0; N_JOINTS] }
-    # Returns the 40-byte response for a 39-byte command.
+    # Returns the RSP_LEN-byte response for a CMD_LEN-byte command.
     fn process(self, cmd) {
         let flags = 0
         let seq = if len(cmd) > 1 { cmd[1] } else { 0 }

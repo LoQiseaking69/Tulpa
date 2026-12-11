@@ -1,0 +1,457 @@
+# std/walker — bipedal walking algorithms.
+#
+#   import "std/walker"
+#
+# The pieces of a model-based walking controller, usable separately or through walker.Walker:
+#
+#   1. Footstep planning   walker.plan_steps(): straight, sideways or turning, from a velocity
+#                          command or a fixed count; walker.adjust_step(): capture-point (DCM)
+#                          step adjustment for push recovery.
+#   2. ZMP reference       walker.zmp_reference(): the ZMP path the footsteps imply, with
+#                          double-support transfers between soles.
+#   3. COM trajectory      walker.Preview: Kajita's ZMP preview controller on the cart-table
+#                          (linear inverted pendulum) model. Gains come from the discrete
+#                          Riccati equation, computed at start-up for your COM height and rate.
+#   4. Swing trajectories  walker.swing(): cycloidal foot paths with a height profile.
+#   5. Leg kinematics      walker.leg_ik(): closed-form 6-DoF inverse kinematics for the classic
+#                          humanoid leg (hip yaw-roll-pitch, knee, ankle pitch-roll);
+#                          walker.leg_fk() / leg_jacobian() / support_torques() for gravity
+#                          feed-forward from measured foot loads.
+#   6. Gait sequencing     walker.Walker: plans, previews and sequences the swing and support
+#                          phases, and tells you each tick where the COM and both feet should be.
+#
+# Conventions: SI floats in plain lists ([x, y] or [x, y, z]) on the hot path, z up, x forward,
+# y to the left. Joint angles follow MuJoCo's right-hand rule: positive hip/ankle pitch rotates
+# the leg backwards, positive knee bends it.
+
+const G = 9.81
+
+# ------------------------------------------------------------------ small linear algebra
+
+fn _rx(a) { let c = cos(a); let s = sin(a); [[1.0, 0.0, 0.0], [0.0, c, -s], [0.0, s, c]] }
+fn _ry(a) { let c = cos(a); let s = sin(a); [[c, 0.0, s], [0.0, 1.0, 0.0], [-s, 0.0, c]] }
+fn _rz(a) { let c = cos(a); let s = sin(a); [[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]] }
+fn _mm(a, b) {
+    let out = []
+    for i in 0..3 {
+        out.push([a[i][0] * b[0][0] + a[i][1] * b[1][0] + a[i][2] * b[2][0],
+                  a[i][0] * b[0][1] + a[i][1] * b[1][1] + a[i][2] * b[2][1],
+                  a[i][0] * b[0][2] + a[i][1] * b[1][2] + a[i][2] * b[2][2]])
+    }
+    out
+}
+fn _mv(a, v) {
+    [a[0][0] * v[0] + a[0][1] * v[1] + a[0][2] * v[2],
+     a[1][0] * v[0] + a[1][1] * v[1] + a[1][2] * v[2],
+     a[2][0] * v[0] + a[2][1] * v[1] + a[2][2] * v[2]]
+}
+fn _t(a) { [[a[0][0], a[1][0], a[2][0]], [a[0][1], a[1][1], a[2][1]], [a[0][2], a[1][2], a[2][2]]] }
+fn _sub(a, b) { [a[0] - b[0], a[1] - b[1], a[2] - b[2]] }
+fn _add(a, b) { [a[0] + b[0], a[1] + b[1], a[2] + b[2]] }
+
+fn rot_z(yaw) { _rz(yaw) }
+
+# Yaw of a (w, x, y, z) quaternion.
+fn quat_yaw(q) { atan2(2 * (q[0] * q[3] + q[1] * q[2]), 1 - 2 * (q[2] * q[2] + q[3] * q[3])) }
+
+# Wrap an angle to (-π, π].
+fn wrap(a) {
+    let x = a
+    while x > PI { x -= TAU }
+    while x <= -PI { x += TAU }
+    x
+}
+
+# ------------------------------------------------------------------ leg kinematics
+
+# Closed-form inverse kinematics of a 6-DoF leg: hip yaw, roll, pitch (axes meeting at `hip`),
+# knee pitch, ankle pitch and roll (axes meeting at `ankle`). Positions are world points;
+# yaws are about z. The foot is kept flat at `foot_yaw`; the pelvis is level at `body_yaw`
+# unless `body` (a 3×3 world rotation) is given.
+# Returns [hip_z, hip_x, hip_y, knee, ankle_y, ankle_x] (rad).
+fn leg_ik(hip, body_yaw, ankle, foot_yaw, thigh = 0.4, shin = 0.4, body = nil) {
+    let rb = if body == nil { _rz(body_yaw) } else { body }
+    let rf = _rz(foot_yaw)
+    let r = _mv(_t(rf), _sub(hip, ankle))           # ankle → hip, in the foot frame
+    let c = min(sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]), thigh + shin - 1e-6)
+    let ck = clamp((thigh * thigh + shin * shin - c * c) / (2 * thigh * shin), -1.0, 1.0)
+    let knee = PI - acos(ck)
+    let alpha = asin(clamp(thigh * sin(PI - knee) / c, -1.0, 1.0))
+    let sz = if r[2] >= 0 { 1.0 } else { -1.0 }
+    let ank_y = -atan2(r[0], sz * sqrt(r[1] * r[1] + r[2] * r[2])) - alpha
+    let ank_x = atan2(r[1], r[2])
+    let m = _mm(_mm(_mm(_t(rb), rf), _rx(-ank_x)), _ry(-(knee + ank_y)))
+    let hz = atan2(-m[0][1], m[1][1])
+    let hx = atan2(m[2][1], -m[0][1] * sin(hz) + m[1][1] * cos(hz))
+    let hy = atan2(-m[2][0], m[2][2])
+    [hz, hx, hy, knee, ank_y, ank_x]
+}
+
+# Ankle point in the pelvis frame for leg angles q (first four used), with the hip joint at
+# `hip_offset` from the pelvis origin.
+fn leg_fk(hip_offset, q, thigh = 0.4, shin = 0.4) {
+    let r = _mm(_mm(_rz(q[0]), _rx(q[1])), _ry(q[2]))
+    let knee = _add(hip_offset, _mv(r, [0.0, 0.0, -thigh]))
+    _add(knee, _mv(_mm(r, _ry(q[3])), [0.0, 0.0, -shin]))
+}
+
+# 3×6 translational Jacobian of the ankle point (pelvis frame), by central differences.
+# Columns 4 and 5 (ankle joints) are zero: they don't move the ankle point.
+fn leg_jacobian(hip_offset, q, thigh = 0.4, shin = 0.4) {
+    let h = 1e-5
+    let cols = []
+    for i in 0..4 {
+        let a = q.copy(); let b = q.copy()
+        a[i] += h; b[i] -= h
+        let pa = leg_fk(hip_offset, a, thigh, shin)
+        let pb = leg_fk(hip_offset, b, thigh, shin)
+        cols.push([(pa[0] - pb[0]) / (2 * h), (pa[1] - pb[1]) / (2 * h), (pa[2] - pb[2]) / (2 * h)])
+    }
+    cols.push([0.0, 0.0, 0.0]); cols.push([0.0, 0.0, 0.0])
+    cols
+}
+
+# Joint torques (N·m, 6) that let a leg carry a ground reaction `force` (N, pelvis frame) at the
+# ankle: τ = −Jᵀ f. With the measured vertical foot load this is gravity feed-forward for a
+# stance leg; it is zero for a foot in the air.
+fn support_torques(hip_offset, q, force, thigh = 0.4, shin = 0.4) {
+    let j = leg_jacobian(hip_offset, q, thigh, shin)
+    j.map(|c| -(c[0] * force[0] + c[1] * force[1] + c[2] * force[2]))
+}
+
+# ------------------------------------------------------------------ footsteps
+
+# A planned footstep: `side` is the foot that moves ("left"/"right"), to [x, y] with `yaw`,
+# lifting at `t` (s). The step lasts one gait step_time; the first `double_support` of it both
+# feet are down.
+struct Footstep {
+    side: str
+    pos
+    yaw: float = 0.0
+    t: float = 0.0
+    fn str(self) { f"{self.side}@({self.pos[0]:.3f}, {self.pos[1]:.3f}, {degrees(self.yaw):.0f}°) t={self.t:.2f}" }
+}
+
+# Plan `n` steps from the current feet ({left: [x, y], right: [x, y]}, plus optional
+# left_yaw/right_yaw) at velocity [vx m/s, vy m/s, wz rad/s] with the given gait. The first
+# step is half length, the last step closes the feet side by side, so the robot ends standing.
+# A turn stops turning `settle` steps before the end, so the robot stops walking straight.
+# `first` is the first foot to swing ("auto" picks the one on the outside of the turn/side-step).
+fn plan_steps(feet, gait, n, velocity = nil, first = "auto", t0 = 0.0, settle = 2) {
+    let v = if velocity == nil { [gait.stride / gait.step_time, 0.0, 0.0] } else { velocity }
+    let yaw = (feet.get("left_yaw", 0.0) + feet.get("right_yaw", 0.0)) / 2
+    let width = sqrt((feet.left[0] - feet.right[0]) ** 2 + (feet.left[1] - feet.right[1]) ** 2) / 2
+    let cx = (feet.left[0] + feet.right[0]) / 2
+    let cy = (feet.left[1] + feet.right[1]) / 2
+    let side = first
+    if side == "auto" { side = if v[1] < -1e-9 or v[2] < -1e-9 { "right" } else { "left" } }
+    let steps = []
+    let t = t0
+    let dt = gait.step_time
+    for k in 0..n {
+        let last = k == n - 1
+        let scale = if k == 0 { 0.5 } else if last { 0.0 } else { 1.0 }
+        # advance the walking frame (the point between the feet) by one step of the command
+        let turning = k < n - 1 - settle
+        yaw += if turning { v[2] * dt * scale } else { 0.0 }
+        let fx = v[0] * dt * scale
+        let fy = v[1] * dt * scale
+        cx += fx * cos(yaw) - fy * sin(yaw)
+        cy += fx * sin(yaw) + fy * cos(yaw)
+        let sg = if side == "left" { 1.0 } else { -1.0 }
+        # the moving foot lands beside the advanced frame centre, half the stance width out
+        let px = cx - sg * width * sin(yaw)
+        let py = cy + sg * width * cos(yaw)
+        steps.push(Footstep(side: side, pos: [px, py], yaw: yaw, t: t))
+        t += dt
+        side = if side == "left" { "right" } else { "left" }
+    }
+    steps
+}
+
+# Capture-point step adjustment: move a planned landing point by the divergent-component-of-
+# motion error (measured − planned), scaled by `gain` and limited to `limit` metres.
+fn adjust_step(pos, dcm_measured, dcm_planned, gain = 1.0, limit = 0.15) {
+    let dx = clamp(gain * (dcm_measured[0] - dcm_planned[0]), -limit, limit)
+    let dy = clamp(gain * (dcm_measured[1] - dcm_planned[1]), -limit, limit)
+    [pos[0] + dx, pos[1] + dy]
+}
+
+# Divergent component of motion (instantaneous capture point) in the plane.
+fn dcm(com, vel, z_c) {
+    let w = sqrt(G / z_c)
+    [com[0] + vel[0] / w, com[1] + vel[1] / w]
+}
+
+# ------------------------------------------------------------------ gait + ZMP reference
+
+struct Gait {
+    step_time: float = 0.6         # s per step (single + double support)
+    double_support: float = 0.15   # s with both feet down at the start of each step
+    swing_height: float = 0.06     # m of foot clearance at mid-swing
+    stride: float = 0.12           # m per step, straight walking
+    sole_offset: float = 0.0       # m from the ankle forward to the sole centre (ZMP target)
+    fn single_support(self) { self.step_time - self.double_support }
+}
+
+# Sole centre of a foot at ankle [x, y] with yaw.
+fn _sole(p, yaw, off) { [p[0] + off * cos(yaw), p[1] + off * sin(yaw)] }
+
+# ZMP reference sampled every `dt` from t = 0 until every step is done plus `tail` seconds:
+# between the soles during double support (linear transfer), on the stance sole otherwise.
+fn zmp_reference(feet, steps, gait, dt, tail = 2.0) {
+    let cur = {left: feet.left, right: feet.right,
+               left_yaw: feet.get("left_yaw", 0.0), right_yaw: feet.get("right_yaw", 0.0)}
+    let off = gait.sole_offset
+    let mid = |c| {
+        let a = _sole(c.left, c.left_yaw, off); let b = _sole(c.right, c.right_yaw, off)
+        [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+    }
+    let t_end = if len(steps) > 0 { steps[-1].t + gait.step_time } else { 0.0 }
+    let n = int((t_end + tail) / dt) + 1
+    let out = []
+    let here = mid(cur)
+    let si = 0
+    for i in 0..n {
+        let t = i * dt
+        while si < len(steps) and t >= steps[si].t + gait.step_time {
+            let s = steps[si]
+            cur[s.side] = s.pos; cur[s.side + "_yaw"] = s.yaw
+            here = out[-1]
+            si += 1
+        }
+        if si >= len(steps) {
+            # all steps done: settle between the feet over one double-support time
+            let goal = mid(cur)
+            let a = if len(steps) == 0 { 1.0 } else { min(1.0, (t - t_end) / gait.double_support) }
+            out.push([here[0] + a * (goal[0] - here[0]), here[1] + a * (goal[1] - here[1])])
+            continue
+        }
+        let s = steps[si]
+        if t < s.t { out.push(here); continue }
+        let stance = if s.side == "left" { "right" } else { "left" }
+        let target = _sole(cur[stance], cur[stance + "_yaw"], off)
+        let a = min(1.0, (t - s.t) / gait.double_support)
+        out.push([here[0] + a * (target[0] - here[0]), here[1] + a * (target[1] - here[1])])
+    }
+    out
+}
+
+# ------------------------------------------------------------------ preview control
+
+fn _mat(r, c) { range(r).map(|_| [0.0; c]) }
+fn _matmul(a, b) {
+    let n = len(a); let m = len(b[0]); let k = len(b)
+    let out = _mat(n, m)
+    for i in 0..n { for j in 0..m {
+        let s = 0.0
+        for l in 0..k { s += a[i][l] * b[l][j] }
+        out[i][j] = s
+    } }
+    out
+}
+fn _tr(a) { range(len(a[0])).map(|j| range(len(a)).map(|i| a[i][j])) }
+fn _madd(a, b, sb = 1.0) { range(len(a)).map(|i| range(len(a[0])).map(|j| a[i][j] + sb * b[i][j])) }
+
+# Kajita's ZMP preview controller (2003) for one horizontal axis pair. The COM obeys the
+# cart-table model  x⃛ = u,  p = x − (z_c/g) ẍ, discretised at `dt`; the optimal servo with
+# integral action and `horizon` seconds of future ZMP reference minimises
+#   Σ q_e·e² + r·Δu².
+# State per axis: [x, ẋ, ẍ]. step() advances one dt and returns the new [x, y] COM reference.
+struct Preview {
+    z_c: float
+    dt: float = 0.01
+    horizon: float = 1.6
+    q_e: float = 1.0
+    r: float = 1e-6
+    ki: float = 0.0
+    kx = []
+    gd = []
+    state = []                       # [[x, ẋ, ẍ], [y, ẏ, ÿ]]
+    err = [0.0, 0.0]
+    fn init(self) {
+        let dt = self.dt; let zc = self.z_c
+        let a = [[1.0, dt, dt * dt / 2], [0.0, 1.0, dt], [0.0, 0.0, 1.0]]
+        let b = [dt * dt * dt / 6, dt * dt / 2, dt]
+        let c = [1.0, 0.0, -zc / G]
+        # augmented system  [e; x] with e the integrated ZMP error
+        let ca = [c[0] * a[0][0] + c[1] * a[1][0] + c[2] * a[2][0],
+                  c[0] * a[0][1] + c[1] * a[1][1] + c[2] * a[2][1],
+                  c[0] * a[0][2] + c[1] * a[1][2] + c[2] * a[2][2]]
+        let cb = c[0] * b[0] + c[1] * b[1] + c[2] * b[2]
+        let ab = [[1.0, ca[0], ca[1], ca[2]], [0.0] + a[0], [0.0] + a[1], [0.0] + a[2]]
+        let bb = [[cb], [b[0]], [b[1]], [b[2]]]
+        let q = _mat(4, 4); q[0][0] = self.q_e
+        let p = q
+        let abt = _tr(ab); let bbt = _tr(bb)
+        let k = nil
+        for it in 0..5000 {
+            let pb = _matmul(p, bb)
+            let s = self.r + _matmul(bbt, pb)[0][0]
+            k = _matmul(bbt, _matmul(p, ab)).map(|row| row.map(|v| v / s))
+            let pn = _madd(_madd(q, _matmul(abt, _matmul(p, ab))), _matmul(_matmul(abt, pb), k), -1.0)
+            let d = 0.0
+            for i in 0..4 { for j in 0..4 { d = max(d, abs(pn[i][j] - p[i][j])) } }
+            p = pn
+            if d < 1e-10 * max(1.0, abs(p[0][0])) { break }
+        }
+        let s = self.r + _matmul(bbt, _matmul(p, bb))[0][0]
+        self.ki = k[0][0]
+        self.kx = [k[0][1], k[0][2], k[0][3]]
+        let ac = _madd(ab, _matmul(bb, k), -1.0)
+        let act = _tr(ac)
+        let x = _matmul(act, _matmul(p, [[1.0], [0.0], [0.0], [0.0]])).map(|row| [-row[0]])
+        let n = int(self.horizon / dt)
+        self.gd = [-self.ki]
+        for j in 1..n {
+            self.gd.push(_matmul(bbt, x)[0][0] / s)
+            x = _matmul(act, x)
+        }
+        self.state = [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+    }
+    fn preview_steps(self) { len(self.gd) }
+    # Start at rest at COM position [x, y].
+    fn reset(self, com) {
+        self.state = [[com[0], 0.0, 0.0], [com[1], 0.0, 0.0]]
+        self.err = [0.0, 0.0]
+    }
+    # Overwrite the model state (e.g. from an estimator): pos/vel [x, y], acc optional.
+    fn set_state(self, pos, vel, acc = nil) {
+        for ax in 0..2 {
+            self.state[ax] = [pos[ax], vel[ax], if acc == nil { self.state[ax][2] } else { acc[ax] }]
+        }
+    }
+    fn zmp(self) {
+        let k = self.z_c / G
+        [self.state[0][0] - k * self.state[0][2], self.state[1][0] - k * self.state[1][2]]
+    }
+    fn com(self) { [self.state[0][0], self.state[1][0]] }
+    fn vel(self) { [self.state[0][1], self.state[1][1]] }
+    # One control period. `zref` is the ZMP reference list, `i` the current sample.
+    fn step(self, zref, i) {
+        let n = len(self.gd)
+        let last = len(zref) - 1
+        let zp = self.zmp()
+        let dt = self.dt
+        for ax in 0..2 {
+            let x = self.state[ax]
+            self.err[ax] += zp[ax] - zref[min(i, last)][ax]
+            let u = -self.ki * self.err[ax] - self.kx[0] * x[0] - self.kx[1] * x[1] - self.kx[2] * x[2]
+            for j in 1..n { u -= self.gd[j] * zref[min(i + j, last)][ax] }
+            self.state[ax] = [x[0] + dt * x[1] + dt * dt / 2 * x[2] + dt * dt * dt / 6 * u,
+                              x[1] + dt * x[2] + dt * dt / 2 * u,
+                              x[2] + dt * u]
+        }
+        self.com()
+    }
+}
+
+# ------------------------------------------------------------------ swing trajectories
+
+# Foot position at swing `phase` ∈ [0, 1] from p0 to p1 ([x, y]): a cycloid in the plane (zero
+# velocity at lift-off and touch-down) and a raised-sine height profile peaking at `height`
+# above `ground_z`. Returns [x, y, z].
+fn swing(p0, p1, phase, height, ground_z = 0.0) {
+    let ph = clamp(phase, 0.0, 1.0)
+    let s = ph - sin(TAU * ph) / TAU
+    [p0[0] + (p1[0] - p0[0]) * s, p0[1] + (p1[1] - p0[1]) * s, ground_z + height * sin(PI * ph)]
+}
+
+# Yaw blended along the same cycloid.
+fn swing_yaw(y0, y1, phase) {
+    let ph = clamp(phase, 0.0, 1.0)
+    y0 + wrap(y1 - y0) * (ph - sin(TAU * ph) / TAU)
+}
+
+# ------------------------------------------------------------------ the walker
+
+# Plans footsteps, previews the COM over the ZMP reference and sequences swing/support phases.
+#
+#   let w = walker.Walker(gait: walker.Gait(...), z_c: 0.9, dt: 0.01)
+#   w.start({left: [x, y], right: [x, y]}, com_xy, 20)        # 20 steps straight ahead
+#   loop: let ref = w.update()   # → {com, feet: {left: [x,y,z,yaw], right: …}, support, phase, …}
+#
+# Foot targets are ankle points; `ankle_height` is the ankle above the ground with the foot flat.
+struct Walker {
+    gait = nil
+    z_c: float = 0.9
+    dt: float = 0.01
+    ankle_height: float = 0.0
+    horizon: float = 1.6
+    preview = nil
+    steps = []
+    zref = []
+    feet = {}                       # current planted feet: {left: [x,y], right: [x,y], *_yaw}
+    lift = {}                       # where the swinging foot lifted from
+    landing = {}                    # adjusted landing points by step index
+    i: int = 0
+    done: bool = true
+    last = {}                       # the most recent update() result
+    fn init(self) {
+        if self.gait == nil { self.gait = Gait() }
+        self.preview = Preview(z_c: self.z_c, dt: self.dt, horizon: self.horizon)
+    }
+    fn time(self) { self.i * self.dt }
+    # Begin walking: `n` steps at `velocity` [vx, vy, wz] (default: gait stride straight ahead),
+    # after `delay` seconds of standing.
+    fn start(self, feet, com, n, velocity = nil, delay = 0.5, first = "auto") {
+        self.feet = {left: feet.left, right: feet.right,
+                     left_yaw: feet.get("left_yaw", 0.0), right_yaw: feet.get("right_yaw", 0.0)}
+        self.steps = plan_steps(self.feet, self.gait, n, velocity, first, delay)
+        self.zref = zmp_reference(self.feet, self.steps, self.gait, self.dt)
+        self.preview.reset(com)
+        self.i = 0; self.landing = {}; self.lift = {}
+        self.done = false
+    }
+    fn step_index(self) {
+        let t = self.time()
+        for k, s in enumerate(self.steps) {
+            if t >= s.t and t < s.t + self.gait.step_time { return k }
+        }
+        -1
+    }
+    # Move the landing point of the step in progress (e.g. walker.adjust_step()).
+    fn set_landing(self, pos) {
+        let k = self.step_index()
+        if k >= 0 { self.landing[k] = pos }
+    }
+    fn dcm_ref(self) { dcm(self.preview.com(), self.preview.vel(), self.z_c) }
+    # Advance one dt. Returns the COM reference [x, y], each foot's ankle target [x, y, z, yaw],
+    # the support ("double", "left", "right") and the swing phase.
+    fn update(self) {
+        let t = self.time()
+        let com = self.preview.step(self.zref, self.i)
+        let g = self.gait
+        let feet = {}
+        for side in ["left", "right"] {
+            feet[side] = [self.feet[side][0], self.feet[side][1], self.ankle_height, self.feet[side + "_yaw"]]
+        }
+        let support = "double"
+        let phase = 0.0
+        for k, s in enumerate(self.steps) {
+            if t < s.t { break }
+            let target = self.landing.get(k, s.pos)
+            if t >= s.t + g.step_time {
+                if self.feet[s.side] != target or self.feet[s.side + "_yaw"] != s.yaw {
+                    self.feet[s.side] = target; self.feet[s.side + "_yaw"] = s.yaw
+                }
+                feet[s.side] = [target[0], target[1], self.ankle_height, s.yaw]
+                continue
+            }
+            if t >= s.t + g.double_support {
+                if not self.lift.contains(k) { self.lift[k] = [self.feet[s.side], self.feet[s.side + "_yaw"]] }
+                let l = self.lift[k]
+                phase = (t - s.t - g.double_support) / g.single_support()
+                let p = swing(l[0], target, phase, g.swing_height, self.ankle_height)
+                feet[s.side] = [p[0], p[1], p[2], swing_yaw(l[1], s.yaw, phase)]
+                support = if s.side == "left" { "right" } else { "left" }
+            }
+        }
+        self.i += 1
+        # done once the last step is down and the COM has settled over the feet (the reference tail)
+        if self.i >= len(self.zref) { self.done = true }
+        self.last = {com: com, feet: feet, support: support, phase: phase, t: t,
+                     zmp: self.zref[min(self.i - 1, len(self.zref) - 1)], heading: (feet.left[3] + feet.right[3]) / 2}
+        self.last
+    }
+}
