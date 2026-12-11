@@ -129,7 +129,7 @@ pub fn scan(a: &Archive) -> Report {
             flag("error", path, 0, "file is not valid UTF-8 text".into());
             continue;
         };
-        let is_src = ext == "rav";
+        let is_src = crate::stdx_path::SOURCE_EXTS.contains(&ext.as_str());
         for (i, raw) in text.lines().enumerate() {
             let ln = i + 1;
             if blob_len(raw) > 2048 {

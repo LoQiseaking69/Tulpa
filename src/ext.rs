@@ -1493,10 +1493,7 @@ impl Interpreter {
         env: &Env,
     ) -> R<Value> {
         let base = self.base_dirs.last().cloned().unwrap_or_else(|| ".".into());
-        let mut full = base.join(path);
-        if !full.exists() && full.extension().is_none() {
-            full.set_extension("rav");
-        }
+        let mut full = crate::stdx_path::with_source_ext(base.join(path));
         if !full.exists() {
             if let Some(found) = crate::stdx_path::resolve(path) {
                 full = found;

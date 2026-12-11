@@ -1,4 +1,4 @@
-// highlight.js grammar for Tulpa (.rav / .tlp), mirroring editors/vscode/syntaxes/tulpa.tmLanguage.json
+// highlight.js grammar for Tulpa (.rav / .tulpa), mirroring editors/vscode/syntaxes/tulpa.tmLanguage.json
 export default function tulpa(hljs) {
   const IDENT = '[A-Za-z_][A-Za-z0-9_]*';
   const KEYWORDS = {
@@ -38,7 +38,7 @@ export default function tulpa(hljs) {
   SUBST.contains = [STRING, QUANTITY, NUMBER];
   return {
     name: 'Tulpa',
-    aliases: ['rav', 'tlp'],
+    aliases: ['rav', 'tulpa', 'tlp'],
     keywords: KEYWORDS,
     contains: [
       hljs.HASH_COMMENT_MODE,

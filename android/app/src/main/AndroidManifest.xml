@@ -42,7 +42,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- "Open with Tulpa Field" for .rav / .tlp files and shared text -->
+            <!-- "Open with Tulpa Field" for .rav / .tulpa (and legacy .tlp) files and shared text -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -52,6 +52,7 @@
                 <data android:mimeType="*/*" />
                 <data android:host="*" />
                 <data android:pathPattern=".*\\.rav" />
+                <data android:pathPattern=".*\\.tulpa" />
                 <data android:pathPattern=".*\\.tlp" />
             </intent-filter>
             <intent-filter>

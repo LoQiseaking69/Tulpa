@@ -1,12 +1,12 @@
 # Editor setup for `tulpa lsp`
 
 Build or install `tulpa` so it's on your `PATH`, then point your editor's LSP client at `tulpa lsp`
-for files ending in `.rav` or `.tlp`.
+for files ending in `.rav` or `.tulpa` (`.tlp` is still accepted for older files).
 
 ## Neovim (built-in LSP, 0.10+)
 
 ```lua
-vim.filetype.add({ extension = { rav = "tulpa", tlp = "tulpa" } })
+vim.filetype.add({ extension = { rav = "tulpa", tulpa = "tulpa", tlp = "tulpa" } })
 vim.api.nvim_create_autocmd("FileType", {
   pattern = "tulpa",
   callback = function(args)
@@ -32,7 +32,7 @@ If `tulpa` isn't on your `PATH`, set `"tulpa.serverPath"`.
 [[language]]
 name = "tulpa"
 scope = "source.tulpa"
-file-types = ["rav", "tlp"]
+file-types = ["rav", "tulpa", "tlp"]
 language-servers = ["tulpa-lsp"]
 comment-token = "#"
 

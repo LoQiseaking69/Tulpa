@@ -170,7 +170,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val text = runCatching { f.readText() }.getOrDefault("")
         undo.clear(); redo.clear()
         settings.lastFile = f.path
-        val isText = f.extension in setOf("rav", "tlp", "txt", "md", "csv", "json", "vcd", "toml", "cir", "net", "")
+        val isText = f.extension in setOf("rav", "tulpa", "tlp", "txt", "md", "csv", "json", "vcd", "toml", "cir", "net", "")
         _editor.update { it.copy(file = f, text = TextFieldValue(text), dirty = false, readOnly = !isText || f.length() > 400_000, diagnostics = emptyList(), completions = emptyList()) }
         scheduleAnalysis(0)
     }
@@ -329,7 +329,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         analysisJob = viewModelScope.launch {
             delay(delayMs)
             val src = _editor.value.text.text
-            if (_editor.value.file?.extension !in setOf("rav", "tlp")) return@launch
+            if (_editor.value.file?.extension !in setOf("rav", "tulpa", "tlp")) return@launch
             val d = onWorker { Analysis.diagnostics(src) }
             if (_editor.value.text.text == src) _editor.update { it.copy(diagnostics = d) }
         }

@@ -8,6 +8,34 @@
 
 use std::path::{Path, PathBuf};
 
+/// Tulpa source file extensions, in lookup order: `.rav` is the primary extension, `.tulpa` the
+/// second one, and `.tlp` is still accepted for files written before `.tulpa` was chosen.
+/// An extensionless import tries them in this order.
+pub const SOURCE_EXTS: &[&str] = &["rav", "tulpa", "tlp"];
+
+/// True for a path ending in a Tulpa source extension (`.rav`, `.tulpa` or `.tlp`).
+pub fn is_source(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| SOURCE_EXTS.contains(&e))
+}
+
+/// Completes an extensionless source path: returns `path` itself when it exists or already has
+/// an extension, else the first `path.rav` / `path.tulpa` / `path.tlp` that exists, else `path.rav` (so error
+/// messages name the primary extension).
+pub fn with_source_ext(path: PathBuf) -> PathBuf {
+    if path.exists() || path.extension().is_some() {
+        return path;
+    }
+    for ext in SOURCE_EXTS {
+        let p = path.with_extension(ext);
+        if p.is_file() {
+            return p;
+        }
+    }
+    path.with_extension(SOURCE_EXTS[0])
+}
+
 pub fn roots() -> Vec<PathBuf> {
     let mut out = Vec::new();
     if let Some(p) = std::env::var_os("TULPA_PATH") {
@@ -60,10 +88,7 @@ pub fn resolve(path: &str) -> Option<PathBuf> {
     }
     let rel = path.strip_prefix("std/").unwrap_or(path);
     for root in roots() {
-        let mut p = root.join(rel);
-        if p.extension().is_none() {
-            p.set_extension("rav");
-        }
+        let p = with_source_ext(root.join(rel));
         if p.is_file() {
             return Some(p);
         }

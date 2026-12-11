@@ -395,10 +395,7 @@ impl Ser {
 
     fn import(&mut self, path: &str, line: usize) -> Result<u64, String> {
         let base = self.dirs.last().cloned().unwrap_or_default();
-        let mut full = base.join(path);
-        if !full.exists() && full.extension().is_none() {
-            full.set_extension("rav");
-        }
+        let mut full = crate::stdx_path::with_source_ext(base.join(path));
         if !full.exists() {
             full = crate::stdx_path::resolve(path)
                 .ok_or_else(|| format!("line {line}: import \"{path}\" was not found"))?;

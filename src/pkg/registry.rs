@@ -612,7 +612,10 @@ impl Registry {
         };
         let mut api = Vec::new();
         for (p, b) in &a.files {
-            if p.ends_with(".rav") && !p.starts_with("examples/") && !p.starts_with("tests/") {
+            if crate::stdx_path::is_source(std::path::Path::new(p))
+                && !p.starts_with("examples/")
+                && !p.starts_with("tests/")
+            {
                 for mut item in api_reference(&String::from_utf8_lossy(b)) {
                     item["file"] = J::String(p.clone());
                     api.push(item);
