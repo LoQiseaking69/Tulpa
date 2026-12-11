@@ -33,7 +33,7 @@ function quote(s) {
 async function runInTerminal(args) {
   const editor = vscode.window.activeTextEditor;
   if (!editor || editor.document.languageId !== "tulpa") {
-    vscode.window.showWarningMessage("Open a Tulpa file (.rav / .tlp) first.");
+    vscode.window.showWarningMessage("Open a Tulpa file (.rav / .tulpa) first.");
     return;
   }
   if (editor.document.isDirty) await editor.document.save();
@@ -49,7 +49,7 @@ function activate(context) {
     "tulpa.run": () => runInTerminal((f) => [...cfg().get("runArgs", []), f]),
     "tulpa.test": () => runInTerminal((f) => ["test", f]),
     "tulpa.verify": () => runInTerminal((f) => ["verify", f]),
-    "tulpa.build": () => runInTerminal((f) => ["build", f, "-o", f.replace(/\.(rav|tlp)$/, ".o")]),
+    "tulpa.build": () => runInTerminal((f) => ["build", f, "-o", f.replace(/\.(rav|tulpa|tlp)$/, ".o")]),
     "tulpa.graph": () => runInTerminal((f) => ["graph", f]),
     "tulpa.restartServer": async () => {
       if (client) await client.stop();

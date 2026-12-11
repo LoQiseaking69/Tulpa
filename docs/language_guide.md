@@ -405,8 +405,9 @@ from "lib/drive" import Twist, wheels
 drive.TRACK_WIDTH; d.wheels(t)
 ```
 
-- Tulpa source files use `.rav` (primary) or `.tlp` (alternate). An import without an extension
-  tries `name.rav`, then `name.tlp`; with an explicit extension, that exact file is used.
+- Tulpa source files use `.rav` (primary) or `.tulpa`. `.tlp` is still accepted for older files.
+  An import without an extension tries `name.rav`, then `name.tulpa`, then `name.tlp`; with an
+  explicit extension, that exact file is used.
 - Paths are resolved relative to the importing file.
 - Each module runs once and is cached.
 - Paths not found next to the importing file are searched on the library path (`$TULPA_PATH`, the

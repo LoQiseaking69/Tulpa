@@ -8,7 +8,7 @@ const USAGE: &str = "\
 Tulpa {VERSION} — a language for robots and hardware
 
 USAGE:
-    tulpa [FLAGS] <file.tlp|file.rav> [args...]   run a program
+    tulpa [FLAGS] <file.rav|file.tulpa> [args...] run a program
     tulpa run [FLAGS] <file>                      same as above
     tulpa test [FLAGS] <file>...                  run define_test! blocks
     tulpa check <file>...                         parse only, report syntax errors

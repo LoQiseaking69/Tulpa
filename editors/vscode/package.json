@@ -17,7 +17,7 @@
       {
         "id": "tulpa",
         "aliases": ["Tulpa", "tulpa"],
-        "extensions": [".rav", ".tlp"],
+        "extensions": [".rav", ".tulpa", ".tlp"],
         "configuration": "./language-configuration.json"
       }
     ],

@@ -123,7 +123,7 @@ class Workspace(private val context: Context) {
     fun importText(text: String, name: String): File {
         val inbox = File(root, "Inbox").apply { mkdirs() }
         var n = name.substringAfterLast('/').ifEmpty { "imported.rav" }
-        if (!n.endsWith(".rav") && !n.endsWith(".tlp")) n += ".rav"
+        if (!n.endsWith(".rav") && !n.endsWith(".tulpa") && !n.endsWith(".tlp")) n += ".rav"
         var f = File(inbox, n)
         var i = 2
         while (f.exists()) { f = File(inbox, n.substringBeforeLast('.') + " $i." + n.substringAfterLast('.')); i++ }

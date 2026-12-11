@@ -171,7 +171,7 @@ final class AppModel: ObservableObject {
         if navigate { go(.code) }
     }
 
-    static let textExtensions: Set<String> = ["rav", "tlp", "txt", "md", "csv", "json", "vcd", "toml", "cir", "net", "xml", ""]
+    static let textExtensions: Set<String> = ["rav", "tulpa", "tlp", "txt", "md", "csv", "json", "vcd", "toml", "cir", "net", "xml", ""]
 
     func openFile(_ f: URL) {
         autosave()
@@ -380,7 +380,7 @@ final class AppModel: ObservableObject {
         let w = DispatchWorkItem { [weak self] in
             guard let self else { return }
             let src = self.editor.text
-            guard let ext = self.editor.file?.pathExtension, ext == "rav" || ext == "tlp" else { return }
+            guard let ext = self.editor.file?.pathExtension, ext == "rav" || ext == "tulpa" || ext == "tlp" else { return }
             Analysis.async({ Analysis.diagnostics(src) }) { d in
                 if self.editor.text == src { self.editor.diagnostics = d }
             }

@@ -8,11 +8,12 @@
 
 use std::path::{Path, PathBuf};
 
-/// Tulpa source file extensions, in lookup order: `.rav` is the primary extension and `.tlp`
-/// the alternate one. An extensionless import tries them in this order.
-pub const SOURCE_EXTS: &[&str] = &["rav", "tlp"];
+/// Tulpa source file extensions, in lookup order: `.rav` is the primary extension, `.tulpa` the
+/// second one, and `.tlp` is still accepted for files written before `.tulpa` was chosen.
+/// An extensionless import tries them in this order.
+pub const SOURCE_EXTS: &[&str] = &["rav", "tulpa", "tlp"];
 
-/// True for a path ending in a Tulpa source extension (`.rav` or `.tlp`).
+/// True for a path ending in a Tulpa source extension (`.rav`, `.tulpa` or `.tlp`).
 pub fn is_source(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
@@ -20,7 +21,7 @@ pub fn is_source(path: &Path) -> bool {
 }
 
 /// Completes an extensionless source path: returns `path` itself when it exists or already has
-/// an extension, else the first `path.rav` / `path.tlp` that exists, else `path.rav` (so error
+/// an extension, else the first `path.rav` / `path.tulpa` / `path.tlp` that exists, else `path.rav` (so error
 /// messages name the primary extension).
 pub fn with_source_ext(path: PathBuf) -> PathBuf {
     if path.exists() || path.extension().is_some() {

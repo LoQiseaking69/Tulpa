@@ -164,7 +164,7 @@ final class Workspace {
         try? fm.createDirectory(at: inbox, withIntermediateDirectories: true)
         var n = (name as NSString).lastPathComponent
         if n.isEmpty { n = "imported.rav" }
-        if !n.hasSuffix(".rav") && !n.hasSuffix(".tlp") { n += ".rav" }
+        if !n.hasSuffix(".rav") && !n.hasSuffix(".tulpa") && !n.hasSuffix(".tlp") { n += ".rav" }
         var f = inbox.appendingPathComponent(n)
         var i = 2
         let stem = (n as NSString).deletingPathExtension, ext = (n as NSString).pathExtension

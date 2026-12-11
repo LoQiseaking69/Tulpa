@@ -10,7 +10,7 @@ struct ProjectsView: View {
 
     static let importTypes: [UTType] = {
         var t: [UTType] = [.plainText, .xml, .json, .sourceCode, .text]
-        for ext in ["rav", "tlp"] { if let u = UTType(filenameExtension: ext) { t.append(u) } }
+        for ext in ["rav", "tulpa", "tlp"] { if let u = UTType(filenameExtension: ext) { t.append(u) } }
         return t
     }()
 
