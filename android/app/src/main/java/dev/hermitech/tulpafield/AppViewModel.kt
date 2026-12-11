@@ -1,5 +1,6 @@
 package dev.hermitech.tulpafield
 
+import dev.hermitech.tulpafield.core.Packages
 import android.app.Application
 import android.net.Uri
 import androidx.compose.ui.text.TextRange
@@ -31,7 +32,7 @@ import org.json.JSONObject
 import java.io.File
 import kotlin.coroutines.resume
 
-enum class Screen { Home, Projects, Code, Run, Sim, Repl, Learn, Sensors, Machines, Verify, Bytecode, Settings, Robotics }
+enum class Screen { Home, Projects, Code, Run, Sim, Repl, Learn, Sensors, Machines, Verify, Bytecode, Settings, Robotics, Packages }
 
 data class EditorState(
     val project: File? = null,
@@ -72,6 +73,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val sensors = a.sensors
     val settings = a.settings
     val sim = a.sim
+    val packages = Packages(app)
 
     val screen = MutableStateFlow(Screen.Home)
     private val backStack = ArrayDeque<Screen>()

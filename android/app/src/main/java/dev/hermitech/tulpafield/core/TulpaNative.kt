@@ -47,6 +47,9 @@ object TulpaNative {
     /** Sets (or with null, removes) a process environment variable, e.g. TULPA_COSIM. */
     @JvmStatic external fun setEnv(name: String, value: String?)
 
+    /** `tulpa pkg <args>` in [cwd] with [home] as `$HOME`: `{ok, output, error?}`. Blocking; big-stack thread. */
+    @JvmStatic external fun pkg(args: Array<String>, cwd: String, home: String): String
+
     @JvmStatic external fun init(host: Class<*>)
     @JvmStatic external fun version(): String
 

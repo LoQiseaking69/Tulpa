@@ -849,3 +849,79 @@ pub extern "system" fn Java_dev_hermitech_tulpafield_core_TulpaNative_linkSetIde
     bytes.fill(0);
     out(&mut env, &r)
 }
+
+// ---------------------------------------------------------------------------- packages
+
+/// `tulpa pkg <args>` run inside the app with `cwd` as the package directory and `home` as
+/// `$HOME` (publisher key: `$HOME/.tulpa/publisher.key`). Returns `{ok, output, error?}`;
+/// everything the command prints is captured. Tests run in-process (TULPA_INPROC_TESTS).
+#[no_mangle]
+pub extern "system" fn Java_dev_hermitech_tulpafield_core_TulpaNative_pkg(
+    mut env: JNIEnv,
+    _: JClass,
+    args: JObjectArray,
+    cwd: JString,
+    home: JString,
+) -> jstring {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut argv = Vec::new();
+    let n = env.get_array_length(&args).unwrap_or(0);
+    for i in 0..n {
+        if let Ok(o) = env.get_object_array_element(&args, i) {
+            let s: JString = o.into();
+            argv.push(jstr(&mut env, &s));
+        }
+    }
+    let cwd = jstr(&mut env, &cwd);
+    let home = jstr(&mut env, &home);
+    if !home.is_empty() {
+        std::env::set_var("HOME", &home);
+    }
+    std::env::set_var("TULPA_INPROC_TESTS", "1");
+    let prev = std::env::current_dir().ok();
+    enter_dir(&cwd);
+    let (r, text) = capture_stdio(|| {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| tulpa::pkg::main(&argv)))
+    });
+    if let Some(p) = prev {
+        let _ = std::env::set_current_dir(p);
+    }
+    let j = match r {
+        Ok(Ok(())) => serde_json::json!({"ok": true, "output": text}),
+        Ok(Err(e)) => serde_json::json!({"ok": false, "output": text, "error": e}),
+        Err(_) => {
+            serde_json::json!({"ok": false, "output": text, "error": "internal error: pkg panicked"})
+        }
+    };
+    out(&mut env, &j.to_string())
+}
+
+/// Runs `f` with fds 1 and 2 redirected to a temp file and returns what was written.
+fn capture_stdio<T>(f: impl FnOnce() -> T) -> (T, String) {
+    use std::io::Write;
+    let path = std::env::temp_dir().join(format!("tulpa-pkg-{}.out", std::process::id()));
+    let file = match std::fs::File::create(&path) {
+        Ok(f) => f,
+        Err(_) => return (f(), String::new()),
+    };
+    use std::os::fd::AsRawFd;
+    let (s1, s2) = unsafe { (libc::dup(1), libc::dup(2)) };
+    unsafe {
+        libc::dup2(file.as_raw_fd(), 1);
+        libc::dup2(file.as_raw_fd(), 2);
+    }
+    let r = f();
+    let _ = std::io::stdout().flush();
+    let _ = std::io::stderr().flush();
+    unsafe {
+        libc::dup2(s1, 1);
+        libc::dup2(s2, 2);
+        libc::close(s1);
+        libc::close(s2);
+    }
+    drop(file);
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let _ = std::fs::remove_file(&path);
+    (r, text)
+}
