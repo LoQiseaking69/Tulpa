@@ -1,0 +1,11 @@
+Tulpa:
+  type: programming
+  color: "#00e5ff"
+  extensions:
+  - ".rav"
+  - ".tlp"
+  tm_scope: source.tulpa
+  ace_mode: python
+  codemirror_mode: python
+  codemirror_mime_type: text/x-python
+  language_id: 530720282

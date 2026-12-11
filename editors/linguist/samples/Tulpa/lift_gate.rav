@@ -1,0 +1,118 @@
+# Car-park barrier: a boom on a servo, an induction loop under the lane and a light curtain
+# under the boom. The gate is a state machine; timing and safety rules sit beside it.
+# Runs on the simulator with a virtual clock: `tulpa lift_gate.rav`.
+
+sim::virtual_time(true)
+
+interface Actuator {
+    fn command(self, a: [deg])
+    fn position(self) -> [deg]
+}
+
+struct Boom impl Actuator {
+    servo
+    angle: [deg] = 0[deg]
+    slew: [deg/s] = 90[deg/s]
+    invariant 0[deg] <= self.angle and self.angle <= 90[deg]
+
+    fn command(self, a: [deg]) {
+        self.angle = a                # the invariant rejects targets outside 0..90 deg
+        self.servo.angle(a)
+    }
+    fn position(self) -> [deg] => self.angle
+    fn travel_time(self, a: [deg]) -> [s]
+        ensure result' >= 0[s]
+    {
+        abs(a - self.angle) / self.slew
+    }
+}
+
+const OPEN = 90[deg]
+const CLOSED = 0[deg]
+const PIN_LOOP = 5
+const PIN_CURTAIN = 6
+
+let boom = Boom(Servo::new(0, 0))
+let lamp = GPIO::new(16)
+let car_loop = GPIO::new(PIN_LOOP, "in")       # 1 = vehicle over the loop
+let curtain = GPIO::new(PIN_CURTAIN, "in")     # 1 = beam broken under the boom
+let up_switch = signal(false)
+let log = []
+
+fn note(msg) { log.push(f"{millis():>5} ms  {msg}") }
+
+machine Gate(passes = 0) {
+    on obstruction => Raising { note("obstruction: reopening") }
+    state Down {
+        enter { boom.command(CLOSED); lamp.set_low() }
+        on ticket(id) if id.len() == 8 => Raising { note(f"ticket {id} accepted") }
+        on ticket(id) { note(f"ticket '{id}' rejected") }
+    }
+    state Raising {
+        enter { lamp.set_high(); boom.command(OPEN) }
+        on raised => Up
+        on jammed => Fault
+    }
+    state Up {
+        on cleared => Lowering { passes += 1 }
+    }
+    state Lowering {
+        enter { boom.command(CLOSED) }
+        on lowered => Down
+    }
+    state Fault {
+        enter { lamp.set_high(); note("boom jammed, attendant called") }
+        on reset => Down
+    }
+}
+
+let gate = Gate()
+
+# A car must sit on the loop for 300 ms before the boom drops behind it.
+when car_loop.read() == 0 and gate.is("Up") for 300[ms] { gate.cleared() }
+
+# The boom has to report fully up within its travel time plus margin.
+after gate.is("Raising") within 1500[ms] ensure up_switch.get() else { gate.jammed() }
+
+# Never lower the boom onto something standing under it.
+always not (curtain.read() == 1 and gate.is("Lowering")) else { gate.obstruction() }
+
+fn drive_through(ticket: str, hesitate: [s]) {
+    let rise = boom.travel_time(OPEN)
+    gate.ticket(ticket)
+    sim::advance(rise)
+    up_switch.set(true)
+    gate.raised()
+    sim::gpio_input(PIN_LOOP, 1)
+    sim::advance(hesitate)
+    sim::gpio_input(PIN_LOOP, 0)
+    car_loop.read()
+    sim::advance(350[ms])
+    car_loop.read()
+    up_switch.set(false)
+    if gate.is("Lowering") { gate.lowered() }
+}
+
+drive_through("A1B2C3D4", 800[ms])
+gate.ticket("bogus")
+drive_through("Q9Q9Q9Q9", 2[s])
+
+# A pedestrian steps under the boom while it comes down, and the boom then sticks on the way up.
+gate.ticket("Z7Z7Z7Z7")
+sim::advance(boom.travel_time(OPEN))
+gate.raised()
+sim::gpio_input(PIN_LOOP, 1)
+sim::advance(1[s])
+sim::gpio_input(PIN_LOOP, 0)
+car_loop.read()
+sim::advance(350[ms])
+car_loop.read()
+sim::gpio_input(PIN_CURTAIN, 1)
+curtain.read()
+sim::gpio_input(PIN_CURTAIN, 0)
+sim::advance(2[s])
+gate.reset()
+
+print(f"state={gate.state} passes={gate.passes} boom={boom.position()}")
+for line in log { print(line) }
+print("path:", (gate.history |> map(|s| s.lower())).join(" -> "))

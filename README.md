@@ -124,7 +124,7 @@ physical systems.
 | **Invariant-aware structures** | Fields, defaults, methods, invariants, operator overloading | Structure invariants are rechecked after method calls and field writes. A write that would violate an invariant is rolled back. |
 | **Hardware integration** | GPIO, I2C, SPI, UART, PWM, Servo, PID, CAN, Bluetooth LE, `kin::` | Deterministic simulation by default; Linux hardware with `--hw`. GPIO goes through `/dev/gpiochipN` with a sysfs fallback, CAN through SocketCAN, and Bluetooth LE through `hci0`. |
 | **Multiple execution tiers** | Interpreter, bytecode VM, LLVM native compilation | Interactive execution, automatic VM execution of eligible functions, and native compilation of whole programs (structs, devices, machines, monitors) to executables or firmware. |
-| **Editor tooling** | VS Code extension, `tulpa lsp` | Diagnostics, unit-mismatch detection, undefined-name suggestions, hover, completions, symbols, and go-to-definition. Neovim and Helix setups are in [`editors/`](editors/README.md). |
+| **Editor tooling** | VS Code extension, `tulpa lsp` | Diagnostics, unit-mismatch detection, undefined-name suggestions, hover, completions, symbols, and go-to-definition. Neovim and Helix setups are in [`editors/`](editors/README.md). GitHub highlighting (Linguist) is covered in [`docs/linguist.md`](docs/linguist.md). |
 
 ## The architectural distinction
 

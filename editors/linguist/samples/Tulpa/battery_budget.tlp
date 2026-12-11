@@ -1,0 +1,97 @@
+// Mission energy budget for a survey drone: which legs fit on one pack, with reserve,
+// and how long the pack needs on the charger afterwards. Every quantity carries its unit,
+// so mixing up mAh and Wh, or minutes and hours, fails loudly instead of silently.
+
+const RESERVE = 0.2                    # land with 20 % left
+const CELL_NOMINAL = 3.7[V]
+const CHARGE_RATE = 0.7                # in C (multiples of capacity per hour)
+
+struct Pack {
+    cells: int
+    capacity: [mAh]
+    chemistry: str = "lipo"
+    invariant self.cells >= 1 and self.capacity > 0[mAh]
+
+    fn voltage(self) -> [V] => self.cells * CELL_NOMINAL
+    fn energy(self) -> [Wh] => (self.capacity * self.voltage()).to("Wh")
+}
+
+/* Usable fraction of the nameplate energy, by chemistry and temperature.
+   Cold packs deliver noticeably less. */
+fn derate(chem: str, temp_c: int) -> float
+    require -30 <= temp_c and temp_c <= 60
+    ensure 0.0 < result' and result' <= 1.0
+{
+    let base = match chem {
+        "lipo" | "li-ion" => 0.95,
+        "lifepo4" => 0.92,
+        _ => 0.85,
+    }
+    match temp_c {
+        -30..0 => base * 0.7,
+        0..=10 => base * 0.85,
+        _ => base,
+    }
+}
+
+fn hover_power(mass: [kg], eff: [W/kg]) -> [W]
+    require mass > 0[kg] and eff > 0[W/kg]
+    ensure result' > 0[W]
+{
+    mass * eff
+}
+
+fn endurance(pack: Pack, draw: [W], temp_c: int) -> [min]
+    require draw > 0[W]
+    ensure result' >= 0[min]
+{
+    let usable = pack.energy() * derate(pack.chemistry, temp_c) * (1 - RESERVE)
+    (usable / draw).to("min")
+}
+
+let pack = Pack(cells: 6, capacity: 10_000[mAh])
+let draw = hover_power(3.2[kg], 95[W/kg])
+print(f"pack {pack.cells}S {pack.capacity} = {pack.energy():.1f} at {pack.voltage()}")
+print(f"hover draw {draw:.0f}")
+
+let legs = [
+    {name: "transit out", dur: 4[min], factor: 1.10},
+    {name: "grid A", dur: 9[min], factor: 1.00},
+    {name: "grid B", dur: 11[min], factor: 1.05},
+    {name: "transit back", dur: 4[min], factor: 1.10},
+]
+
+for temp in [20, 5, -10] {
+    let budget = endurance(pack, draw, temp)
+    let used = legs |> map(|l| l.dur * l.factor) |> reduce(|a, b| a + b)
+    let verdict = if used <= budget { "fits" } else { "SHORT" }
+    print(f"{temp:>4} C  budget {budget.to(\"min\"):5.1f}  plan {used.to(\"min\"):5.1f}  {verdict}")
+}
+
+# Legs that fit in what is left after the transits, greedily in plan order.
+let remaining = endurance(pack, draw, 5) - 8.8[min]
+let flown = []
+let i = 0
+while i < len(legs) invariant i <= len(legs) {
+    let leg = legs[i]
+    if leg.name.starts_with("grid") and leg.dur * leg.factor <= remaining {
+        remaining -= leg.dur * leg.factor
+        flown.push(leg.name)
+    }
+    i += 1
+}
+print("flown at 5 C:", flown, f"left {remaining.to(\"min\"):.1f}")
+
+let charge_time = (1 / CHARGE_RATE) * 1[h]
+print("recharge:", charge_time.to("min").round(0))
+
+try {
+    print(pack.capacity + pack.energy())       # charge + energy: dimension error
+} catch err {
+    print("rejected:", err)
+}
+
+for f in [derate, hover_power] {
+    let r = check(f, 200)
+    print(f"{r.name}: {if r.ok { \"ok\" } else { r.error }}")
+}

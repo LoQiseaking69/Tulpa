@@ -40,3 +40,7 @@ comment-token = "#"
 command = "tulpa"
 args = ["lsp"]
 ```
+
+## GitHub (Linguist)
+
+GitHub does not highlight Tulpa natively yet. The TextMate grammar, the prepared Linguist entry in [`linguist/`](linguist), the `.gitattributes` stopgap and the upstream status are in [`docs/linguist.md`](../docs/linguist.md).

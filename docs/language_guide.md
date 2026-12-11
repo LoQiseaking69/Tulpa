@@ -499,7 +499,7 @@ Timing logic then runs deterministically and fast in tests. `sim::gpio_input`, `
 - completion: keywords, builtins and document symbols; unit names inside `[...]`; methods after `.`
 - document symbols and go-to-definition
 
-Setup for VS Code and Neovim is in `editors/`.
+Setup for VS Code and Neovim is in `editors/`. For highlighting on GitHub (Linguist, the MIT `source.tulpa` grammar and the `.gitattributes` stopgap), see [linguist.md](linguist.md).
 
 ## Standard library (globals)
 
