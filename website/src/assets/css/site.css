@@ -432,7 +432,8 @@ body.is-docs .footer { margin-top: 0; }
 .product-img.phones img { width: 31%; height: auto; border-radius: 14px; object-fit: contain; box-shadow: none; }
 .phone-gallery { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 .phone-gallery figure { margin: 0; }
-.phone-gallery img { border-radius: 16px; border: 1px solid var(--line); cursor: zoom-in; }
+.phone-gallery img, .phone-gallery video { display: block; width: 100%; aspect-ratio: 540 / 1117; object-fit: cover; object-position: top; border-radius: 16px; border: 1px solid var(--line); }
+.phone-gallery img { cursor: zoom-in; }
 .phone-gallery figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; }
 .steps { counter-reset: step; list-style: none; padding: 0; margin: 0; }
 .steps li { counter-increment: step; position: relative; padding: 0 0 18px 46px; color: var(--text-2); }
