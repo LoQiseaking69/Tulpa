@@ -112,6 +112,16 @@ tulpa pkg publish                               # runs the checks again, asks, t
 | Security scan | Undeclared capabilities block publishing; other findings are shown as warnings. |
 | Compatibility, ownership, version | The `tulpa` requirement must include this Tulpa; the name must be yours or free; the version must be new. |
 
+**What gets shipped.** Everything in the package folder except dotfiles, `target/` and
+`tulpa_modules/`. To leave more out, list glob patterns in a `.tulpaignore` file (one per line,
+`#` for comments, a trailing `/` for folders) or in an `"exclude"` array in `tulpa.json`:
+
+```json
+"exclude": ["data/raw/", "*.ckpt", "notes/**"]
+```
+
+`tulpa.json` itself is always shipped. `--preview` shows the file count, and `--preview --json` lists every file.
+
 Optional fields that make a better listing: `authors`, `keywords`, `category`, `repository`,
 `CHANGELOG.md`, and `examples/`.
 

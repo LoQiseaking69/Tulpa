@@ -313,6 +313,19 @@ impl Parser {
                 }
                 Ok(Stmt::Use(path))
             }
+            Tok::Kw("assert!") => {
+                // the documented macro form: assert!(cond) / assert!(cond, msg)
+                self.next();
+                self.expect_sym("(")?;
+                let c = self.contract()?;
+                let msg = if self.eat_sym(",") {
+                    Some(self.expr()?)
+                } else {
+                    None
+                };
+                self.expect_sym(")")?;
+                Ok(Stmt::Assert(c.expr, msg, c.text, line))
+            }
             Tok::Kw("assert") => {
                 self.next();
                 let c = self.contract()?;
