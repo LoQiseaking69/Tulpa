@@ -79,6 +79,11 @@ and `-nightly` are dev; any other pre-release, such as `-beta` or `-rc`, is beta
 metadata. The same copy is used automatically, with a note on stderr (and `"_offline": true` in
 `info --json`), when the registry can't be reached.
 
+**Proxies.** HTTPS registry traffic honours `HTTPS_PROXY` / `https_proxy` (or `ALL_PROXY`) with
+`NO_PROXY`, tunnelling through the proxy with `CONNECT` (credentials in the proxy URL are sent as
+Basic auth). For an inspecting proxy, `SSL_CERT_FILE` adds its CA to the built-in roots;
+`TULPA_TLS_CA` replaces the roots entirely.
+
 **Registry selection.** The registry used is the first of these that is set: `--registry`, the
 manifest's `registry`, `$TULPA_REGISTRY`, then the public registry at
 `https://tulpa-website.vercel.app/registry`. A registry URL is `https://…`, `http://…`
