@@ -386,6 +386,18 @@ fn security_scan_capabilities_and_deny() {
     );
     let out = w.ok("carol", &app, &["pkg", "install"]);
     assert!(out.contains("[capabilities: proc, net]"), "{out}");
+    // byte-level file access and os:: are file-system capabilities too
+    for (i, src) in [
+        "fn x() { read_bytes(\"w.bin\") }\n",
+        "fn x() { os::remove_tree(\"/tmp/x\") }\n",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let d = w.package(&format!("fsy{i}"), "0.1.0", serde_json::json!({}), src);
+        let e = w.fail("alice", &d, &["pkg", "publish", "--yes"]);
+        assert!(e.contains("uses 'fs'"), "{e}");
+    }
     // a binary blob needs the native capability
     let bin = w.package("blob", "0.1.0", serde_json::json!({}), "fn x() { 1 }\n");
     std::fs::write(bin.join("payload.so"), [0u8, 1, 2, 3]).unwrap();
