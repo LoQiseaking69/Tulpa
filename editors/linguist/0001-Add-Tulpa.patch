@@ -1,0 +1,463 @@
+From a61f7109f6c8f255fa713fe51d4f9e3421c76e26 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 11 Dec 2026 02:21:33 -0500
+Subject: [PATCH] Add Tulpa
+
+Tulpa (.rav, .tulpa) with its TextMate grammar (source.tulpa) from
+LoQiseaking69/tulpa-grammar (MIT) and three samples.
+---
+ .gitmodules                                   |   3 +
+ grammars.yml                                  |   2 +
+ lib/linguist/languages.yml                    |  11 ++
+ samples/Tulpa/battery_budget.tulpa            |  97 ++++++++++++++
+ samples/Tulpa/lift_gate.rav                   | 118 ++++++++++++++++++
+ samples/Tulpa/tmp102.rav                      |  98 +++++++++++++++
+ vendor/README.md                              |   1 +
+ vendor/grammars/tulpa-grammar                 |   1 +
+ .../git_submodule/tulpa-grammar.dep.yml       |  31 +++++
+ 9 files changed, 362 insertions(+)
+ create mode 100644 samples/Tulpa/battery_budget.tulpa
+ create mode 100644 samples/Tulpa/lift_gate.rav
+ create mode 100644 samples/Tulpa/tmp102.rav
+ create mode 160000 vendor/grammars/tulpa-grammar
+ create mode 100644 vendor/licenses/git_submodule/tulpa-grammar.dep.yml
+
+diff --git a/.gitmodules b/.gitmodules
+index 0690f3b..30f3633 100644
+--- a/.gitmodules
++++ b/.gitmodules
+@@ -1440,6 +1440,9 @@
+ [submodule "vendor/grammars/tsrx"]
+ 	path = vendor/grammars/tsrx
+ 	url = https://github.com/tsrx-org/tsrx
++[submodule "vendor/grammars/tulpa-grammar"]
++	path = vendor/grammars/tulpa-grammar
++	url = https://github.com/LoQiseaking69/tulpa-grammar
+ [submodule "vendor/grammars/turtle.tmbundle"]
+ 	path = vendor/grammars/turtle.tmbundle
+ 	url = https://github.com/peta/turtle.tmbundle
+diff --git a/grammars.yml b/grammars.yml
+index 8bf5605..13c8561 100644
+--- a/grammars.yml
++++ b/grammars.yml
+@@ -1286,6 +1286,8 @@ vendor/grammars/ton-language-server:
+ - source.tolk
+ vendor/grammars/tsrx:
+ - source.tsrx
++vendor/grammars/tulpa-grammar:
++- source.tulpa
+ vendor/grammars/turtle.tmbundle:
+ - source.sparql
+ - source.turtle
+diff --git a/lib/linguist/languages.yml b/lib/linguist/languages.yml
+index 6166445..9665855 100644
+--- a/lib/linguist/languages.yml
++++ b/lib/linguist/languages.yml
+@@ -8601,6 +8601,17 @@ Tree-sitter Query:
+   codemirror_mode: scheme
+   codemirror_mime_type: text/x-scheme
+   language_id: 436081647
++Tulpa:
++  type: programming
++  color: "#00e5ff"
++  extensions:
++  - ".rav"
++  - ".tulpa"
++  tm_scope: source.tulpa
++  ace_mode: python
++  codemirror_mode: python
++  codemirror_mime_type: text/x-python
++  language_id: 530720282
+ Turing:
+   type: programming
+   color: "#cf142b"
+diff --git a/samples/Tulpa/battery_budget.tulpa b/samples/Tulpa/battery_budget.tulpa
+new file mode 100644
+index 0000000..bfdca66
+--- /dev/null
++++ b/samples/Tulpa/battery_budget.tulpa
+@@ -0,0 +1,97 @@
++// Mission energy budget for a survey drone: which legs fit on one pack, with reserve,
++// and how long the pack needs on the charger afterwards. Every quantity carries its unit,
++// so mixing up mAh and Wh, or minutes and hours, fails loudly instead of silently.
++
++const RESERVE = 0.2                    # land with 20 % left
++const CELL_NOMINAL = 3.7[V]
++const CHARGE_RATE = 0.7                # in C (multiples of capacity per hour)
++
++struct Pack {
++    cells: int
++    capacity: [mAh]
++    chemistry: str = "lipo"
++    invariant self.cells >= 1 and self.capacity > 0[mAh]
++
++    fn voltage(self) -> [V] => self.cells * CELL_NOMINAL
++    fn energy(self) -> [Wh] => (self.capacity * self.voltage()).to("Wh")
++}
++
++/* Usable fraction of the nameplate energy, by chemistry and temperature.
++   Cold packs deliver noticeably less. */
++fn derate(chem: str, temp_c: int) -> float
++    require -30 <= temp_c and temp_c <= 60
++    ensure 0.0 < result' and result' <= 1.0
++{
++    let base = match chem {
++        "lipo" | "li-ion" => 0.95,
++        "lifepo4" => 0.92,
++        _ => 0.85,
++    }
++    match temp_c {
++        -30..0 => base * 0.7,
++        0..=10 => base * 0.85,
++        _ => base,
++    }
++}
++
++fn hover_power(mass: [kg], eff: [W/kg]) -> [W]
++    require mass > 0[kg] and eff > 0[W/kg]
++    ensure result' > 0[W]
++{
++    mass * eff
++}
++
++fn endurance(pack: Pack, draw: [W], temp_c: int) -> [min]
++    require draw > 0[W]
++    ensure result' >= 0[min]
++{
++    let usable = pack.energy() * derate(pack.chemistry, temp_c) * (1 - RESERVE)
++    (usable / draw).to("min")
++}
++
++let pack = Pack(cells: 6, capacity: 10_000[mAh])
++let draw = hover_power(3.2[kg], 95[W/kg])
++print(f"pack {pack.cells}S {pack.capacity} = {pack.energy():.1f} at {pack.voltage()}")
++print(f"hover draw {draw:.0f}")
++
++let legs = [
++    {name: "transit out", dur: 4[min], factor: 1.10},
++    {name: "grid A", dur: 9[min], factor: 1.00},
++    {name: "grid B", dur: 11[min], factor: 1.05},
++    {name: "transit back", dur: 4[min], factor: 1.10},
++]
++
++for temp in [20, 5, -10] {
++    let budget = endurance(pack, draw, temp)
++    let used = legs |> map(|l| l.dur * l.factor) |> reduce(|a, b| a + b)
++    let verdict = if used <= budget { "fits" } else { "SHORT" }
++    print(f"{temp:>4} C  budget {budget.to(\"min\"):5.1f}  plan {used.to(\"min\"):5.1f}  {verdict}")
++}
++
++# Legs that fit in what is left after the transits, greedily in plan order.
++let remaining = endurance(pack, draw, 5) - 8.8[min]
++let flown = []
++let i = 0
++while i < len(legs) invariant i <= len(legs) {
++    let leg = legs[i]
++    if leg.name.starts_with("grid") and leg.dur * leg.factor <= remaining {
++        remaining -= leg.dur * leg.factor
++        flown.push(leg.name)
++    }
++    i += 1
++}
++print("flown at 5 C:", flown, f"left {remaining.to(\"min\"):.1f}")
++
++let charge_time = (1 / CHARGE_RATE) * 1[h]
++print("recharge:", charge_time.to("min").round(0))
++
++try {
++    print(pack.capacity + pack.energy())       # charge + energy: dimension error
++} catch err {
++    print("rejected:", err)
++}
++
++for f in [derate, hover_power] {
++    let r = check(f, 200)
++    print(f"{r.name}: {if r.ok { \"ok\" } else { r.error }}")
++}
+diff --git a/samples/Tulpa/lift_gate.rav b/samples/Tulpa/lift_gate.rav
+new file mode 100644
+index 0000000..1eb5b53
+--- /dev/null
++++ b/samples/Tulpa/lift_gate.rav
+@@ -0,0 +1,118 @@
++# Car-park barrier: a boom on a servo, an induction loop under the lane and a light curtain
++# under the boom. The gate is a state machine; timing and safety rules sit beside it.
++# Runs on the simulator with a virtual clock: `tulpa lift_gate.rav`.
++
++sim::virtual_time(true)
++
++interface Actuator {
++    fn command(self, a: [deg])
++    fn position(self) -> [deg]
++}
++
++struct Boom impl Actuator {
++    servo
++    angle: [deg] = 0[deg]
++    slew: [deg/s] = 90[deg/s]
++    invariant 0[deg] <= self.angle and self.angle <= 90[deg]
++
++    fn command(self, a: [deg]) {
++        self.angle = a                # the invariant rejects targets outside 0..90 deg
++        self.servo.angle(a)
++    }
++    fn position(self) -> [deg] => self.angle
++    fn travel_time(self, a: [deg]) -> [s]
++        ensure result' >= 0[s]
++    {
++        abs(a - self.angle) / self.slew
++    }
++}
++
++const OPEN = 90[deg]
++const CLOSED = 0[deg]
++const PIN_LOOP = 5
++const PIN_CURTAIN = 6
++
++let boom = Boom(Servo::new(0, 0))
++let lamp = GPIO::new(16)
++let car_loop = GPIO::new(PIN_LOOP, "in")       # 1 = vehicle over the loop
++let curtain = GPIO::new(PIN_CURTAIN, "in")     # 1 = beam broken under the boom
++let up_switch = signal(false)
++let log = []
++
++fn note(msg) { log.push(f"{millis():>5} ms  {msg}") }
++
++machine Gate(passes = 0) {
++    on obstruction => Raising { note("obstruction: reopening") }
++    state Down {
++        enter { boom.command(CLOSED); lamp.set_low() }
++        on ticket(id) if id.len() == 8 => Raising { note(f"ticket {id} accepted") }
++        on ticket(id) { note(f"ticket '{id}' rejected") }
++    }
++    state Raising {
++        enter { lamp.set_high(); boom.command(OPEN) }
++        on raised => Up
++        on jammed => Fault
++    }
++    state Up {
++        on cleared => Lowering { passes += 1 }
++    }
++    state Lowering {
++        enter { boom.command(CLOSED) }
++        on lowered => Down
++    }
++    state Fault {
++        enter { lamp.set_high(); note("boom jammed, attendant called") }
++        on reset => Down
++    }
++}
++
++let gate = Gate()
++
++# A car must sit on the loop for 300 ms before the boom drops behind it.
++when car_loop.read() == 0 and gate.is("Up") for 300[ms] { gate.cleared() }
++
++# The boom has to report fully up within its travel time plus margin.
++after gate.is("Raising") within 1500[ms] ensure up_switch.get() else { gate.jammed() }
++
++# Never lower the boom onto something standing under it.
++always not (curtain.read() == 1 and gate.is("Lowering")) else { gate.obstruction() }
++
++fn drive_through(ticket: str, hesitate: [s]) {
++    let rise = boom.travel_time(OPEN)
++    gate.ticket(ticket)
++    sim::advance(rise)
++    up_switch.set(true)
++    gate.raised()
++    sim::gpio_input(PIN_LOOP, 1)
++    sim::advance(hesitate)
++    sim::gpio_input(PIN_LOOP, 0)
++    car_loop.read()
++    sim::advance(350[ms])
++    car_loop.read()
++    up_switch.set(false)
++    if gate.is("Lowering") { gate.lowered() }
++}
++
++drive_through("A1B2C3D4", 800[ms])
++gate.ticket("bogus")
++drive_through("Q9Q9Q9Q9", 2[s])
++
++# A pedestrian steps under the boom while it comes down, and the boom then sticks on the way up.
++gate.ticket("Z7Z7Z7Z7")
++sim::advance(boom.travel_time(OPEN))
++gate.raised()
++sim::gpio_input(PIN_LOOP, 1)
++sim::advance(1[s])
++sim::gpio_input(PIN_LOOP, 0)
++car_loop.read()
++sim::advance(350[ms])
++car_loop.read()
++sim::gpio_input(PIN_CURTAIN, 1)
++curtain.read()
++sim::gpio_input(PIN_CURTAIN, 0)
++sim::advance(2[s])
++gate.reset()
++
++print(f"state={gate.state} passes={gate.passes} boom={boom.position()}")
++for line in log { print(line) }
++print("path:", (gate.history |> map(|s| s.lower())).join(" -> "))
+diff --git a/samples/Tulpa/tmp102.rav b/samples/Tulpa/tmp102.rav
+new file mode 100644
+index 0000000..7e78570
+--- /dev/null
++++ b/samples/Tulpa/tmp102.rav
+@@ -0,0 +1,98 @@
++# TI TMP102 digital temperature sensor over I2C (address 0x48..0x4B, set by the ADD0 pin).
++# 12-bit two's-complement readings at 0.0625 °C per LSB; 13-bit in extended mode.
++#
++#   from "tmp102" import Tmp102
++#   let t = Tmp102(I2C::new(1, 0x48))     # init() runs on construction
++#   print(t.temperature())
++#
++# Run the tests against the simulated bus: `tulpa test tmp102.rav`.
++
++from "std/driver" import Thermometer, bits, twos
++
++const REG_TEMP = 0x00
++const REG_CONFIG = 0x01
++const REG_T_LOW = 0x02
++const REG_T_HIGH = 0x03
++
++const LSB = 0.0625               # degrees C per count
++const ZERO_C = 273.15[K]
++
++# Conversion rates selectable through CR1:CR0 in the config register.
++const RATES = {0: 0.25[Hz], 1: 1[Hz], 2: 4[Hz], 3: 8[Hz]}
++
++fn counts_to_kelvin(raw: int, extended: bool) -> [K] {
++    let n = if extended { twos(raw >> 3, 13) } else { twos(raw >> 4, 12) }
++    ZERO_C + n * LSB * 1[K]
++}
++
++fn kelvin_to_counts(t: [K], extended: bool) -> int
++    require t > 0[K]
++{
++    let n = round((t - ZERO_C).in("K") / LSB)
++    let width = if extended { 13 } else { 12 }
++    let shift = 16 - width
++    (n & ((1 << width) - 1)) << shift
++}
++
++struct Tmp102 impl Thermometer {
++    bus: I2C
++    extended: bool = false
++    rate: int = 2
++    invariant 0 <= self.rate and self.rate <= 3
++
++    fn probe(self) -> bool {
++        # Power-on config is 0x60A0: R1:R0 = 11 (12-bit), CR = 10 (4 Hz).
++        let cfg = self.bus.read_u16(REG_CONFIG)
++        bits(cfg, 13, 2) == 0b11
++    }
++
++    fn init(self) {
++        let cfg = self.bus.read_u16(REG_CONFIG)
++        let em = if self.extended { 1 } else { 0 }
++        let new = (cfg & ~0x00D0) | (self.rate << 6) | (em << 4)
++        self.bus.write_reg(REG_CONFIG, [new >> 8, new & 0xFF])
++    }
++
++    fn temperature(self) -> [K] => counts_to_kelvin(self.bus.read_u16(REG_TEMP), self.extended)
++
++    fn set_alert(self, low: [K], high: [K])
++        require low < high
++    {
++        for reg, t in [[REG_T_LOW, low], [REG_T_HIGH, high]] {
++            let c = kelvin_to_counts(t, self.extended)
++            self.bus.write_reg(reg, [(c >> 8) & 0xFF, c & 0xFF])
++        }
++    }
++
++    fn sample_rate(self) -> [Hz] => RATES[self.rate]
++}
++
++define_test!(decodes_datasheet_examples, {
++    # Table 5 of the datasheet: 0x7FF0 = 127.9375 C, 0x1900 = 25 C, 0xE700 = -25 C
++    assert_eq!(counts_to_kelvin(0x7FF0, false), ZERO_C + 127.9375[K])
++    assert_eq!(counts_to_kelvin(0x1900, false), ZERO_C + 25[K])
++    assert_eq!(counts_to_kelvin(0xE700, false), ZERO_C - 25[K])
++    assert_eq!(counts_to_kelvin(0x0008, true), ZERO_C + 0.0625[K])
++})
++
++define_test!(alert_limits_round_trip, {
++    for c in [-40, -0.5, 0, 21.25, 85] {
++        let k = ZERO_C + c * 1[K]
++        assert_eq!(counts_to_kelvin(kelvin_to_counts(k, false), false), k)
++    }
++})
++
++define_test!(driver_on_simulated_bus, {
++    sim::i2c_set(0x48, REG_CONFIG, [0x60, 0xA0])         # power-on default
++    let t = Tmp102(I2C::new(1, 0x48), rate: 3)
++    assert t.probe(), "power-on config not recognised"
++    assert_eq!(sim::i2c_get(0x48, REG_CONFIG, 2), [0x60, 0xE0])
++    sim::i2c_set(0x48, REG_TEMP, [0x19, 0x40])           # 25.25 C
++    assert_eq!(t.temperature().in("K") - 273.15, 25.25)
++    assert_eq!(t.sample_rate(), 8[Hz])
++    t.set_alert(ZERO_C + 30[K], ZERO_C + 45[K])
++    assert_eq!(sim::i2c_get(0x48, REG_T_HIGH, 2), [0x2D, 0x00])
++    let refused = false
++    try { t.set_alert(ZERO_C + 50[K], ZERO_C + 45[K]) } catch e { refused = "precondition" in str(e) }
++    assert refused, "inverted alert limits were accepted"
++})
+diff --git a/vendor/README.md b/vendor/README.md
+index 76da999..e1dc200 100644
+--- a/vendor/README.md
++++ b/vendor/README.md
+@@ -696,6 +696,7 @@ This is a list of grammars that Linguist selects to provide syntax highlighting
+ - **Tolk:** [ton-blockchain/ton-language-server](https://github.com/ton-blockchain/ton-language-server)
+ - **Tor Config:** [Alhadis/language-etc](https://github.com/Alhadis/language-etc)
+ - **Tree-sitter Query:** [mkatychev/vscode-tree-sitter-query](https://github.com/mkatychev/vscode-tree-sitter-query)
++- **Tulpa:** [LoQiseaking69/tulpa-grammar](https://github.com/LoQiseaking69/tulpa-grammar)
+ - **Turing:** [Alhadis/language-turing](https://github.com/Alhadis/language-turing)
+ - **Turtle:** [peta/turtle.tmbundle](https://github.com/peta/turtle.tmbundle)
+ - **Twig:** [Anomareh/PHP-Twig.tmbundle](https://github.com/Anomareh/PHP-Twig.tmbundle)
+diff --git a/vendor/grammars/tulpa-grammar b/vendor/grammars/tulpa-grammar
+new file mode 160000
+index 0000000..de24c5a
+--- /dev/null
++++ b/vendor/grammars/tulpa-grammar
+@@ -0,0 +1 @@
++Subproject commit de24c5a3ecf001eadc2ca981b99de1259874725c
+diff --git a/vendor/licenses/git_submodule/tulpa-grammar.dep.yml b/vendor/licenses/git_submodule/tulpa-grammar.dep.yml
+new file mode 100644
+index 0000000..3850ea9
+--- /dev/null
++++ b/vendor/licenses/git_submodule/tulpa-grammar.dep.yml
+@@ -0,0 +1,31 @@
++---
++name: tulpa-grammar
++version: 'de24c5a3ecf001eadc2ca981b99de1259874725c'
++type: git_submodule
++homepage: https://github.com/LoQiseaking69/tulpa-grammar
++license: mit
++licenses:
++- sources: LICENSE
++  text: |-
++    MIT License
++
++    Copyright (c) 2026 HermiTech LLC
++
++    Permission is hereby granted, free of charge, to any person obtaining a copy
++    of this software and associated documentation files (the "Software"), to deal
++    in the Software without restriction, including without limitation the rights
++    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++    copies of the Software, and to permit persons to whom the Software is
++    furnished to do so, subject to the following conditions:
++
++    The above copyright notice and this permission notice shall be included in all
++    copies or substantial portions of the Software.
++
++    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++    SOFTWARE.
++notices: []
+-- 
+2.43.0
+

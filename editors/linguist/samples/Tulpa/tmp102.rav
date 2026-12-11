@@ -1,0 +1,98 @@
+# TI TMP102 digital temperature sensor over I2C (address 0x48..0x4B, set by the ADD0 pin).
+# 12-bit two's-complement readings at 0.0625 °C per LSB; 13-bit in extended mode.
+#
+#   from "tmp102" import Tmp102
+#   let t = Tmp102(I2C::new(1, 0x48))     # init() runs on construction
+#   print(t.temperature())
+#
+# Run the tests against the simulated bus: `tulpa test tmp102.rav`.
+
+from "std/driver" import Thermometer, bits, twos
+
+const REG_TEMP = 0x00
+const REG_CONFIG = 0x01
+const REG_T_LOW = 0x02
+const REG_T_HIGH = 0x03
+
+const LSB = 0.0625               # degrees C per count
+const ZERO_C = 273.15[K]
+
+# Conversion rates selectable through CR1:CR0 in the config register.
+const RATES = {0: 0.25[Hz], 1: 1[Hz], 2: 4[Hz], 3: 8[Hz]}
+
+fn counts_to_kelvin(raw: int, extended: bool) -> [K] {
+    let n = if extended { twos(raw >> 3, 13) } else { twos(raw >> 4, 12) }
+    ZERO_C + n * LSB * 1[K]
+}
+
+fn kelvin_to_counts(t: [K], extended: bool) -> int
+    require t > 0[K]
+{
+    let n = round((t - ZERO_C).in("K") / LSB)
+    let width = if extended { 13 } else { 12 }
+    let shift = 16 - width
+    (n & ((1 << width) - 1)) << shift
+}
+
+struct Tmp102 impl Thermometer {
+    bus: I2C
+    extended: bool = false
+    rate: int = 2
+    invariant 0 <= self.rate and self.rate <= 3
+
+    fn probe(self) -> bool {
+        # Power-on config is 0x60A0: R1:R0 = 11 (12-bit), CR = 10 (4 Hz).
+        let cfg = self.bus.read_u16(REG_CONFIG)
+        bits(cfg, 13, 2) == 0b11
+    }
+
+    fn init(self) {
+        let cfg = self.bus.read_u16(REG_CONFIG)
+        let em = if self.extended { 1 } else { 0 }
+        let new = (cfg & ~0x00D0) | (self.rate << 6) | (em << 4)
+        self.bus.write_reg(REG_CONFIG, [new >> 8, new & 0xFF])
+    }
+
+    fn temperature(self) -> [K] => counts_to_kelvin(self.bus.read_u16(REG_TEMP), self.extended)
+
+    fn set_alert(self, low: [K], high: [K])
+        require low < high
+    {
+        for reg, t in [[REG_T_LOW, low], [REG_T_HIGH, high]] {
+            let c = kelvin_to_counts(t, self.extended)
+            self.bus.write_reg(reg, [(c >> 8) & 0xFF, c & 0xFF])
+        }
+    }
+
+    fn sample_rate(self) -> [Hz] => RATES[self.rate]
+}
+
+define_test!(decodes_datasheet_examples, {
+    # Table 5 of the datasheet: 0x7FF0 = 127.9375 C, 0x1900 = 25 C, 0xE700 = -25 C
+    assert_eq!(counts_to_kelvin(0x7FF0, false), ZERO_C + 127.9375[K])
+    assert_eq!(counts_to_kelvin(0x1900, false), ZERO_C + 25[K])
+    assert_eq!(counts_to_kelvin(0xE700, false), ZERO_C - 25[K])
+    assert_eq!(counts_to_kelvin(0x0008, true), ZERO_C + 0.0625[K])
+})
+
+define_test!(alert_limits_round_trip, {
+    for c in [-40, -0.5, 0, 21.25, 85] {
+        let k = ZERO_C + c * 1[K]
+        assert_eq!(counts_to_kelvin(kelvin_to_counts(k, false), false), k)
+    }
+})
+
+define_test!(driver_on_simulated_bus, {
+    sim::i2c_set(0x48, REG_CONFIG, [0x60, 0xA0])         # power-on default
+    let t = Tmp102(I2C::new(1, 0x48), rate: 3)
+    assert t.probe(), "power-on config not recognised"
+    assert_eq!(sim::i2c_get(0x48, REG_CONFIG, 2), [0x60, 0xE0])
+    sim::i2c_set(0x48, REG_TEMP, [0x19, 0x40])           # 25.25 C
+    assert_eq!(t.temperature().in("K") - 273.15, 25.25)
+    assert_eq!(t.sample_rate(), 8[Hz])
+    t.set_alert(ZERO_C + 30[K], ZERO_C + 45[K])
+    assert_eq!(sim::i2c_get(0x48, REG_T_HIGH, 2), [0x2D, 0x00])
+    let refused = false
+    try { t.set_alert(ZERO_C + 50[K], ZERO_C + 45[K]) } catch e { refused = "precondition" in str(e) }
+    assert refused, "inverted alert limits were accepted"
+})
