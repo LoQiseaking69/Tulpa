@@ -389,10 +389,7 @@ fn def_name(s: &Stmt) -> Option<String> {
 }
 
 fn resolve(path: &str, base: &Path) -> Option<PathBuf> {
-    let mut full = base.join(path);
-    if !full.exists() && full.extension().is_none() {
-        full.set_extension("rav");
-    }
+    let full = crate::stdx_path::with_source_ext(base.join(path));
     if full.exists() {
         return Some(full);
     }

@@ -63,10 +63,7 @@ pub fn collect(main: &Path) -> Result<Payload, String> {
         imports(&prog, &mut found);
         let base = path.parent().map(Path::to_path_buf).unwrap_or_default();
         for imp in found {
-            let mut full = base.join(&imp);
-            if !full.exists() && full.extension().is_none() {
-                full.set_extension("rav");
-            }
+            let full = crate::stdx_path::with_source_ext(base.join(&imp));
             if full.exists() {
                 let canon = std::fs::canonicalize(&full).map_err(|e| e.to_string())?;
                 // a library module importing its neighbour stays in the library tree
@@ -83,7 +80,9 @@ pub fn collect(main: &Path) -> Result<Payload, String> {
             } else if let Some(found) = crate::stdx_path::resolve(&imp) {
                 let rel = imp.strip_prefix("std/").unwrap_or(&imp);
                 let rel = if Path::new(rel).extension().is_none() {
-                    format!("{rel}.rav")
+                    // keep the extension the library file actually has (.rav or .tlp)
+                    let ext = found.extension().and_then(|e| e.to_str()).unwrap_or("rav");
+                    format!("{rel}.{ext}")
                 } else {
                     rel.to_string()
                 };
