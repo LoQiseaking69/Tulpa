@@ -26,7 +26,17 @@ const RULES: &[(&str, &[&str])] = &[
             "can::",
         ],
     ),
-    ("fs", &["write_file(", "append_file(", "read_file("]),
+    (
+        "fs",
+        &[
+            "write_file(",
+            "append_file(",
+            "read_file(",
+            "read_bytes(",
+            "write_bytes(",
+            "os::",
+        ],
+    ),
     ("sim", &["mujoco::", "cosim::", "\"std/mujoco\""]),
     ("hw", &["gpio::", "i2c::", "spi::", "uart::"]),
 ];

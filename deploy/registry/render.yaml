@@ -1,0 +1,17 @@
+# Render blueprint for the hosted Tulpa registry. Render terminates TLS; the disk keeps the
+# registry (index, archives, publishers, handles) across deploys.
+services:
+  - type: web
+    name: tulpa-registry
+    runtime: docker
+    dockerfilePath: deploy/registry/Dockerfile
+    dockerContext: .
+    plan: starter
+    healthCheckPath: /search.json
+    disk:
+      name: registry
+      mountPath: /data
+      sizeGB: 10
+    envVars:
+      - key: TULPA_REGISTRY_ADMIN_KEYS
+        sync: false

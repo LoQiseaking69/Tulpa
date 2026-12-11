@@ -25,7 +25,7 @@ Everything in Tulpa goes through one binary, `tulpa`. With no arguments it start
 | `tulpa link graph [--domain N]` / `tulpa link echo <topic>` | List the nodes, topics and services of a live Tulpa Link network, or print a topic's messages. See [Tulpa Link](link.html). |
 | `tulpa link bridge <serial-port> [--baud N] [--domain N]` | Join a microcontroller whose node uses the `"uart"` transport to the UDP domain (Linux). |
 | `tulpa link id \| trust <key> \| revoke <key> \| rotate` | Manage this machine's Tulpa Link identity and the keys it trusts. See [Tulpa Link](link.html). |
-| `tulpa pkg init \| add \| remove \| install \| update \| publish \| search \| info \| verify \| audit ...` | Packages: semver resolution, `tulpa.lock`, signed releases, per-platform native builds (`install --platform os-arch`). See [Packages](packages.html). |
+| `tulpa pkg init \| add \| remove \| install \| update \| pin \| outdated \| publish \| search \| info \| author \| verify \| audit ...` | Packages: semver resolution, `tulpa.lock`, signed releases, author handles and pages, publish checks with preview and confirmation, an offline cache, per-platform native builds (`install --platform os-arch`). See [Packages](packages.html). |
 | `tulpa registry serve [--root DIR] [--port N] [--tls-cert C --tls-key K]` | Run a package registry (HTTP or TLS 1.3). |
 | `tulpa lsp` | Language server over stdio, for editors. |
 

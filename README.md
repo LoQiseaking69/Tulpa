@@ -361,6 +361,7 @@ The [.RAV IDE](https://github.com/LoQiseaking69/dotRAV_IDE) IDE bundles Tulpa wi
 - native and firmware builds: **Run Natively**, **Build Firmware for Board…** and **New Firmware Project…** (.RAV IDE 2.1)
 - a **Proofs** dock for `tulpa prove`, **Deploy Project to Board…**, **Bundle Standalone Executable**, a Tulpa Link **Network** dock, and the bundled Autonomy lab project (.RAV IDE 2.2)
 - firmware builds for any program (static native code or the Tulpa VM, reported in the build output), **Link Bridge to Board…** for a board on a serial port, and the Firmware VM lab project (.RAV IDE 2.3)
+- a **Packages** view: browse and search the registry, package pages and author pages, install, update, pin and remove through `tulpa pkg`, and a publish flow that tests, previews and asks before uploading (.RAV IDE 2.7)
 
 It also has a Windows installer.
 
@@ -677,6 +678,13 @@ differential-tested against the interpreter.
   `tulpa::host` embedding API.
 
 ### In progress (3.7)
+- **Registry for outside developers:** author handles and author pages (`tulpa pkg profile
+  --handle`, `tulpa pkg author`, `/api/publisher`), search by author with sorting
+  (downloads, recent, new, name, rating), `tulpa pkg outdated`, `pin`/`unpin` and `resolve`,
+  publish checks (README, license, description, the package's own tests) with
+  `--preview --json` and a required confirmation, an offline metadata cache for every read
+  command, and a container for the hosted registry (`deploy/registry/`). See
+  [Packages](docs/packages.md).
 - **DePIN:** `depin::` and `std/depin`: device identity, attestation with owner endorsement,
   signed contribution receipts with replay, cap and duplicate-work protection, epoch Merkle
   roots and exact reward splits, chain-neutral settlement adapters and payout trees, the

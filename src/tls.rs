@@ -64,7 +64,17 @@ pub fn client_config(o: &TlsOpts) -> Result<Arc<ClientConfig>, String> {
                     .map_err(|e| format!("tls: bad CA certificate in {}: {e}", ca.display()))?;
             }
         }
-        None => roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned()),
+        None => {
+            roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+            // corporate / inspecting proxies: also trust the bundle the system points tools at
+            if let Some(extra) = std::env::var_os("SSL_CERT_FILE").map(PathBuf::from) {
+                if let Ok(certs) = read_certs(&extra) {
+                    for c in certs {
+                        let _ = roots.add(c);
+                    }
+                }
+            }
+        }
     }
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let b = ClientConfig::builder_with_provider(provider)
@@ -92,14 +102,102 @@ pub fn connect(addr: &str, o: &TlsOpts) -> Result<TlsStream, String> {
         .map_err(|_| format!("tls: invalid server name '{host}'"))?;
     let cfg = client_config(o)?;
     let mut conn = ClientConnection::new(cfg, name).map_err(|e| format!("tls: {e}"))?;
-    let mut sock =
-        TcpStream::connect(addr).map_err(|e| format!("tls: cannot reach {addr}: {e}"))?;
+    let mut sock = match proxy_for(&host) {
+        Some(proxy) => tunnel(&proxy, addr)?,
+        None => TcpStream::connect(addr).map_err(|e| format!("tls: cannot reach {addr}: {e}"))?,
+    };
     let _ = sock.set_nodelay(true);
     while conn.is_handshaking() {
         conn.complete_io(&mut sock)
             .map_err(|e| format!("tls: handshake with {addr} failed: {e}"))?;
     }
     Ok(StreamOwned::new(conn, sock))
+}
+
+/// The HTTPS proxy for `host` from `HTTPS_PROXY` / `https_proxy` (or `ALL_PROXY`), unless `host`
+/// matches `NO_PROXY` (exact names, `.suffix` / `suffix` domains, `*`). Loopback is never proxied.
+fn proxy_for(host: &str) -> Option<String> {
+    let get = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
+    let proxy = get("HTTPS_PROXY")
+        .or_else(|| get("https_proxy"))
+        .or_else(|| get("ALL_PROXY"))
+        .or_else(|| get("all_proxy"))?;
+    let no = get("NO_PROXY")
+        .or_else(|| get("no_proxy"))
+        .unwrap_or_default();
+    proxy_from(host, proxy, &no)
+}
+
+fn proxy_from(host: &str, proxy: String, no: &str) -> Option<String> {
+    let h = host.to_ascii_lowercase();
+    if matches!(h.as_str(), "localhost" | "127.0.0.1" | "::1") {
+        return None;
+    }
+    for n in no.split(',').map(|n| n.trim().to_ascii_lowercase()) {
+        if n.is_empty() {
+            continue;
+        }
+        if n == "*" {
+            return None;
+        }
+        let n = n.trim_start_matches("*.").trim_start_matches('.');
+        if h == n || h.ends_with(&format!(".{n}")) {
+            return None;
+        }
+    }
+    Some(proxy)
+}
+
+/// Opens a CONNECT tunnel to `addr` through an HTTP proxy URL (http://[user:pass@]host:port).
+fn tunnel(proxy: &str, addr: &str) -> Result<TcpStream, String> {
+    use std::io::{BufRead, BufReader, Write};
+    let rest = proxy.strip_prefix("http://").unwrap_or(proxy);
+    let rest = rest.split('/').next().unwrap_or(rest);
+    let (auth, hp) = match rest.rsplit_once('@') {
+        Some((a, h)) => (Some(a), h),
+        None => (None, rest),
+    };
+    let hp = if hp.contains(':') {
+        hp.to_string()
+    } else {
+        format!("{hp}:80")
+    };
+    let mut s =
+        TcpStream::connect(&hp).map_err(|e| format!("tls: cannot reach proxy {hp}: {e}"))?;
+    let mut req = format!("CONNECT {addr} HTTP/1.1\r\nHost: {addr}\r\n");
+    if let Some(a) = auth {
+        let dec = |x: &str| crate::pkg::http::url_decode(x);
+        let (u, p) = a.split_once(':').unwrap_or((a, ""));
+        let cred = format!("{}:{}", dec(u), dec(p));
+        req.push_str(&format!(
+            "Proxy-Authorization: Basic {}\r\n",
+            crate::pkg::archive::b64(cred.as_bytes())
+        ));
+    }
+    req.push_str("\r\n");
+    s.write_all(req.as_bytes())
+        .map_err(|e| format!("tls: proxy {hp}: {e}"))?;
+    let mut r = BufReader::new(s.try_clone().map_err(|e| e.to_string())?);
+    let mut line = String::new();
+    r.read_line(&mut line)
+        .map_err(|e| format!("tls: proxy {hp}: {e}"))?;
+    let ok = line
+        .split_whitespace()
+        .nth(1)
+        .is_some_and(|c| c.starts_with('2'));
+    loop {
+        let mut l = String::new();
+        if r.read_line(&mut l).map_err(|e| e.to_string())? == 0 || l.trim().is_empty() {
+            break;
+        }
+    }
+    if !ok {
+        return Err(format!(
+            "tls: proxy {hp} refused CONNECT {addr}: {}",
+            line.trim()
+        ));
+    }
+    Ok(s)
 }
 
 /// Negotiated protocol version and cipher suite, e.g. ("TLSv1_3", "TLS13_AES_256_GCM_SHA384").
@@ -115,4 +213,30 @@ pub fn describe(s: &TlsStream) -> (String, String) {
         .map(|c| format!("{:?}", c.suite()))
         .unwrap_or_default();
     (v, c)
+}
+
+#[cfg(test)]
+mod proxy_tests {
+    use super::proxy_from;
+    #[test]
+    fn no_proxy_rules() {
+        let p = || "http://proxy:3128".to_string();
+        assert_eq!(proxy_from("registry.example.com", p(), ""), Some(p()));
+        assert_eq!(proxy_from("registry.example.com", p(), "example.com"), None);
+        assert_eq!(
+            proxy_from("registry.example.com", p(), ".example.com"),
+            None
+        );
+        assert_eq!(
+            proxy_from("registry.example.com", p(), "*.example.com"),
+            None
+        );
+        assert_eq!(
+            proxy_from("example.org", p(), "example.com,other"),
+            Some(p())
+        );
+        assert_eq!(proxy_from("anything", p(), "*"), None);
+        assert_eq!(proxy_from("localhost", p(), ""), None);
+        assert_eq!(proxy_from("notexample.com", p(), "example.com"), Some(p()));
+    }
 }

@@ -13,13 +13,13 @@ pub mod scan;
 pub mod semver;
 
 use archive::{release_statement, sha256_hex, verify, Archive, Manifest, Publisher, MANIFEST};
-use registry::{sign_request, Registry, Remote};
+use registry::{sign_request, Registry, Remote, SearchOpts};
 use semver::{Req, Version};
 use serde_json::{json, Value as J};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-pub const DEFAULT_REGISTRY: &str = "https://tulpa-website.vercel.app/registry";
+pub const DEFAULT_REGISTRY: &str = "https://registry-production-7223d8f3.up.railway.app";
 pub const LOCKFILE: &str = "tulpa.lock";
 pub const MODULES: &str = "tulpa_modules";
 
@@ -73,6 +73,10 @@ fn flags(args: &[String]) -> Flags {
         "--version",
         "--key",
         "--platform",
+        "--sort",
+        "--author",
+        "--tag",
+        "--category",
     ];
     let mut i = 0;
     while i < args.len() {
@@ -465,23 +469,36 @@ const USAGE: &str = "usage: tulpa pkg <command>
   rollback                        go back to the previous tulpa.lock
   verify                          check installed files against their recorded hashes
   audit                           advisories + capability report for installed packages
-  search <query> [--kind K] [--json]
+  pin <name> [version]            hold a dependency at one exact version (=x.y.z)
+  unpin <name>                    back to a caret range (^x.y.z)
+  outdated [--json]               installed vs newest allowed vs newest published
+  resolve [--json]                resolve without writing anything (reports conflicts)
+  search <query> [--kind K] [--category C] [--tag T] [--author HANDLE]
+         [--sort downloads|recent|new|name|rating] [--json]
   info <name> [--json]            versions, owners, rating, issues, advisories
-  docs <name> [version]           README, API reference and examples
+  docs <name> [version] [--json]  README, changelog, API reference and examples
+  author <handle|key> [--json]    a developer's profile and packages
+  whoami [--json]                 your publisher key and profile
   scan [dir]                      run the registry's security scan locally
-  publish [--registry R] [--dry-run]
+  publish [--registry R] [--dry-run] [--preview --json] [--yes] [--no-tests]
+                                  check, test, preview and (after confirmation) publish
   yank <name> <version> [--undo]
   owner add|remove <name> <key>
   review <name> <1-5> [text]
   issue <name> <title> <body> [--kind issue|security|malicious|discussion]
-  profile [--key=value ...]       publisher profile (display_name, url, email, bio)
+  profile [--key=value ...]       publisher profile (handle, display_name, url, email, bio)
   key                             your publisher key
-  cache dir|clean";
+  cache dir|clean
+
+  --offline on any read command uses the cached registry data (also TULPA_OFFLINE=1)";
 
 pub fn main(args: &[String]) -> Result<(), String> {
     let f = flags(args);
     let w: Vec<&str> = f.words.iter().map(String::as_str).collect();
     let json_out = f.has("json");
+    if f.has("offline") {
+        std::env::set_var("TULPA_OFFLINE", "1");
+    }
     match w.as_slice() {
         ["init", rest @ ..] => {
             let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
@@ -508,6 +525,13 @@ pub fn main(args: &[String]) -> Result<(), String> {
                 serde_json::to_string_pretty(&m).unwrap() + "\n",
             )
             .map_err(|e| e.to_string())?;
+            if !cwd.join("README.md").exists() {
+                std::fs::write(
+                    cwd.join("README.md"),
+                    format!("# {name}\n\nWhat {name} does, in a sentence or two.\n\n```tulpa\nimport \"{name}\"\n```\n"),
+                )
+                .map_err(|e| e.to_string())?;
+            }
             if !cwd.join("main.rav").exists() {
                 std::fs::write(
                     cwd.join("main.rav"),
@@ -757,17 +781,32 @@ pub fn main(args: &[String]) -> Result<(), String> {
         }
         ["search", q @ ..] => {
             let reg = Remote::new(&registry_for_cli(&f));
-            let r = reg.search(&q.join(" "), f.opts.get("kind").map(String::as_str))?;
+            let o = SearchOpts {
+                q: q.join(" "),
+                kind: f.opts.get("kind").cloned(),
+                category: f.opts.get("category").cloned(),
+                tag: f.opts.get("tag").cloned(),
+                author: f.opts.get("author").cloned(),
+                sort: f.opts.get("sort").cloned(),
+            };
+            let r = reg.search(&o)?;
+            offline_note(&reg);
             if json_out {
                 println!("{}", serde_json::to_string_pretty(&r).unwrap());
                 return Ok(());
             }
             for p in r.as_array().cloned().unwrap_or_default() {
                 println!(
-                    "{:<24} {:<10} {:<18} {}{}",
+                    "{:<24} {:<10} {:<18} {:<16} {}{}",
                     p["name"].as_str().unwrap_or(""),
                     p["latest"].as_str().unwrap_or("-"),
                     p["kind"].as_str().unwrap_or(""),
+                    p["owner_handles"]
+                        .as_array()
+                        .and_then(|h| h.first())
+                        .and_then(J::as_str)
+                        .map(|h| format!("@{h}"))
+                        .unwrap_or_default(),
                     p["description"].as_str().unwrap_or(""),
                     p["rating"]
                         .as_f64()
@@ -780,13 +819,14 @@ pub fn main(args: &[String]) -> Result<(), String> {
         ["info", name] => {
             let url = registry_for_cli(&f);
             let reg = Remote::new(&url);
-            let page = match reg.get(&format!("api/package/{name}")) {
-                Ok(Some(b)) => serde_json::from_slice(&b).map_err(|e| e.to_string())?,
-                _ => reg
-                    .index(name)?
-                    .ok_or_else(|| format!("no package '{name}' in {url}"))?,
-            };
+            let mut page = reg
+                .package(name)?
+                .ok_or_else(|| format!("no package '{name}' in {url}"))?;
+            offline_note(&reg);
             if json_out {
+                if reg.stale() {
+                    page["_offline"] = json!(true);
+                }
                 println!("{}", serde_json::to_string_pretty(&page).unwrap());
                 return Ok(());
             }
@@ -799,17 +839,30 @@ pub fn main(args: &[String]) -> Result<(), String> {
             if let Some(r) = page["rating"].as_f64() {
                 println!("rating {r}/5 from {} review(s)", page["review_count"]);
             }
-            println!(
-                "owners: {}",
-                page["owners"]
-                    .as_array()
-                    .map(|o| o
-                        .iter()
-                        .filter_map(|k| k.as_str().map(|k| k[..16].to_string()))
-                        .collect::<Vec<_>>()
-                        .join(", "))
-                    .unwrap_or_default()
-            );
+            if let Some(l) = page["license"].as_str() {
+                println!("license: {l}");
+            }
+            let handles: Vec<String> = page["owner_profiles"]
+                .as_array()
+                .map(|o| {
+                    o.iter()
+                        .map(|p| match p["handle"].as_str() {
+                            Some(h) => format!("@{h}"),
+                            None => p["key"].as_str().unwrap_or("").chars().take(16).collect(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_else(|| {
+                    page["owners"]
+                        .as_array()
+                        .map(|o| {
+                            o.iter()
+                                .filter_map(|k| k.as_str().map(|k| k.chars().take(16).collect()))
+                                .collect()
+                        })
+                        .unwrap_or_default()
+                });
+            println!("owners: {}", handles.join(", "));
             for v in page["versions"]
                 .as_array()
                 .cloned()
@@ -847,6 +900,147 @@ pub fn main(args: &[String]) -> Result<(), String> {
             }
             Ok(())
         }
+        ["author", id] => {
+            let url = registry_for_cli(&f);
+            let reg = Remote::new(&url);
+            let page = reg
+                .publisher(id)?
+                .ok_or_else(|| format!("no developer '{id}' in {url}"))?;
+            offline_note(&reg);
+            if json_out {
+                println!("{}", serde_json::to_string_pretty(&page).unwrap());
+                return Ok(());
+            }
+            println!(
+                "{}{}{}",
+                page["handle"]
+                    .as_str()
+                    .map(|h| format!("@{h}"))
+                    .unwrap_or_else(|| id.to_string()),
+                page["display_name"]
+                    .as_str()
+                    .map(|d| format!("  {d}"))
+                    .unwrap_or_default(),
+                if page["verified"].as_bool() == Some(true) {
+                    "  ✓ verified"
+                } else {
+                    ""
+                }
+            );
+            for k in ["bio", "url"] {
+                if let Some(v) = page[k].as_str() {
+                    println!("{v}");
+                }
+            }
+            println!("key {}", page["key"].as_str().unwrap_or(""));
+            for p in page["package_summaries"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+            {
+                println!(
+                    "  {:<24} {:<10} {}",
+                    p["name"].as_str().unwrap_or(""),
+                    p["latest"].as_str().unwrap_or("-"),
+                    p["description"].as_str().unwrap_or("")
+                );
+            }
+            Ok(())
+        }
+        ["whoami"] => {
+            let key = Publisher::load_or_create(&archive::publisher_key_path())?;
+            let reg = Remote::new(&registry_for_cli(&f));
+            let prof = reg.publisher(&key.public_hex()).ok().flatten();
+            let j = json!({
+                "key": key.public_hex(), "key_file": archive::publisher_key_path().display().to_string(),
+                "registry": reg.url, "profile": prof,
+            });
+            if json_out {
+                println!("{}", serde_json::to_string_pretty(&j).unwrap());
+            } else {
+                println!("publisher key {}", key.public_hex());
+                match j["profile"]["handle"].as_str() {
+                    Some(h) => println!("handle @{h} on {}", reg.url),
+                    None => println!(
+                        "no handle on {} yet: tulpa pkg profile --handle=<name>",
+                        reg.url
+                    ),
+                }
+            }
+            Ok(())
+        }
+        ["pin", name, rest @ ..] => {
+            let mut p = Project::open()?;
+            let current = p.lock().and_then(|l| {
+                l["packages"].as_array().and_then(|a| {
+                    a.iter()
+                        .find(|e| e["name"].as_str() == Some(*name))
+                        .and_then(|e| e["version"].as_str().map(str::to_string))
+                })
+            });
+            let v = match rest.first() {
+                Some(v) => Version::parse(v)?.to_string(),
+                None => current.ok_or_else(|| {
+                    format!("'{name}' isn't installed; give a version: tulpa pkg pin {name} 1.2.3")
+                })?,
+            };
+            set_dep_req(&mut p, name, &format!("={v}"))?;
+            let lock = resolve_project(&p, &f, true, Some(name))?;
+            p.save()?;
+            write_lock(&p, &lock)?;
+            println!("pinned {name} at {v}");
+            install_from_lock(&p, &lock, &f)
+        }
+        ["unpin", name] => {
+            let mut p = Project::open()?;
+            let cur = dep_req(&p, name).ok_or_else(|| format!("'{name}' isn't a dependency"))?;
+            let v = cur.trim_start_matches('=').trim();
+            Version::parse(v).map_err(|_| format!("'{name}' isn't pinned (requirement {cur})"))?;
+            set_dep_req(&mut p, name, &format!("^{v}"))?;
+            p.save()?;
+            println!("unpinned {name} (now ^{v}; `tulpa pkg update {name}` to move)");
+            Ok(())
+        }
+        ["outdated"] => {
+            let p = Project::open()?;
+            let rows = outdated(&p, &f)?;
+            if json_out {
+                println!("{}", serde_json::to_string_pretty(&rows).unwrap());
+                return Ok(());
+            }
+            let rows = rows.as_array().cloned().unwrap_or_default();
+            if rows.iter().all(|r| r["current"] == r["latest"]) {
+                println!("all packages are up to date");
+            }
+            for r in rows.iter().filter(|r| r["current"] != r["latest"]) {
+                println!(
+                    "{:<24} {:<10} wanted {:<10} latest {:<10}{}",
+                    r["name"].as_str().unwrap_or(""),
+                    r["current"].as_str().unwrap_or("-"),
+                    r["wanted"].as_str().unwrap_or("-"),
+                    r["latest"].as_str().unwrap_or("-"),
+                    if r["pinned"].as_bool() == Some(true) {
+                        "  (pinned)"
+                    } else {
+                        ""
+                    }
+                );
+            }
+            Ok(())
+        }
+        ["resolve"] => {
+            let p = Project::open()?;
+            let r = resolve_project(&p, &f, true, None);
+            let j = match &r {
+                Ok(l) => json!({"ok": true, "packages": l["packages"]}),
+                Err(e) => json!({"ok": false, "error": e}),
+            };
+            if json_out {
+                println!("{}", serde_json::to_string_pretty(&j).unwrap());
+                return Ok(());
+            }
+            r.map(|_| println!("resolves cleanly"))
+        }
         ["docs", name, rest @ ..] => {
             let url = registry_for_cli(&f);
             let version = match rest.first() {
@@ -869,9 +1063,21 @@ pub fn main(args: &[String]) -> Result<(), String> {
             };
             let docs = match url.strip_prefix("file://") {
                 Some(d) => Registry::open(Path::new(d))?.docs(name, &version),
-                None => Remote::new(&url).get(&format!("api/docs/{name}/{version}"))?.and_then(|b| serde_json::from_slice(&b).ok()),
+                None => {
+                    let reg = Remote::new(&url);
+                    match reg
+                        .get(&format!("api/docs/{name}/{version}"))
+                        .ok()
+                        .flatten()
+                        .and_then(|b| serde_json::from_slice::<J>(&b).ok())
+                    {
+                        Some(d) if d.get("readme").is_some() => Some(d),
+                        // static mirror: read the docs out of the (verified, cached) archive
+                        _ => docs_via_archive(&reg, name, &version)?,
+                    }
+                }
             }
-            .ok_or("no docs available (static registries don't serve /api/docs; install the package and read it locally)")?;
+            .ok_or_else(|| format!("no docs for {name} {version}"))?;
             if json_out {
                 println!("{}", serde_json::to_string_pretty(&docs).unwrap());
                 return Ok(());
@@ -917,23 +1123,33 @@ pub fn main(args: &[String]) -> Result<(), String> {
         }
         ["publish"] => {
             let p = Project::open()?;
-            let a = Archive::from_dir(&p.root)?;
-            a.manifest.compatible()?;
-            let r = scan::scan(&a);
-            for x in &r.findings {
-                eprintln!("scan {}: {}:{}: {}", x.severity, x.file, x.line, x.message);
+            let url = p.registry(&f);
+            let key = Publisher::load_or_create(&archive::publisher_key_path())?;
+            let (listing, a) = publish_checks(&p, &f, &key, &url)?;
+            let ok = listing["problems"].as_array().is_none_or(|a| a.is_empty());
+            if f.has("preview") {
+                if json_out {
+                    println!("{}", serde_json::to_string_pretty(&listing).unwrap());
+                } else {
+                    print_listing(&listing);
+                }
+                return if ok {
+                    Ok(())
+                } else {
+                    Err("not ready to publish (see problems above)".into())
+                };
             }
-            if r.errors() > 0 {
-                return Err("the security scan failed (see above); declare the capabilities your package uses".into());
+            print_listing(&listing);
+            if !ok {
+                return Err("not ready to publish (fix the problems above)".into());
             }
             let bytes = a.to_bytes();
             let sha = sha256_hex(&bytes);
-            let key = Publisher::load_or_create(&archive::publisher_key_path())?;
             let ver = a.manifest.version.to_string();
             let sig = key.sign(&release_statement(&a.manifest.name, &ver, &sha));
             if f.has("dry-run") {
                 println!(
-                    "{} {ver}: {} files, {} bytes, sha256 {sha}; signed by {}",
+                    "dry run: {} {ver}: {} files, {} bytes, sha256 {sha}; signed by {}",
                     a.manifest.name,
                     a.files.len(),
                     bytes.len(),
@@ -941,7 +1157,27 @@ pub fn main(args: &[String]) -> Result<(), String> {
                 );
                 return Ok(());
             }
-            let url = p.registry(&f);
+            if !f.has("yes") {
+                use std::io::{BufRead, IsTerminal, Write};
+                if !std::io::stdin().is_terminal() {
+                    return Err(
+                        "publishing needs confirmation: re-run in a terminal, or pass --yes".into(),
+                    );
+                }
+                print!(
+                    "Publish {} {ver} to {url}? Versions are permanent (they can be yanked, not replaced). [y/N] ",
+                    a.manifest.name
+                );
+                std::io::stdout().flush().ok();
+                let mut ans = String::new();
+                std::io::stdin()
+                    .lock()
+                    .read_line(&mut ans)
+                    .map_err(|e| e.to_string())?;
+                if !matches!(ans.trim(), "y" | "Y" | "yes") {
+                    return Err("not published".into());
+                }
+            }
             let res = Remote::new(&url).call(
                 "publish",
                 json!({"archive": archive::b64(&bytes), "publisher": key.public_hex(), "sig": sig}),
@@ -983,7 +1219,7 @@ pub fn main(args: &[String]) -> Result<(), String> {
         ),
         ["profile"] => {
             let mut j = json!({});
-            for k in ["display_name", "url", "email", "bio"] {
+            for k in ["handle", "display_name", "url", "email", "bio"] {
                 if let Some(v) = f.opts.get(k) {
                     j[k] = J::String(v.clone());
                 }
@@ -1018,6 +1254,278 @@ pub fn main(args: &[String]) -> Result<(), String> {
     }
 }
 
+fn offline_note(reg: &Remote) {
+    if reg.stale() {
+        eprintln!(
+            "offline: {} can't be reached; showing cached registry data",
+            reg.url
+        );
+    }
+}
+
+fn dep_req(p: &Project, name: &str) -> Option<String> {
+    match &p.manifest["dependencies"][name] {
+        J::String(s) => Some(s.clone()),
+        J::Object(o) => o.get("version").and_then(J::as_str).map(str::to_string),
+        _ => None,
+    }
+}
+
+fn set_dep_req(p: &mut Project, name: &str, req: &str) -> Result<(), String> {
+    Req::parse(req)?;
+    match &mut p.manifest["dependencies"][name] {
+        J::String(s) => *s = req.to_string(),
+        J::Object(o) => {
+            o.insert("version".into(), J::String(req.to_string()));
+        }
+        _ => return Err(format!("'{name}' isn't a direct dependency (add it first)")),
+    }
+    Manifest::parse(p.manifest.clone()).map(|_| ())
+}
+
+/// Every locked package: installed version, newest version the manifest allows (`wanted`),
+/// newest published on the project's channel (`latest`), and whether it is pinned.
+fn outdated(p: &Project, f: &Flags) -> Result<J, String> {
+    let lock = p.lock().ok_or("no tulpa.lock (run `tulpa pkg install`)")?;
+    let channel = p.channel(f)?;
+    let me = Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
+    let mut rows = Vec::new();
+    for e in lock["packages"].as_array().cloned().unwrap_or_default() {
+        let name = e["name"].as_str().unwrap_or("").to_string();
+        let reg = Remote::new(e["registry"].as_str().unwrap_or(DEFAULT_REGISTRY));
+        let req = dep_req(p, &name);
+        let idx = reg.index(&name).ok().flatten();
+        let mut allowed: Vec<Version> = idx
+            .as_ref()
+            .and_then(|i| i["versions"].as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter(|v| v["yanked"].as_bool() != Some(true))
+            .filter(|v| {
+                Req::parse(v["tulpa"].as_str().unwrap_or("*")).is_ok_and(|r| r.matches(&me, true))
+            })
+            .filter_map(|v| Version::parse(v["version"].as_str()?).ok())
+            .filter(|v| resolve::channel_rank(v.channel()) <= resolve::channel_rank(&channel))
+            .collect();
+        allowed.sort();
+        let latest = allowed.last().map(|v| v.to_string());
+        let wanted = match req.as_deref().map(Req::parse) {
+            Some(Ok(r)) => allowed
+                .iter()
+                .rev()
+                .find(|v| r.matches(v, channel != "stable"))
+                .map(|v| v.to_string()),
+            _ => latest.clone(),
+        };
+        rows.push(json!({
+            "name": name, "current": e["version"], "wanted": wanted, "latest": latest,
+            "requirement": req, "direct": req.is_some(),
+            "pinned": req.as_deref().is_some_and(|r| r.trim_start().starts_with('=')),
+            "registry": e["registry"], "offline": reg.stale(),
+        }));
+    }
+    Ok(J::Array(rows))
+}
+
+fn docs_via_archive(reg: &Remote, name: &str, version: &str) -> Result<Option<J>, String> {
+    let Some(idx) = reg.index(name)? else {
+        return Ok(None);
+    };
+    let Some(v) = idx["versions"].as_array().and_then(|vs| {
+        vs.iter()
+            .find(|v| v["version"].as_str() == Some(version))
+            .cloned()
+    }) else {
+        return Ok(None);
+    };
+    let mut e = v.clone();
+    e["name"] = json!(name);
+    e["registry"] = json!(reg.url);
+    let bytes = fetch_verified(&e, reg.offline)?;
+    let a = Archive::from_bytes(&bytes)?;
+    Ok(Some(registry::docs_from_archive(name, version, &a)))
+}
+
+fn test_files_of(root: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    fn walk(d: &Path, out: &mut Vec<PathBuf>, depth: usize) {
+        let Ok(rd) = std::fs::read_dir(d) else { return };
+        let mut ents: Vec<_> = rd.flatten().map(|e| e.path()).collect();
+        ents.sort();
+        for p in ents {
+            let n = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if p.is_dir() {
+                if depth < 4 && !n.starts_with('.') && n != MODULES && n != "native" {
+                    walk(&p, out, depth + 1);
+                }
+            } else if n.ends_with(".rav")
+                && (n.ends_with("_test.rav")
+                    || p.parent()
+                        .and_then(|d| d.file_name())
+                        .is_some_and(|d| d == "tests"))
+            {
+                out.push(p);
+            }
+        }
+    }
+    walk(root, &mut out, 0);
+    out
+}
+
+/// Everything `publish` checks, as the listing the registry will show: manifest, README and
+/// license, security scan, Tulpa compatibility, the package's own tests, and who publishes it.
+fn publish_checks(
+    p: &Project,
+    f: &Flags,
+    key: &Publisher,
+    url: &str,
+) -> Result<(J, Archive), String> {
+    let a = Archive::from_dir(&p.root)?;
+    let mut problems: Vec<String> = registry::listing_problems(&a);
+    let mut warnings: Vec<String> = Vec::new();
+    if let Err(e) = a.manifest.compatible() {
+        problems.push(e);
+    }
+    let r = scan::scan(&a);
+    for x in r.findings.iter().filter(|x| x.severity == "error") {
+        problems.push(format!("scan: {}:{}: {}", x.file, x.line, x.message));
+    }
+    for x in r.findings.iter().filter(|x| x.severity != "error") {
+        warnings.push(format!("scan: {}:{}: {}", x.file, x.line, x.message));
+    }
+    // tests
+    let tests = test_files_of(&p.root);
+    let mut test_report = json!({"files": tests.iter().map(|t| t.strip_prefix(&p.root).unwrap_or(t).display().to_string()).collect::<Vec<_>>(), "ran": false});
+    if tests.is_empty() {
+        warnings.push("no tests (add tests/*.rav with define_test! blocks)".into());
+    } else if f.has("no-tests") {
+        warnings.push("tests skipped (--no-tests)".into());
+    } else {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let out = std::process::Command::new(exe)
+            .arg("test")
+            .args(&tests)
+            .current_dir(&p.root)
+            .output()
+            .map_err(|e| format!("cannot run tests: {e}"))?;
+        let text = String::from_utf8_lossy(&out.stdout).to_string()
+            + &String::from_utf8_lossy(&out.stderr);
+        let total = text
+            .lines()
+            .rev()
+            .find(|l| l.starts_with("total:"))
+            .unwrap_or("")
+            .to_string();
+        test_report = json!({"files": test_report["files"], "ran": true, "passed": out.status.success(), "summary": total, "output": text});
+        if !out.status.success() {
+            problems.push(format!(
+                "tests failed: {}",
+                if total.is_empty() {
+                    "see output".to_string()
+                } else {
+                    total
+                }
+            ));
+        }
+    }
+    let reg = Remote::new(url);
+    let prof = reg.publisher(&key.public_hex()).ok().flatten();
+    let owners = reg
+        .index(&a.manifest.name)
+        .ok()
+        .flatten()
+        .map(|i| i["owners"].clone());
+    let new_name = owners.is_none();
+    if let Some(o) = &owners {
+        if !o
+            .as_array()
+            .is_some_and(|o| o.iter().any(|k| k.as_str() == Some(&key.public_hex())))
+        {
+            problems.push(format!(
+                "'{}' is owned by another publisher on {url}",
+                a.manifest.name
+            ));
+        }
+        let ver = a.manifest.version.to_string();
+        if reg.index(&a.manifest.name).ok().flatten().is_some_and(|i| {
+            i["versions"]
+                .as_array()
+                .is_some_and(|vs| vs.iter().any(|v| v["version"].as_str() == Some(&ver)))
+        }) {
+            problems.push(format!(
+                "{} {ver} is already published; bump the version",
+                a.manifest.name
+            ));
+        }
+    }
+    if prof.as_ref().and_then(|p| p["handle"].as_str()).is_none() {
+        warnings.push(format!(
+            "you have no author handle on {url}; set one so people can find your packages: tulpa pkg profile --handle=<name>"
+        ));
+    }
+    let authors = a.manifest.raw.get("authors").cloned().unwrap_or(J::Null);
+    if authors.is_null() {
+        warnings.push("no \"authors\" in tulpa.json".into());
+    }
+    let bytes = a.to_bytes();
+    let m = &a.manifest;
+    let listing = json!({
+        "name": m.name, "version": m.version.to_string(), "channel": m.version.channel(), "kind": m.kind,
+        "description": m.raw.get("description"), "license": m.raw.get("license"), "keywords": m.raw.get("keywords"),
+        "category": m.raw.get("category"), "repository": m.raw.get("repository"), "authors": authors,
+        "tulpa": m.tulpa.to_string(), "platforms": m.platforms, "capabilities": m.capabilities,
+        "dependencies": m.raw.get("dependencies"), "targets": a.native_targets(),
+        "readme": a.files.get("README.md").map(|b| String::from_utf8_lossy(b).into_owned()),
+        "changelog": a.files.get("CHANGELOG.md").map(|b| String::from_utf8_lossy(b).into_owned()),
+        "files": a.files.keys().collect::<Vec<_>>(), "size": bytes.len(), "sha256": sha256_hex(&bytes),
+        "scan": r.to_json(), "tests": test_report,
+        "publisher": {"key": key.public_hex(), "handle": prof.as_ref().and_then(|p| p.get("handle")).cloned(),
+                      "display_name": prof.as_ref().and_then(|p| p.get("display_name")).cloned()},
+        "registry": url, "new_package": new_name, "problems": problems, "warnings": warnings,
+    });
+    Ok((listing, a))
+}
+
+fn print_listing(l: &J) {
+    println!(
+        "{} {} ({}, {})  {}",
+        l["name"].as_str().unwrap_or(""),
+        l["version"].as_str().unwrap_or(""),
+        l["kind"].as_str().unwrap_or(""),
+        l["license"].as_str().unwrap_or("no license"),
+        l["description"].as_str().unwrap_or("")
+    );
+    println!(
+        "  publisher {} -> {}",
+        l["publisher"]["handle"]
+            .as_str()
+            .map(|h| format!("@{h}"))
+            .unwrap_or_else(|| l["publisher"]["key"]
+                .as_str()
+                .unwrap_or("")
+                .chars()
+                .take(16)
+                .collect()),
+        l["registry"].as_str().unwrap_or("")
+    );
+    println!(
+        "  {} files, {} bytes; platforms {}; capabilities {}",
+        l["files"].as_array().map_or(0, |a| a.len()),
+        l["size"],
+        l["platforms"],
+        l["capabilities"]
+    );
+    if l["tests"]["ran"].as_bool() == Some(true) {
+        println!("  tests: {}", l["tests"]["summary"].as_str().unwrap_or(""));
+    }
+    for w in l["warnings"].as_array().cloned().unwrap_or_default() {
+        println!("  warning: {}", w.as_str().unwrap_or(""));
+    }
+    for p in l["problems"].as_array().cloned().unwrap_or_default() {
+        println!("  problem: {}", p.as_str().unwrap_or(""));
+    }
+}
+
 fn signed(f: &Flags, method: &str, body: J) -> Result<(), String> {
     let key = Publisher::load_or_create(&archive::publisher_key_path())?;
     let r = Remote::new(&registry_for_cli(f)).call(method, sign_request(&key, body))?;
@@ -1040,14 +1548,22 @@ pub fn registry_main(args: &[String]) -> Result<(), String> {
             let reg = std::sync::Arc::new(Registry::open(&root)?);
             reg.rebuild_search()?;
             let host = f.opts.get("host").cloned().unwrap_or_else(|| "127.0.0.1".into());
-            let port = f.opts.get("port").cloned().unwrap_or_else(|| "8470".into());
+            let port = f
+                .opts
+                .get("port")
+                .cloned()
+                .or_else(|| std::env::var("PORT").ok())
+                .unwrap_or_else(|| "8470".into());
             let tls = match (f.opts.get("tls-cert"), f.opts.get("tls-key")) {
                 (Some(c), Some(k)) => Some(http::server_tls(c, k)?),
                 (None, None) => None,
                 _ => return Err("--tls-cert and --tls-key go together".into()),
             };
-            if tls.is_none() && !matches!(host.as_str(), "127.0.0.1" | "localhost" | "::1") {
-                return Err("serving beyond loopback needs TLS (--tls-cert/--tls-key)".into());
+            // --behind-tls-proxy: a hosting platform (Render, Railway, Fly, a reverse proxy)
+            // terminates TLS in front of this process and forwards plain HTTP to it.
+            let proxied = f.has("behind-tls-proxy") || std::env::var("TULPA_REGISTRY_BEHIND_TLS_PROXY").is_ok_and(|v| v == "1");
+            if tls.is_none() && !proxied && !matches!(host.as_str(), "127.0.0.1" | "localhost" | "::1") {
+                return Err("serving beyond loopback needs TLS (--tls-cert/--tls-key), or --behind-tls-proxy when a platform terminates TLS in front of it".into());
             }
             let l = std::net::TcpListener::bind(format!("{host}:{port}")).map_err(|e| format!("cannot listen on {host}:{port}: {e}"))?;
             println!("registry {} on {}://{}", root.display(), if tls.is_some() { "https" } else { "http" }, l.local_addr().unwrap());
@@ -1074,6 +1590,6 @@ pub fn registry_main(args: &[String]) -> Result<(), String> {
             println!("search index rebuilt");
             Ok(())
         }
-        _ => Err("usage: tulpa registry serve|admin <key>|reindex [--root DIR] [--host H] [--port P] [--tls-cert C --tls-key K]".into()),
+        _ => Err("usage: tulpa registry serve|admin <key>|reindex [--root DIR] [--host H] [--port P] [--tls-cert C --tls-key K | --behind-tls-proxy]".into()),
     }
 }
