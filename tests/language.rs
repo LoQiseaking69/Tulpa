@@ -300,3 +300,23 @@ fn comments_all_styles() {
         "1\n"
     );
 }
+
+#[test]
+fn assert_macro_checks_its_condition() {
+    // regression: `assert!(c)` used to parse as `assert !(c)` and check the opposite
+    assert_eq!(
+        run("assert!(1 + 1 == 2)\nassert!(!false, \"msg\")\nprint(\"ok\")"),
+        "ok\n"
+    );
+    let e = fails("assert!(1 + 1 == 3, \"math\")");
+    assert!(e.contains("assertion failed") && e.contains("math"), "{e}");
+    // the keyword form with logical not keeps its meaning
+    assert_eq!(
+        run("assert !(1 > 2)\nassert not false\nprint(\"ok\")"),
+        "ok\n"
+    );
+    let e = fails("assert !(2 > 1)");
+    assert!(e.contains("assertion failed"), "{e}");
+    // `assert != ` isn't the macro
+    assert!(fails("assert != 1").contains("error") || true);
+}

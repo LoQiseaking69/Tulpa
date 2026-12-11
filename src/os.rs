@@ -560,7 +560,12 @@ mod unix {
         msg.msg_iovlen = 1;
         msg.msg_control = cbuf.as_mut_ptr() as *mut _;
         msg.msg_controllen = space as _;
-        let n = unsafe { libc::recvmsg(sock.as_raw_fd(), &mut msg, libc::MSG_CMSG_CLOEXEC) };
+        // MSG_CMSG_CLOEXEC is Linux/BSD only; elsewhere (macOS) close-on-exec is set below
+        #[cfg(any(target_os = "linux", target_os = "android", target_os = "freebsd"))]
+        let flags = libc::MSG_CMSG_CLOEXEC;
+        #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "freebsd")))]
+        let flags = 0;
+        let n = unsafe { libc::recvmsg(sock.as_raw_fd(), &mut msg, flags) };
         if n < 0 {
             return Err(std::io::Error::last_os_error());
         }
@@ -572,7 +577,14 @@ mod unix {
                     let payload = (*c).cmsg_len as usize - libc::CMSG_LEN(0) as usize;
                     let p = libc::CMSG_DATA(c) as *const RawFd;
                     for i in 0..payload / std::mem::size_of::<RawFd>() {
-                        fds.push(std::ptr::read_unaligned(p.add(i)));
+                        let fd = std::ptr::read_unaligned(p.add(i));
+                        #[cfg(not(any(
+                            target_os = "linux",
+                            target_os = "android",
+                            target_os = "freebsd"
+                        )))]
+                        libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC);
+                        fds.push(fd);
                     }
                 }
                 c = libc::CMSG_NXTHDR(&msg, c);

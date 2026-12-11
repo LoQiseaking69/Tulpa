@@ -3,17 +3,20 @@
 #   scripts/release.sh                                   # host target
 #   scripts/release.sh --target aarch64-unknown-linux-gnu --cross   # uses `cross`
 #   scripts/release.sh --no-vsix --no-deb
+#   scripts/release.sh --zig --target x86_64-pc-windows-gnu          # .zip with tulpa.exe
 # Output goes to dist/: tulpa-<ver>-<target>.tar.gz, tulpa_<ver>_<arch>.deb, tulpa-lang-<ver>.vsix,
 # and SHA256SUMS.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 TARGET="$(rustc -vV | sed -n 's/^host: //p')"
-USE_CROSS=0; VSIX=1; DEB=1
+USE_CROSS=0; USE_ZIG=0; GLIBC=2.28; VSIX=1; DEB=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --target) TARGET="$2"; shift ;;
     --cross) USE_CROSS=1 ;;
+    --zig) USE_ZIG=1 ;;                  # cargo-zigbuild: link against an older glibc (local release builds)
+    --glibc) GLIBC="$2"; shift ;;
     --no-vsix) VSIX=0 ;;
     --no-deb) DEB=0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
@@ -27,11 +30,17 @@ mkdir -p "$DIST"
 echo "==> building tulpa $VERSION for $TARGET"
 if [ "$USE_CROSS" = 1 ]; then
   cross build --release --locked --target "$TARGET"
+elif [ "$USE_ZIG" = 1 ]; then
+  case "$TARGET" in
+    *linux-gnu*) cargo zigbuild --release --locked --target "$TARGET.$GLIBC" ;;
+    *) cargo zigbuild --release --locked --target "$TARGET" ;;
+  esac
 else
   cargo build --release --locked --target "$TARGET"
 fi
-BIN="target/$TARGET/release/tulpa"
-[ -x "$BIN" ] || { echo "missing $BIN" >&2; exit 1; }
+EXE=""; case "$TARGET" in *windows*) EXE=".exe"; DEB=0 ;; esac
+BIN="target/$TARGET/release/tulpa$EXE"
+[ -f "$BIN" ] || { echo "missing $BIN" >&2; exit 1; }
 
 NAME="tulpa-$VERSION-$TARGET"
 STAGE="$DIST/$NAME"
@@ -72,8 +81,14 @@ if [ "$VSIX" = 1 ] && command -v npm >/dev/null 2>&1; then
   cp editors/vscode/tulpa-lang-"$VERSION".vsix "$STAGE/"
 fi
 
-echo "==> tarball"
-tar -C "$DIST" -czf "$DIST/$NAME.tar.gz" "$NAME"
+if [ -n "$EXE" ]; then
+  rm -f "$STAGE/install.sh"   # Windows: unzip anywhere and put bin\ on PATH (the .RAV IDE installer bundles it)
+  echo "==> zip"
+  (cd "$DIST" && rm -f "$NAME.zip" && zip -qr "$NAME.zip" "$NAME")
+else
+  echo "==> tarball"
+  tar -C "$DIST" -czf "$DIST/$NAME.tar.gz" "$NAME"
+fi
 
 if [ "$DEB" = 1 ] && command -v dpkg-deb >/dev/null 2>&1; then
   case "$TARGET" in
@@ -118,5 +133,5 @@ CONTROL
 fi
 
 rm -rf "$STAGE"
-(cd "$DIST" && sha256sum ./*.tar.gz ./*.deb ./*.vsix 2>/dev/null | sed 's# \./# #' > SHA256SUMS || true)
+(cd "$DIST" && sha256sum ./*.tar.gz ./*.zip ./*.deb ./*.vsix 2>/dev/null | sed 's# \./# #' > SHA256SUMS || true)
 echo "==> done:"; ls -1 "$DIST"

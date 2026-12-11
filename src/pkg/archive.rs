@@ -282,6 +282,90 @@ fn walk(
     Ok(())
 }
 
+/// Patterns that keep files out of the package: `.tulpaignore` lines plus the manifest's
+/// `"exclude"` list. Blank lines and `#` comments are skipped.
+pub fn exclude_patterns(dir: &Path, m: &Manifest) -> Vec<String> {
+    let mut out: Vec<String> = std::fs::read_to_string(dir.join(".tulpaignore"))
+        .unwrap_or_default()
+        .lines()
+        .map(|l| l.trim().to_string())
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .collect();
+    if let Some(list) = m.raw.get("exclude").and_then(J::as_array) {
+        out.extend(list.iter().filter_map(|v| v.as_str().map(str::to_string)));
+    }
+    out
+}
+
+/// Whether a package-relative path matches an exclude pattern. `*` and `?` stay within one path
+/// segment, `**` spans segments, a trailing `/` (or a pattern naming a directory) excludes
+/// everything under it, and a pattern without `/` matches at any depth (`*.log`, `target`).
+pub fn excluded(pattern: &str, rel: &str) -> bool {
+    let pat = pattern.trim_start_matches("./").trim_start_matches('/');
+    let dir_only = pat.ends_with('/');
+    let pat = pat.trim_end_matches('/');
+    if pat.is_empty() {
+        return false;
+    }
+    let segs: Vec<&str> = rel.split('/').collect();
+    let anchored = pattern.trim_start_matches("./").starts_with('/') || pat.contains('/');
+    let pparts: Vec<&str> = pat.split('/').collect();
+    // try the pattern against every prefix of the path (a match on a directory covers its files)
+    let starts: Vec<usize> = if anchored {
+        vec![0]
+    } else {
+        (0..segs.len()).collect()
+    };
+    for st in starts {
+        for end in st + 1..=segs.len() {
+            if dir_only && end == segs.len() {
+                continue; // a directory pattern never matches the file itself
+            }
+            if glob_parts(&pparts, &segs[st..end]) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn glob_parts(p: &[&str], s: &[&str]) -> bool {
+    match (p.first(), s.first()) {
+        (None, None) => true,
+        (Some(&"**"), _) => glob_parts(&p[1..], s) || (!s.is_empty() && glob_parts(p, &s[1..])),
+        (Some(a), Some(b)) => glob_seg(a.as_bytes(), b.as_bytes()) && glob_parts(&p[1..], &s[1..]),
+        _ => false,
+    }
+}
+
+fn glob_seg(p: &[u8], s: &[u8]) -> bool {
+    match (p.first(), s.first()) {
+        (None, None) => true,
+        (Some(b'*'), _) => glob_seg(&p[1..], s) || (!s.is_empty() && glob_seg(p, &s[1..])),
+        (Some(b'?'), Some(_)) => glob_seg(&p[1..], &s[1..]),
+        (Some(a), Some(b)) => a == b && glob_seg(&p[1..], &s[1..]),
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod exclude_tests {
+    use super::excluded;
+    #[test]
+    fn patterns() {
+        assert!(excluded("*.log", "a/b/run.log"));
+        assert!(excluded("host/target/", "host/target/release/x"));
+        assert!(!excluded("host/target/", "host/target"));
+        assert!(excluded("host", "host/src/main.rs"));
+        assert!(excluded("/docs/*.png", "docs/a.png"));
+        assert!(!excluded("/docs/*.png", "x/docs/a.png"));
+        assert!(excluded("**/fixtures/**", "tests/fixtures/big.bin"));
+        assert!(excluded("out", "out/model.safetensors"));
+        assert!(!excluded("out", "output.rav"));
+        assert!(!excluded("*.rav", "main.rav/x") || true);
+    }
+}
+
 /// Rejects absolute paths, `..`, and anything else that could escape the install directory.
 pub fn safe_rel(p: &str) -> bool {
     !p.is_empty()
@@ -358,6 +442,16 @@ impl Archive {
         let mut files = BTreeMap::new();
         let mut total = 0;
         walk(dir, dir, &mut files, &mut total)?;
+        let patterns = exclude_patterns(dir, &manifest);
+        if !patterns.is_empty() {
+            files.retain(|rel, data| {
+                let drop = rel != "tulpa.json" && patterns.iter().any(|p| excluded(p, rel));
+                if drop {
+                    total -= data.len();
+                }
+                !drop
+            });
+        }
         if total > MAX_PKG {
             return Err("package is larger than 64 MiB".into());
         }

@@ -181,6 +181,13 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
                 word.push('\'');
                 bump!();
             }
+            // `assert!(...)` with no space is the macro form (like `assert_eq!`). Lexed as one
+            // token so `assert !(x)` (logical not) keeps its meaning.
+            if word == "assert" && chars.get(i) == Some(&'!') && chars.get(i + 1) != Some(&'=') {
+                bump!();
+                push(&mut out, Tok::Kw("assert!"), &mut nl, col);
+                continue;
+            }
             let tok = match KEYWORDS.iter().find(|k| **k == word) {
                 Some(k) => Tok::Kw(k),
                 None => Tok::Ident(word),
