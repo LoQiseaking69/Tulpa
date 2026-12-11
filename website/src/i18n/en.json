@@ -105,6 +105,7 @@
       "g_learn": "Learn &amp; sense",
       "cap_morty_walk": "Morty Mk II walking, driven by main.rav",
       "cap_morty_stride": "Bipedal gait from std/walker",
+      "cap_model": "Model inspector: morty.xml validated, every joint listed",
       "cap_physics": "Live physics: timestep, gravity, integrator",
       "cap_record": "Exact snapshots and trajectory recording",
       "cap_cartpole": "Cart-pole co-simulation",

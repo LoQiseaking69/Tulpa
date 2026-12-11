@@ -541,6 +541,7 @@
       "g_learn": "学习与传感",
       "cap_morty_walk": "Morty Mk II 行走，由 main.rav 驱动",
       "cap_morty_stride": "基于 std/walker 的双足步态",
+      "cap_model": "模型检查器：morty.xml 验证通过，列出全部关节",
       "cap_physics": "实时物理：时间步长、重力、积分器",
       "cap_record": "精确快照与轨迹录制",
       "cap_cartpole": "倒立摆协同仿真",
