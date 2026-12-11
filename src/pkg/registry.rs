@@ -7,7 +7,8 @@
 //! ```text
 //! index/<name>.json        package metadata, owners, every version (sha256, signature, scan)
 //! packages/<name>/<name>-<version>.tpkg
-//! publishers/<key>.json    publisher profiles (name, url, verified)
+//! publishers/<key>.json    publisher profiles (handle, name, url, verified, packages)
+//! handles.json             claimed author handles: lowercase handle -> publisher key
 //! reviews/<name>.json      ratings and reviews
 //! issues/<name>.json       issues, security reports and discussion
 //! advisories.json          security advisories (affected version ranges)
@@ -115,6 +116,179 @@ pub fn api_reference(src: &str) -> Vec<J> {
     out
 }
 
+/// Author handles: 2–39 letters, digits or '-', not starting or ending with '-' (GitHub's rule).
+/// Handles are unique case-insensitively; the stored spelling is the one the author chose.
+pub fn valid_handle(h: &str) -> bool {
+    (2..=39).contains(&h.len())
+        && h.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+        && !h.starts_with('-')
+        && !h.ends_with('-')
+        && !RESERVED_HANDLES.contains(&h.to_ascii_lowercase().as_str())
+}
+
+const RESERVED_HANDLES: &[&str] = &[
+    "admin",
+    "administrator",
+    "api",
+    "registry",
+    "root",
+    "security",
+    "std",
+    "support",
+    "system",
+    "tulpa",
+    "tulpa-team",
+    "official",
+];
+
+/// Search options shared by the server, `file://` registries and the static-mirror fallback.
+#[derive(Default, Clone, Debug)]
+pub struct SearchOpts {
+    pub q: String,
+    pub kind: Option<String>,
+    pub category: Option<String>,
+    pub tag: Option<String>,
+    /// handle or 64-hex publisher key
+    pub author: Option<String>,
+    /// `downloads` (default), `recent`, `name`, `rating`, `new`
+    pub sort: Option<String>,
+}
+
+pub const SORTS: &[&str] = &["downloads", "recent", "name", "rating", "new"];
+
+/// Filters and sorts `search.json` rows. `handles` maps lowercase handle -> key.
+pub fn filter_search(all: &J, o: &SearchOpts, handles: &J) -> Result<J, String> {
+    let sort = o.sort.as_deref().unwrap_or("downloads");
+    if !SORTS.contains(&sort) {
+        return Err(format!("sort must be one of {}", SORTS.join(", ")));
+    }
+    let q = o.q.to_lowercase();
+    let author_key = o.author.as_ref().map(|a| {
+        if a.len() == 64 && a.bytes().all(|c| c.is_ascii_hexdigit()) {
+            a.to_ascii_lowercase()
+        } else {
+            handles[a.to_ascii_lowercase()]
+                .as_str()
+                .unwrap_or("-")
+                .to_string()
+        }
+    });
+    let hit = |p: &J| {
+        let text = format!(
+            "{} {} {} {} {}",
+            p["name"], p["description"], p["keywords"], p["owner_handles"], p["authors"]
+        )
+        .to_lowercase();
+        (q.is_empty() || q.split_whitespace().all(|w| text.contains(w)))
+            && o.kind
+                .as_deref()
+                .is_none_or(|k| p["kind"].as_str() == Some(k))
+            && o.category
+                .as_deref()
+                .is_none_or(|c| p["category"].as_str() == Some(c))
+            && o.tag.as_deref().is_none_or(|t| {
+                p["keywords"]
+                    .as_array()
+                    .is_some_and(|ks| ks.iter().any(|k| k.as_str() == Some(t)))
+            })
+            && author_key.as_deref().is_none_or(|k| {
+                p["owners"]
+                    .as_array()
+                    .is_some_and(|os| os.iter().any(|x| x.as_str() == Some(k)))
+            })
+    };
+    let mut v: Vec<J> = all
+        .as_array()
+        .map(|a| a.iter().filter(|p| hit(p)).cloned().collect())
+        .unwrap_or_default();
+    let name = |p: &J| p["name"].as_str().unwrap_or("").to_string();
+    let num = |p: &J, k: &str| p[k].as_f64().unwrap_or(0.0);
+    v.sort_by(|a, b| {
+        let primary = match sort {
+            "name" => std::cmp::Ordering::Equal,
+            "recent" => num(b, "updated").total_cmp(&num(a, "updated")),
+            "new" => num(b, "created").total_cmp(&num(a, "created")),
+            "rating" => num(b, "rating").total_cmp(&num(a, "rating")),
+            _ => num(b, "downloads").total_cmp(&num(a, "downloads")),
+        };
+        primary.then_with(|| name(a).cmp(&name(b)))
+    });
+    Ok(J::Array(v))
+}
+
+/// Files every published package must contain (checked by `tulpa pkg publish` and the registry).
+pub fn listing_problems(a: &Archive) -> Vec<String> {
+    let mut out = Vec::new();
+    let readme = a
+        .files
+        .get("README.md")
+        .map(|b| String::from_utf8_lossy(b).trim().len());
+    match readme {
+        None => out.push(
+            "add a README.md (it is the package's page in the registry and the IDE)".to_string(),
+        ),
+        Some(n) if n < 40 => out.push(
+            "README.md is nearly empty; describe what the package does and show an example"
+                .to_string(),
+        ),
+        _ => {}
+    }
+    match a.manifest.raw.get("license").and_then(J::as_str) {
+        None | Some("") => out.push(
+            "set \"license\" in tulpa.json (an SPDX identifier such as Apache-2.0 or MIT)"
+                .to_string(),
+        ),
+        Some(l)
+            if !l
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b".-+ ()".contains(&c)) =>
+        {
+            out.push(format!("license '{l}' isn't an SPDX expression"))
+        }
+        _ => {}
+    }
+    if a.manifest
+        .raw
+        .get("description")
+        .and_then(J::as_str)
+        .is_none_or(|d| d.trim().is_empty())
+    {
+        out.push("set \"description\" in tulpa.json (shown in search results)".to_string());
+    }
+    out
+}
+
+/// The docs page for one archive: README, changelog, contributing guide, examples and an API
+/// reference. Used by the server and, for static mirrors, by clients on a verified download.
+pub fn docs_from_archive(name: &str, version: &str, a: &Archive) -> J {
+    let text = |k: &str| {
+        a.files
+            .get(k)
+            .map(|b| String::from_utf8_lossy(b).into_owned())
+    };
+    let mut api = Vec::new();
+    for (p, b) in &a.files {
+        if p.ends_with(".rav") && !p.starts_with("examples/") && !p.starts_with("tests/") {
+            for mut item in api_reference(&String::from_utf8_lossy(b)) {
+                item["file"] = J::String(p.clone());
+                api.push(item);
+            }
+        }
+    }
+    let examples: Vec<J> = a
+        .files
+        .iter()
+        .filter(|(p, _)| p.starts_with("examples/"))
+        .map(|(p, b)| json!({"file": p, "source": String::from_utf8_lossy(b)}))
+        .collect();
+    json!({
+        "name": name, "version": version, "readme": text("README.md"), "changelog": text("CHANGELOG.md"),
+        "contributing": text("CONTRIBUTING.md"), "license_text": text("LICENSE").or_else(|| text("LICENSE.md")),
+        "api": api, "examples": examples, "entry": a.manifest.entry,
+        "files": a.files.keys().collect::<Vec<_>>(),
+    })
+}
+
 impl Registry {
     pub fn open(root: &Path) -> Result<Registry, String> {
         for d in ["index", "packages", "publishers", "reviews", "issues"] {
@@ -191,6 +365,13 @@ impl Registry {
             return Err(ApiError(
                 403,
                 "release signature doesn't verify for this publisher key".into(),
+            ));
+        }
+        let problems = listing_problems(&a);
+        if !problems.is_empty() {
+            return Err(ApiError(
+                422,
+                format!("the listing is incomplete:\n  {}", problems.join("\n  ")),
             ));
         }
         let report = scan::scan(&a);
@@ -318,6 +499,14 @@ impl Registry {
             .collect();
         names.sort();
         let downloads = read_json(&self.root.join("downloads.json"), json!({}));
+        let handle_of = |k: &J| -> J {
+            let k = k.as_str().unwrap_or("");
+            read_json(
+                &self.root.join("publishers").join(format!("{k}.json")),
+                J::Null,
+            )["handle"]
+                .clone()
+        };
         for p in names {
             if p.extension().is_some_and(|e| e == "json") {
                 let i = read_json(&p, J::Null);
@@ -333,9 +522,25 @@ impl Registry {
                     })
                     .map(|v| v.to_string());
                 let (avg, n) = self.rating(&name);
+                let latest_entry = i["versions"].as_array().and_then(|vs| {
+                    vs.iter()
+                        .find(|v| {
+                            latest
+                                .as_deref()
+                                .is_some_and(|l| v["version"].as_str() == Some(l))
+                        })
+                        .cloned()
+                });
+                let handles: Vec<J> = i["owners"]
+                    .as_array()
+                    .map(|o| o.iter().map(handle_of).filter(|h| !h.is_null()).collect())
+                    .unwrap_or_default();
                 out.push(json!({
                     "name": name, "description": i["description"], "kind": i["kind"], "category": i["category"],
-                    "keywords": i["keywords"], "latest": latest, "owners": i["owners"], "updated": i["updated"],
+                    "keywords": i["keywords"], "latest": latest, "owners": i["owners"], "owner_handles": handles,
+                    "authors": i["authors"], "license": i["license"], "created": i["created"], "updated": i["updated"],
+                    "platforms": latest_entry.as_ref().map(|e| e["platforms"].clone()).unwrap_or(J::Null),
+                    "capabilities": latest_entry.as_ref().map(|e| e["capabilities"].clone()).unwrap_or(J::Null),
                     "rating": avg, "reviews": n, "downloads": downloads.get(&name).cloned().unwrap_or(json!(0)),
                 }));
             }
@@ -474,6 +679,28 @@ impl Registry {
             "profile" => {
                 let p = self.root.join("publishers").join(format!("{pk}.json"));
                 let mut pj = read_json(&p, json!({"key": pk, "verified": false, "packages": []}));
+                if let Some(h) = j.get("handle").and_then(J::as_str) {
+                    if !valid_handle(h) {
+                        return Err(bad(format!("'{h}' isn't a valid handle (2–39 letters, digits or '-'; not a reserved name)")));
+                    }
+                    let hp = self.root.join("handles.json");
+                    let mut handles = read_json(&hp, json!({}));
+                    let lower = h.to_ascii_lowercase();
+                    match handles[&lower].as_str() {
+                        Some(owner) if owner != pk => {
+                            return Err(ApiError(409, format!("the handle '{h}' is already taken")))
+                        }
+                        _ => {}
+                    }
+                    if let Some(old) = pj["handle"].as_str() {
+                        if let Some(m) = handles.as_object_mut() {
+                            m.remove(&old.to_ascii_lowercase());
+                        }
+                    }
+                    handles[&lower] = J::String(pk.clone());
+                    write_json(&hp, &handles).map_err(|e| ApiError(500, e))?;
+                    pj["handle"] = J::String(h.into());
+                }
                 for k in ["display_name", "url", "email", "bio"] {
                     if let Some(v) = j.get(k).and_then(J::as_str) {
                         if v.len() > 500 {
@@ -483,6 +710,8 @@ impl Registry {
                     }
                 }
                 write_json(&p, &pj).map_err(|e| ApiError(500, e))?;
+                drop(_g);
+                self.rebuild_search().map_err(|e| ApiError(500, e))?;
                 Ok(pj)
             }
             "verify-publisher" | "advisory" => {
@@ -519,38 +748,47 @@ impl Registry {
 
     // ------------------------------------------------------------ reads
 
-    pub fn search(
-        &self,
-        q: &str,
-        kind: Option<&str>,
-        category: Option<&str>,
-        tag: Option<&str>,
-    ) -> J {
+    pub fn handles(&self) -> J {
+        read_json(&self.root.join("handles.json"), json!({}))
+    }
+
+    pub fn search(&self, o: &SearchOpts) -> Result<J, String> {
         let all = read_json(&self.root.join("search.json"), json!([]));
-        let q = q.to_lowercase();
-        let hit = |p: &J| {
-            let text =
-                format!("{} {} {}", p["name"], p["description"], p["keywords"]).to_lowercase();
-            (q.is_empty() || q.split_whitespace().all(|w| text.contains(w)))
-                && kind.is_none_or(|k| p["kind"].as_str() == Some(k))
-                && category.is_none_or(|c| p["category"].as_str() == Some(c))
-                && tag.is_none_or(|t| {
-                    p["keywords"]
-                        .as_array()
-                        .is_some_and(|ks| ks.iter().any(|k| k.as_str() == Some(t)))
-                })
+        filter_search(&all, o, &self.handles())
+    }
+
+    /// An author page: the publisher's profile plus a summary of every package they own.
+    /// `id` is a handle (any case) or a 64-hex key.
+    pub fn publisher_page(&self, id: &str) -> Option<J> {
+        let key = if id.len() == 64 && id.bytes().all(|c| c.is_ascii_hexdigit()) {
+            id.to_ascii_lowercase()
+        } else {
+            self.handles()[id.to_ascii_lowercase()]
+                .as_str()?
+                .to_string()
         };
-        let mut v: Vec<J> = all
+        let p = self.root.join("publishers").join(format!("{key}.json"));
+        if !p.is_file() {
+            return None;
+        }
+        let mut prof = read_json(&p, json!({"key": key}));
+        let all = read_json(&self.root.join("search.json"), json!([]));
+        let pkgs = filter_search(
+            &all,
+            &SearchOpts {
+                author: Some(key.clone()),
+                ..Default::default()
+            },
+            &J::Null,
+        )
+        .unwrap_or(json!([]));
+        let total: u64 = pkgs
             .as_array()
-            .map(|a| a.iter().filter(|p| hit(p)).cloned().collect())
-            .unwrap_or_default();
-        v.sort_by(|a, b| {
-            b["downloads"]
-                .as_u64()
-                .cmp(&a["downloads"].as_u64())
-                .then(a["name"].as_str().cmp(&b["name"].as_str()))
-        });
-        J::Array(v)
+            .map(|a| a.iter().filter_map(|p| p["downloads"].as_u64()).sum())
+            .unwrap_or(0);
+        prof["package_summaries"] = pkgs;
+        prof["total_downloads"] = json!(total);
+        Some(prof)
     }
 
     /// Everything a package page shows: metadata, versions, owners' profiles, rating, reviews,
@@ -574,6 +812,10 @@ impl Registry {
             })
             .collect();
         idx["owner_profiles"] = J::Array(owners);
+        idx["downloads"] = read_json(&self.root.join("downloads.json"), json!({}))
+            .get(name)
+            .cloned()
+            .unwrap_or(json!(0));
         idx["rating"] = avg;
         idx["review_count"] = json!(n);
         idx["reviews"] = read_json(
@@ -605,30 +847,7 @@ impl Registry {
             .find(|v| v["version"].as_str() == Some(version))?;
         let bytes = std::fs::read(self.root.join(v["path"].as_str()?)).ok()?;
         let a = Archive::from_bytes(&bytes).ok()?;
-        let text = |k: &str| {
-            a.files
-                .get(k)
-                .map(|b| String::from_utf8_lossy(b).into_owned())
-        };
-        let mut api = Vec::new();
-        for (p, b) in &a.files {
-            if p.ends_with(".rav") && !p.starts_with("examples/") && !p.starts_with("tests/") {
-                for mut item in api_reference(&String::from_utf8_lossy(b)) {
-                    item["file"] = J::String(p.clone());
-                    api.push(item);
-                }
-            }
-        }
-        let examples: Vec<J> = a
-            .files
-            .iter()
-            .filter(|(p, _)| p.starts_with("examples/"))
-            .map(|(p, b)| json!({"file": p, "source": String::from_utf8_lossy(b)}))
-            .collect();
-        Some(json!({
-            "name": name, "version": version, "readme": text("README.md"), "changelog": text("CHANGELOG.md"),
-            "contributing": text("CONTRIBUTING.md"), "api": api, "examples": examples, "entry": a.manifest.entry,
-        }))
+        Some(docs_from_archive(name, version, &a))
     }
 
     pub fn count_download(&self, name: &str) {
@@ -655,15 +874,24 @@ impl Registry {
             req.method.as_str(),
             path.split('/').collect::<Vec<_>>().as_slice(),
         ) {
-            ("GET", ["api", "search"]) => jr(
-                200,
-                self.search(
-                    req.q("q").unwrap_or(""),
-                    req.q("kind"),
-                    req.q("category"),
-                    req.q("tag"),
-                ),
-            ),
+            ("GET", ["api", "search"]) => {
+                let o = SearchOpts {
+                    q: req.q("q").unwrap_or("").to_string(),
+                    kind: req.q("kind").map(str::to_string),
+                    category: req.q("category").map(str::to_string),
+                    tag: req.q("tag").map(str::to_string),
+                    author: req.q("author").map(str::to_string),
+                    sort: req.q("sort").map(str::to_string),
+                };
+                match self.search(&o) {
+                    Ok(r) => jr(200, r),
+                    Err(e) => err(bad(e)),
+                }
+            }
+            ("GET", ["api", "publisher", id]) => match self.publisher_page(id) {
+                Some(p) => jr(200, p),
+                None => err(ApiError(404, format!("no publisher '{id}'"))),
+            },
             ("GET", ["api", "package", name]) => match self.package_page(name) {
                 Some(p) => jr(200, p),
                 None => err(ApiError(404, format!("no package '{name}'"))),
@@ -708,6 +936,7 @@ impl Registry {
                             | "issues"
                             | "search.json"
                             | "advisories.json"
+                            | "handles.json"
                             | "downloads.json"
                     );
                 if !ok {
@@ -736,30 +965,114 @@ impl Registry {
 // ---------------------------------------------------------------- client side
 
 /// Reads from a registry URL: `file:///dir` or `http(s)://host/base`.
+///
+/// Metadata read from an HTTP registry (index entries, search, publishers, advisories, API pages)
+/// is kept in `<cache>/registry/<host>/`, so discovery keeps working offline: when the registry
+/// can't be reached, or `TULPA_OFFLINE=1`, reads come from that copy and [`Remote::stale`] is set.
 pub struct Remote {
     pub url: String,
+    pub offline: bool,
+    stale: std::cell::Cell<bool>,
+}
+
+/// Paths whose responses are cached for offline use (archives have their own content cache).
+fn cacheable(rel: &str) -> bool {
+    !rel.starts_with("packages/")
 }
 
 impl Remote {
     pub fn new(url: &str) -> Remote {
         Remote {
             url: url.trim_end_matches('/').to_string(),
+            offline: std::env::var("TULPA_OFFLINE").is_ok_and(|v| !v.is_empty() && v != "0"),
+            stale: std::cell::Cell::new(false),
         }
+    }
+
+    /// True once any read in this session was served from the offline metadata cache.
+    pub fn stale(&self) -> bool {
+        self.stale.get()
     }
 
     fn local(&self) -> Option<PathBuf> {
         self.url.strip_prefix("file://").map(PathBuf::from)
     }
 
+    fn meta_cache(&self, rel: &str) -> PathBuf {
+        let host: String = self
+            .url
+            .split("://")
+            .nth(1)
+            .unwrap_or(&self.url)
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '.' || c == '-' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        let file: String = rel
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        super::cache_dir().join("registry").join(host).join(file)
+    }
+
     pub fn get(&self, rel: &str) -> Result<Option<Vec<u8>>, String> {
         if let Some(d) = self.local() {
             return Ok(std::fs::read(d.join(rel)).ok());
         }
-        let r = super::http::request("GET", &format!("{}/{rel}", self.url), &[], &[])?;
+        let cached = || -> Option<Vec<u8>> {
+            let b = std::fs::read(self.meta_cache(rel)).ok()?;
+            self.stale.set(true);
+            Some(b)
+        };
+        if self.offline {
+            return Ok(cached());
+        }
+        let r = match super::http::request("GET", &format!("{}/{rel}", self.url), &[], &[]) {
+            Ok(r) => r,
+            Err(e) => {
+                return match cached() {
+                    Some(b) => Ok(Some(b)),
+                    None => Err(format!("registry {} is unreachable ({e})", self.url)),
+                }
+            }
+        };
         match r.status {
-            200 => Ok(Some(r.body)),
+            200 => {
+                if cacheable(rel) {
+                    let p = self.meta_cache(rel);
+                    if let Some(d) = p.parent() {
+                        let _ = std::fs::create_dir_all(d);
+                    }
+                    let _ = std::fs::write(p, &r.body);
+                }
+                Ok(Some(r.body))
+            }
             404 => Ok(None),
+            s if s >= 500 => match cached() {
+                Some(b) => Ok(Some(b)),
+                None => Err(format!("registry {} answered HTTP {s} for {rel}", self.url)),
+            },
             s => Err(format!("registry {} answered HTTP {s} for {rel}", self.url)),
+        }
+    }
+
+    fn get_json(&self, rel: &str) -> Result<Option<J>, String> {
+        match self.get(rel)? {
+            Some(b) => serde_json::from_slice(&b)
+                .map(Some)
+                .map_err(|e| format!("{}/{rel}: {e}", self.url)),
+            None => Ok(None),
         }
     }
 
@@ -798,15 +1111,25 @@ impl Remote {
             };
             return r.map_err(|e| e.1);
         }
+        if self.offline {
+            return Err("offline: writes need the registry (unset TULPA_OFFLINE)".into());
+        }
         let r = super::http::request(
             "POST",
             &format!("{}/api/{method}", self.url),
             &serde_json::to_vec(&body).unwrap(),
             &[("Content-Type", "application/json".into())],
-        )?;
+        )
+        .map_err(|e| format!("registry {} is unreachable ({e})", self.url))?;
         let j: J = serde_json::from_slice(&r.body).unwrap_or(J::Null);
         if (200..300).contains(&r.status) {
             Ok(j)
+        } else if r.status == 404 || r.status == 405 {
+            Err(format!(
+                "{} doesn't accept writes (HTTP {}): it is a read-only static mirror. Publish to a \
+                 registry service (`tulpa registry serve`) with --registry or TULPA_REGISTRY",
+                self.url, r.status
+            ))
         } else {
             Err(j["error"]
                 .as_str()
@@ -815,37 +1138,101 @@ impl Remote {
         }
     }
 
-    pub fn search(&self, q: &str, kind: Option<&str>) -> Result<J, String> {
+    fn handles(&self) -> J {
+        self.get_json("handles.json")
+            .ok()
+            .flatten()
+            .unwrap_or(json!({}))
+    }
+
+    pub fn search(&self, o: &SearchOpts) -> Result<J, String> {
         if let Some(d) = self.local() {
-            return Ok(Registry::open(&d)?.search(q, kind, None, None));
+            return Registry::open(&d)?.search(o);
         }
-        let mut url = format!("api/search?q={}", q.replace(' ', "+"));
-        if let Some(k) = kind {
-            url.push_str(&format!("&kind={k}"));
-        }
-        match self.get(&url) {
-            Ok(Some(b)) => serde_json::from_slice(&b).map_err(|e| e.to_string()),
-            // static registries have no /api: filter search.json locally
-            _ => {
-                let all: J = self
-                    .get("search.json")?
-                    .map(|b| serde_json::from_slice(&b).unwrap_or(json!([])))
-                    .unwrap_or(json!([]));
-                let q = q.to_lowercase();
-                Ok(J::Array(
-                    all.as_array()
-                        .cloned()
-                        .unwrap_or_default()
-                        .into_iter()
-                        .filter(|p| {
-                            format!("{} {} {}", p["name"], p["description"], p["keywords"])
-                                .to_lowercase()
-                                .contains(&q)
-                                && kind.is_none_or(|k| p["kind"].as_str() == Some(k))
-                        })
-                        .collect(),
-                ))
+        let enc = |s: &str| -> String {
+            s.bytes()
+                .map(|c| match c {
+                    b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' => {
+                        (c as char).to_string()
+                    }
+                    b' ' => "+".into(),
+                    _ => format!("%{c:02X}"),
+                })
+                .collect()
+        };
+        let mut url = format!("api/search?q={}", enc(&o.q));
+        for (k, v) in [
+            ("kind", &o.kind),
+            ("category", &o.category),
+            ("tag", &o.tag),
+            ("author", &o.author),
+            ("sort", &o.sort),
+        ] {
+            if let Some(v) = v {
+                url.push_str(&format!("&{k}={}", enc(v)));
             }
         }
+        if let Ok(Some(b)) = self.get(&url) {
+            if let Ok(j) = serde_json::from_slice::<J>(&b) {
+                if j.is_array() {
+                    return Ok(j);
+                }
+            }
+        }
+        // static registries have no /api: filter search.json locally
+        let all = self.get_json("search.json")?.unwrap_or(json!([]));
+        filter_search(&all, o, &self.handles())
+    }
+
+    /// An author page (see [`Registry::publisher_page`]); static mirrors are assembled client-side.
+    pub fn publisher(&self, id: &str) -> Result<Option<J>, String> {
+        if let Some(d) = self.local() {
+            return Ok(Registry::open(&d)?.publisher_page(id));
+        }
+        if let Ok(Some(j)) = self.get_json(&format!("api/publisher/{id}")) {
+            return Ok(Some(j));
+        }
+        let key = if id.len() == 64 && id.bytes().all(|c| c.is_ascii_hexdigit()) {
+            id.to_ascii_lowercase()
+        } else {
+            match self.handles()[id.to_ascii_lowercase()].as_str() {
+                Some(k) => k.to_string(),
+                None => return Ok(None),
+            }
+        };
+        let Some(mut prof) = self.get_json(&format!("publishers/{key}.json"))? else {
+            return Ok(None);
+        };
+        let all = self.get_json("search.json")?.unwrap_or(json!([]));
+        let pkgs = filter_search(
+            &all,
+            &SearchOpts {
+                author: Some(key),
+                ..Default::default()
+            },
+            &J::Null,
+        )?;
+        prof["total_downloads"] = json!(pkgs
+            .as_array()
+            .map(|a| a
+                .iter()
+                .filter_map(|p| p["downloads"].as_u64())
+                .sum::<u64>())
+            .unwrap_or(0));
+        prof["package_summaries"] = pkgs;
+        Ok(Some(prof))
+    }
+
+    /// The package page (`/api/package`), falling back to the bare index on static mirrors.
+    pub fn package(&self, name: &str) -> Result<Option<J>, String> {
+        if let Some(d) = self.local() {
+            return Ok(Registry::open(&d)?.package_page(name));
+        }
+        if let Ok(Some(j)) = self.get_json(&format!("api/package/{name}")) {
+            if j.get("versions").is_some() {
+                return Ok(Some(j));
+            }
+        }
+        self.index(name)
     }
 }

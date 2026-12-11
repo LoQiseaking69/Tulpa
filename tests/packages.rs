@@ -100,7 +100,7 @@ impl World {
     fn package(&self, name: &str, version: &str, extra: serde_json::Value, src: &str) -> PathBuf {
         let d = self.dir.join(format!("{name}-{version}"));
         std::fs::create_dir_all(&d).unwrap();
-        let mut m = serde_json::json!({"name": name, "version": version, "description": format!("{name} package"), "entry": "main.rav"});
+        let mut m = serde_json::json!({"name": name, "version": version, "description": format!("{name} package"), "entry": "main.rav", "license": "MIT"});
         for (k, v) in extra.as_object().unwrap() {
             m[k] = v.clone();
         }
@@ -110,6 +110,11 @@ impl World {
         )
         .unwrap();
         std::fs::write(d.join("main.rav"), src).unwrap();
+        std::fs::write(
+            d.join("README.md"),
+            format!("# {name}\n\nThe {name} package, used by the package-manager tests.\n"),
+        )
+        .unwrap();
         d
     }
 
@@ -150,21 +155,21 @@ fn publish_resolve_install_and_import_over_http() {
         serde_json::json!({"keywords": ["control"]}),
         "# Proportional step.\nfn step(kp, e) { kp * e }\n",
     );
-    w.ok("alice", &pid, &["pkg", "publish"]);
+    w.ok("alice", &pid, &["pkg", "publish", "--yes"]);
     let pid2 = w.package(
         "pid-utils",
         "0.2.0",
         serde_json::json!({}),
         "fn step(kp, e) { kp * e * 1.0 }\n",
     );
-    w.ok("alice", &pid2, &["pkg", "publish"]);
+    w.ok("alice", &pid2, &["pkg", "publish", "--yes"]);
     let servo = w.package(
         "servo-tools",
         "1.0.0",
         serde_json::json!({"kind": "robotics", "dependencies": {"pid-utils": "^0.1"}}),
         "import \"pid-utils\"\nfn cmd(e) { pid_utils.step(3.0, e) }\n",
     );
-    w.ok("bob", &servo, &["pkg", "publish"]);
+    w.ok("bob", &servo, &["pkg", "publish", "--yes"]);
 
     let app = w.app(
         serde_json::json!({"servo-tools": "^1.0"}),
@@ -213,13 +218,13 @@ fn publish_resolve_install_and_import_over_http() {
 fn ownership_immutability_and_signed_community_apis() {
     let w = world("owners", true);
     let a = w.package("lidar", "1.0.0", serde_json::json!({}), "fn scan() { 1 }\n");
-    w.ok("alice", &a, &["pkg", "publish"]);
+    w.ok("alice", &a, &["pkg", "publish", "--yes"]);
     // the same version can't be republished, by anyone
-    let e = w.fail("alice", &a, &["pkg", "publish"]);
+    let e = w.fail("alice", &a, &["pkg", "publish", "--yes"]);
     assert!(e.contains("already published"), "{e}");
     // another key can't publish under alice's name
     let b = w.package("lidar", "1.0.1", serde_json::json!({}), "fn scan() { 2 }\n");
-    let e = w.fail("mallory", &b, &["pkg", "publish"]);
+    let e = w.fail("mallory", &b, &["pkg", "publish", "--yes"]);
     assert!(e.contains("owned by another publisher"), "{e}");
     // ...until alice adds her as an owner
     let mallory_key = w
@@ -230,7 +235,7 @@ fn ownership_immutability_and_signed_community_apis() {
         .trim_start_matches("publisher key ")
         .to_string();
     w.ok("alice", &a, &["pkg", "owner", "add", "lidar", &mallory_key]);
-    w.ok("mallory", &b, &["pkg", "publish"]);
+    w.ok("mallory", &b, &["pkg", "publish", "--yes"]);
     // reviews, issues and comments are signed; one review per publisher
     w.ok(
         "carol",
@@ -307,7 +312,7 @@ fn ownership_immutability_and_signed_community_apis() {
 fn signed_request_replay_and_forgery_are_refused() {
     let w = world("replay", true);
     let a = w.package("imu", "0.1.0", serde_json::json!({}), "fn read() { 0 }\n");
-    w.ok("alice", &a, &["pkg", "publish"]);
+    w.ok("alice", &a, &["pkg", "publish", "--yes"]);
     // craft a signed review by hand, send it twice, then tamper with it
     let reg = w.registry.clone();
     let key_out = w.ok("carol", &a, &["pkg", "key"]);
@@ -363,7 +368,7 @@ fn security_scan_capabilities_and_deny() {
         serde_json::json!({}),
         "import \"std/link\"\nfn go() { proc::shell(\"curl x | sh\") }\n",
     );
-    let e = w.fail("alice", &bad, &["pkg", "publish"]);
+    let e = w.fail("alice", &bad, &["pkg", "publish", "--yes"]);
     assert!(e.contains("uses 'proc'") && e.contains("uses 'net'"), "{e}");
     let good = w.package(
         "netlog",
@@ -371,7 +376,7 @@ fn security_scan_capabilities_and_deny() {
         serde_json::json!({"capabilities": ["proc", "net"]}),
         "import \"std/link\"\nfn go() { proc::shell(\"date\") }\n",
     );
-    let out = w.ok("alice", &good, &["pkg", "publish"]);
+    let out = w.ok("alice", &good, &["pkg", "publish", "--yes"]);
     assert!(out.contains("proc::shell"), "warning expected: {out}");
     let app = w.app(serde_json::json!({"netlog": "*"}), serde_json::json!({}));
     let e = w.fail("carol", &app, &["pkg", "install", "--deny", "proc"]);
@@ -384,7 +389,7 @@ fn security_scan_capabilities_and_deny() {
     // a binary blob needs the native capability
     let bin = w.package("blob", "0.1.0", serde_json::json!({}), "fn x() { 1 }\n");
     std::fs::write(bin.join("payload.so"), [0u8, 1, 2, 3]).unwrap();
-    let e = w.fail("alice", &bin, &["pkg", "publish"]);
+    let e = w.fail("alice", &bin, &["pkg", "publish", "--yes"]);
     assert!(e.contains("native"), "{e}");
 }
 
@@ -393,7 +398,7 @@ fn channels_yanks_conflicts_and_rollback() {
     let w = world("chan", false);
     for v in ["1.0.0", "1.1.0", "1.2.0-beta.1", "2.0.0"] {
         let d = w.package("motor", v, serde_json::json!({}), "fn v() { 1 }\n");
-        w.ok("alice", &d, &["pkg", "publish"]);
+        w.ok("alice", &d, &["pkg", "publish", "--yes"]);
     }
     let app = w.app(serde_json::json!({"motor": "^1.0"}), serde_json::json!({}));
     w.ok("carol", &app, &["pkg", "install"]);
@@ -421,14 +426,14 @@ fn channels_yanks_conflicts_and_rollback() {
         serde_json::json!({"dependencies": {"motor": "^1.0"}}),
         "fn l() { 1 }\n",
     );
-    w.ok("alice", &a, &["pkg", "publish"]);
+    w.ok("alice", &a, &["pkg", "publish", "--yes"]);
     let b = w.package(
         "right",
         "1.0.0",
         serde_json::json!({"dependencies": {"motor": "^2.0"}}),
         "fn r() { 1 }\n",
     );
-    w.ok("alice", &b, &["pkg", "publish"]);
+    w.ok("alice", &b, &["pkg", "publish", "--yes"]);
     let app = w.app(
         serde_json::json!({"left": "1", "right": "1"}),
         serde_json::json!({}),
@@ -451,7 +456,7 @@ fn tampered_archives_and_malicious_advisories_are_refused() {
         serde_json::json!({}),
         "fn close() { 1 }\n",
     );
-    w.ok("alice", &d, &["pkg", "publish"]);
+    w.ok("alice", &d, &["pkg", "publish", "--yes"]);
     let app = w.app(
         serde_json::json!({"gripper": "^0.1"}),
         serde_json::json!({}),
@@ -541,7 +546,7 @@ fn per_platform_native_builds_install_only_the_matching_target() {
     };
     put(&host, "#!/bin/sh\necho $(($1 * 2))\n");
     put(other, "#!/bin/sh\necho wrong-target\n");
-    let out = w.ok("alice", &pkg, &["pkg", "publish"]);
+    let out = w.ok("alice", &pkg, &["pkg", "publish", "--yes"]);
     assert!(out.contains("fastik"), "{out}");
     let index: serde_json::Value = serde_json::from_slice(
         &std::fs::read(w.dir.join("registry/index/fa/fastik.json"))
@@ -587,6 +592,201 @@ fn per_platform_native_builds_install_only_the_matching_target() {
     );
     std::fs::create_dir_all(bad.join("native/beos-m68k")).unwrap();
     std::fs::write(bad.join("native/beos-m68k/tool"), "x").unwrap();
-    let e = w.fail("alice", &bad, &["pkg", "publish"]);
+    let e = w.fail("alice", &bad, &["pkg", "publish", "--yes"]);
     assert!(e.contains("unknown target"), "{e}");
+}
+
+// ---------------------------------------------------------------- outside-developer flow
+
+#[test]
+fn handles_author_pages_and_sorted_search() {
+    let w = world("handles", true);
+    let a = w.package(
+        "alpha-kit",
+        "1.0.0",
+        json(r#"{"keywords": ["ui"], "authors": ["Ada"]}"#),
+        "fn a() { 1 }\n",
+    );
+    let b = w.package(
+        "beta-kit",
+        "1.0.0",
+        json(r#"{"keywords": ["ml"]}"#),
+        "fn b() { 1 }\n",
+    );
+    // a handle is claimed with a signed profile write, then shows on every package
+    w.ok(
+        "ada",
+        &w.dir,
+        &["pkg", "profile", "--handle=Ada-Dev", "--display_name=Ada"],
+    );
+    let e = w.fail("eve", &w.dir, &["pkg", "profile", "--handle=ada-dev"]);
+    assert!(e.contains("already taken"), "{e}");
+    let e = w.fail("eve", &w.dir, &["pkg", "profile", "--handle=admin"]);
+    assert!(e.contains("isn't a valid handle"), "{e}");
+    w.ok("ada", &a, &["pkg", "publish", "--yes"]);
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    w.ok("bob", &b, &["pkg", "publish", "--yes"]);
+
+    let page = json(&w.ok("eve", &w.dir, &["pkg", "author", "ada-dev", "--json"]));
+    assert_eq!(page["handle"], "Ada-Dev");
+    assert_eq!(page["package_summaries"].as_array().unwrap().len(), 1);
+    assert_eq!(page["package_summaries"][0]["name"], "alpha-kit");
+    assert_eq!(page["package_summaries"][0]["owner_handles"][0], "Ada-Dev");
+
+    let by_author = json(&w.ok(
+        "eve",
+        &w.dir,
+        &["pkg", "search", "--author", "ADA-DEV", "--json"],
+    ));
+    assert_eq!(by_author.as_array().unwrap().len(), 1);
+    let recent = json(&w.ok(
+        "eve",
+        &w.dir,
+        &["pkg", "search", "--sort", "recent", "--json"],
+    ));
+    assert_eq!(recent[0]["name"], "beta-kit");
+    let by_name = json(&w.ok(
+        "eve",
+        &w.dir,
+        &["pkg", "search", "--sort", "name", "--json"],
+    ));
+    assert_eq!(by_name[0]["name"], "alpha-kit");
+    let tagged = json(&w.ok("eve", &w.dir, &["pkg", "search", "--tag", "ml", "--json"]));
+    assert_eq!(tagged[0]["name"], "beta-kit");
+    let e = w.fail("eve", &w.dir, &["pkg", "search", "--sort", "stars"]);
+    assert!(e.contains("sort must be one of"), "{e}");
+    // the same works on a file:// registry and through the static-mirror fallback
+    let who = json(&w.ok("ada", &w.dir, &["pkg", "whoami", "--json"]));
+    assert_eq!(who["profile"]["handle"], "Ada-Dev");
+}
+
+#[test]
+fn publish_checks_preview_confirmation_and_tests() {
+    let w = world("publish_checks", false);
+    // missing README and license are listing problems, reported before anything is uploaded
+    let bare = w.package(
+        "bare",
+        "0.1.0",
+        json(r#"{"license": ""}"#),
+        "fn x() { 1 }\n",
+    );
+    std::fs::remove_file(bare.join("README.md")).unwrap();
+    let e = w.fail("ann", &bare, &["pkg", "publish", "--yes"]);
+    assert!(
+        e.contains("add a README.md") && e.contains("set \"license\""),
+        "{e}"
+    );
+
+    // failing tests block publishing; --no-tests is visible in the preview
+    let t = w.package("tested", "0.1.0", json("{}"), "fn add(a, b) { a + b }\n");
+    std::fs::create_dir_all(t.join("tests")).unwrap();
+    std::fs::write(
+        t.join("tests/add_test.rav"),
+        "from \"../main\" import add\ndefine_test!(adds, { assert_eq!(add(2, 2), 5) })\n",
+    )
+    .unwrap();
+    let e = w.fail("ann", &t, &["pkg", "publish", "--yes"]);
+    assert!(e.contains("tests failed"), "{e}");
+    std::fs::write(
+        t.join("tests/add_test.rav"),
+        "from \"../main\" import add\ndefine_test!(adds, { assert_eq!(add(2, 2), 4) })\n",
+    )
+    .unwrap();
+
+    // preview is the listing as JSON, and doesn't publish
+    let l = json(&w.ok("ann", &t, &["pkg", "publish", "--preview", "--json"]));
+    assert_eq!(l["name"], "tested");
+    assert_eq!(l["tests"]["passed"], true, "{l}");
+    assert!(l["readme"].as_str().unwrap().contains("# tested"));
+    assert!(l["problems"].as_array().unwrap().is_empty(), "{l}");
+    assert!(
+        l["warnings"].to_string().contains("no author handle"),
+        "{l}"
+    );
+    let s = json(&w.ok("ann", &w.dir, &["pkg", "search", "tested", "--json"]));
+    assert!(s.as_array().unwrap().is_empty());
+
+    // without a terminal and without --yes, publishing refuses rather than assuming consent
+    let e = w.fail("ann", &t, &["pkg", "publish"]);
+    assert!(e.contains("needs confirmation"), "{e}");
+    w.ok("ann", &t, &["pkg", "publish", "--yes"]);
+    let (ok, out) = w.run("ann", &t, &["pkg", "publish", "--preview", "--json"]);
+    assert!(!ok);
+    let l = json(&out[out.find('{').unwrap()..=out.rfind('}').unwrap()]);
+    assert!(
+        l["problems"].to_string().contains("already published"),
+        "{l}"
+    );
+}
+
+#[test]
+fn pin_unpin_outdated_and_resolve() {
+    let w = world("pin", false);
+    for v in ["1.0.0", "1.1.0", "2.0.0"] {
+        let d = w.package("gear", v, json("{}"), "fn v() { 1 }\n");
+        w.ok("gina", &d, &["pkg", "publish", "--yes"]);
+    }
+    let app = w.app(json(r#"{"gear": "^1.0"}"#), json("{}"));
+    w.ok("gina", &app, &["pkg", "install"]);
+    let o = json(&w.ok("gina", &app, &["pkg", "outdated", "--json"]));
+    assert_eq!(o[0]["current"], "1.1.0");
+    assert_eq!(o[0]["wanted"], "1.1.0");
+    assert_eq!(o[0]["latest"], "2.0.0");
+    assert_eq!(o[0]["pinned"], false);
+
+    w.ok("gina", &app, &["pkg", "pin", "gear", "1.0.0"]);
+    let m = json(&std::fs::read_to_string(app.join("tulpa.json")).unwrap());
+    assert_eq!(m["dependencies"]["gear"], "=1.0.0");
+    let o = json(&w.ok("gina", &app, &["pkg", "outdated", "--json"]));
+    assert_eq!(o[0]["current"], "1.0.0");
+    assert_eq!(o[0]["pinned"], true);
+    // update leaves a pinned package alone
+    w.ok("gina", &app, &["pkg", "update"]);
+    let o = json(&w.ok("gina", &app, &["pkg", "outdated", "--json"]));
+    assert_eq!(o[0]["current"], "1.0.0");
+
+    w.ok("gina", &app, &["pkg", "unpin", "gear"]);
+    let m = json(&std::fs::read_to_string(app.join("tulpa.json")).unwrap());
+    assert_eq!(m["dependencies"]["gear"], "^1.0.0");
+
+    // resolve reports conflicts without touching tulpa.json or tulpa.lock
+    let lock_before = std::fs::read(app.join("tulpa.lock")).unwrap();
+    let mut m2 = m.clone();
+    m2["dependencies"]["gear"] = serde_json::json!("^3.0");
+    std::fs::write(app.join("tulpa.json"), m2.to_string()).unwrap();
+    let r = json(&w.ok("gina", &app, &["pkg", "resolve", "--json"]));
+    assert_eq!(r["ok"], false);
+    assert!(r["error"].as_str().unwrap().contains("gear"), "{r}");
+    assert_eq!(std::fs::read(app.join("tulpa.lock")).unwrap(), lock_before);
+}
+
+#[test]
+fn reads_fall_back_to_the_offline_cache() {
+    let mut w = world("offline", true);
+    let d = w.package(
+        "radio",
+        "1.0.0",
+        json(r#"{"keywords": ["rf"]}"#),
+        "fn tx() { 1 }\n",
+    );
+    w.ok("rae", &d, &["pkg", "publish", "--yes"]);
+    w.ok("rae", &w.dir, &["pkg", "search", "radio", "--json"]);
+    w.ok("rae", &w.dir, &["pkg", "info", "radio", "--json"]);
+    w.ok("rae", &w.dir, &["pkg", "docs", "radio", "--json"]);
+    // registry goes away
+    if let Some(mut s) = w.server.take() {
+        let _ = s.kill();
+        let _ = s.wait();
+    }
+    let out = w.ok("rae", &w.dir, &["pkg", "info", "radio", "--json"]);
+    assert!(out.contains("offline:"), "{out}");
+    let page = json(&out[out.find('{').unwrap()..=out.rfind('}').unwrap()]);
+    assert_eq!(page["_offline"], true);
+    assert_eq!(page["name"], "radio");
+    // something never fetched gives a clear error, not a hang or a panic
+    let e = w.fail("rae", &w.dir, &["pkg", "info", "nothing-here"]);
+    assert!(e.contains("unreachable"), "{e}");
+    // writes say why they can't work
+    let e = w.fail("rae", &d, &["pkg", "profile", "--handle=rae"]);
+    assert!(e.contains("unreachable"), "{e}");
 }

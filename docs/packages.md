@@ -61,18 +61,62 @@ and `-nightly` are dev; any other pre-release, such as `-beta` or `-rc`, is beta
 | `list`, `tree` | What's installed |
 | `verify` | Check installed files against the hashes recorded at install time |
 | `audit` | Advisories, capabilities and scan findings for every installed package |
-| `search <q> [--kind K]`, `info <name>`, `docs <name> [version]` | Discovery. `--json` gives machine-readable output for IDEs. |
+| `pin <name> [version]`, `unpin <name>` | Hold a dependency at one exact version (`=1.2.3`); `update` leaves it alone. `unpin` goes back to `^1.2.3`. |
+| `outdated` | For every locked package: installed, `wanted` (newest the manifest allows) and `latest` (newest on your channel) |
+| `resolve` | Resolve without writing anything. `--json` gives `{ok, packages}` or `{ok: false, error}` with the conflicting requirements. |
+| `search <q> [--kind K] [--category C] [--tag T] [--author HANDLE] [--sort downloads\|recent\|new\|name\|rating]` | Discovery. `--json` gives machine-readable output for IDEs. |
+| `info <name>`, `docs <name> [version]` | Package page; README, changelog, API reference and examples (on a static mirror, read from the verified archive) |
+| `author <handle\|key>`, `whoami` | A developer's page (profile and packages); your own key and handle |
 | `scan [dir]` | Run the registry's security scan locally |
-| `publish [--dry-run]` | Sign and upload the current package |
+| `publish [--preview] [--dry-run] [--yes] [--no-tests]` | Check, test, preview, confirm, sign and upload (see [Publishing](#publishing)) |
 | `yank <name> <v> [--undo]`, `owner add\|remove <name> <key>` | Maintenance |
 | `review <name> <1-5> [text]`, `issue <name> <title> <body> [--kind ...]`, `comment <name> <id> <text>`, `profile --display_name=…` | Community |
+| `profile --handle=… --display_name=… --url=… --bio=…` | Your public author profile. The handle is unique (case-insensitive) and is how people find you. |
 | `key` | Your publisher key. It is created on first use (`~/.tulpa/publisher.key`, mode 0600, or `$TULPA_PUBLISHER_KEY`). |
 | `cache dir\|clean` | The content-addressed archive cache (`~/.tulpa/cache`, or `$TULPA_CACHE`) |
+
+`--offline` on any read command (or `TULPA_OFFLINE=1`) answers from the local copy of registry
+metadata. The same copy is used automatically, with a note on stderr (and `"_offline": true` in
+`info --json`), when the registry can't be reached.
 
 **Registry selection.** The registry used is the first of these that is set: `--registry`, the
 manifest's `registry`, `$TULPA_REGISTRY`, then the public registry at
 `https://tulpa-website.vercel.app/registry`. A registry URL is `https://…`, `http://…`
 (local development) or `file:///path`.
+
+## Publishing
+
+Any developer publishes the same way; there are no special accounts.
+
+```sh
+tulpa pkg key                                   # creates your Ed25519 publisher key on first use
+tulpa pkg profile --handle=YourName --display_name="Your Name" --url=https://…
+tulpa pkg publish --preview                     # the listing exactly as the registry will show it
+tulpa pkg publish                               # runs the checks again, asks, then uploads
+```
+
+`publish` refuses to upload until the package is ready, and lists every problem at once:
+
+| Check | |
+|---|---|
+| `README.md` | Required, with real content. It is the package's page in the registry and in .RAV IDE. |
+| `license` | Required SPDX expression in `tulpa.json` (`Apache-2.0`, `MIT`, …). Ship the license text as `LICENSE`. |
+| `description` | Required; it is the line shown in search results. |
+| Tests | Every `tests/*.rav` and `*_test.rav` runs with `tulpa test`. A failure blocks publishing. `--no-tests` skips them, and the listing says so. |
+| Security scan | Undeclared capabilities block publishing; other findings are shown as warnings. |
+| Compatibility, ownership, version | The `tulpa` requirement must include this Tulpa; the name must be yours or free; the version must be new. |
+
+Optional fields that make a better listing: `authors`, `keywords`, `category`, `repository`,
+`CHANGELOG.md`, and `examples/`.
+
+**Confirmation.** Published versions are permanent (they can be yanked, not replaced), so
+`publish` asks before uploading. In scripts and CI pass `--yes`; without a terminal and without
+`--yes`, it refuses. `--preview --json` prints the listing for tools such as .RAV IDE's Packages
+view, which shows it before asking.
+
+**Author pages.** `tulpa pkg author <handle>` (and `GET /api/publisher/<handle>`) shows a
+developer's profile and every package they own. A handle can be claimed once per registry;
+`verified` is a separate badge that registry admins grant.
 
 ## How installs work
 
@@ -145,12 +189,14 @@ On top of the static layout, the server answers these:
 
 | Request | Returns or does |
 |---|---|
-| `GET /api/search?q=&kind=&category=&tag=` | Search results |
+| `GET /api/search?q=&kind=&category=&tag=&author=&sort=` | Search results (`sort`: downloads, recent, new, name, rating) |
+| `GET /api/publisher/<handle or key>` | Author page: profile, packages, total downloads |
 | `GET /api/package/<name>` | Metadata, versions, owners' profiles, rating, reviews, issues, advisories |
 | `GET /api/docs/<name>/<version>` | README, changelog, contribution guide, examples, and an API reference built from the `#` comments above top-level `fn`, `struct` and `const` declarations |
 | `POST /api/publish`, `/api/yank`, `/api/owners`, `/api/review`, `/api/issue`, `/api/comment`, `/api/profile`, `/api/advisory`, `/api/verify-publisher` | The signed writes described under [Security](#security) |
 
-It refuses to listen beyond loopback without TLS.
+It refuses to listen beyond loopback without TLS, unless `--behind-tls-proxy` says a platform
+terminates TLS in front of it (see `deploy/registry/` for a container and a Render blueprint).
 
 **Static hosting.** A registry directory also works as a static site, which is how the public
 registry runs: the repository's `registry/` folder is published with the website. Static

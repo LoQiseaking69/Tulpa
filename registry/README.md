@@ -11,6 +11,8 @@ tulpa pkg publish --registry file://$PWD/registry     # from the package directo
 git add registry && git commit -m "registry: publish <name> <version>"
 ```
 
-A static mirror serves downloads, search (`search.json`) and advisories. It doesn't take
-reviews or issues. For those, run the full service with `tulpa registry serve --root registry`.
+A static mirror serves downloads, search (`search.json`, `handles.json`) and advisories. It
+doesn't take writes. Outside developers publish to the hosted registry service
+(`tulpa registry serve`, packaged in [deploy/registry](../deploy/registry/)), which is mirrored
+here as the read-only fallback.
 See [docs/packages.md](../docs/packages.md).

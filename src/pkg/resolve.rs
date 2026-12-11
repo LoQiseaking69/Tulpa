@@ -25,7 +25,7 @@ pub struct Resolver<'a> {
     pub named_registries: HashMap<String, String>,
 }
 
-fn channel_rank(c: &str) -> u8 {
+pub fn channel_rank(c: &str) -> u8 {
     match c {
         "stable" => 0,
         "beta" => 1,
