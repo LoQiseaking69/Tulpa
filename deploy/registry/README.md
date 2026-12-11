@@ -10,6 +10,10 @@ container with a persistent disk; the static mirror at
 | `entrypoint.sh` | Adds admin keys from `TULPA_REGISTRY_ADMIN_KEYS`, then serves behind the platform's TLS (or with `TULPA_REGISTRY_TLS_CERT`/`_KEY`) |
 | `render.yaml` | Render blueprint (web service + 10 GB disk) |
 
+**Live:** <https://registry-production-7223d8f3.up.railway.app> on Railway (project `tulpa-registry`, volume at `/data`), the default
+registry for `tulpa pkg`. On Railway the Dockerfile path is set to `deploy/registry/Dockerfile`
+and `RAILWAY_RUN_UID=0` lets the container write to the volume.
+
 ## Deploy
 
 1. Create the service from `render.yaml` (or any container host with a persistent volume).

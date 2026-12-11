@@ -86,6 +86,7 @@ Basic auth). For an inspecting proxy, `SSL_CERT_FILE` adds its CA to the built-i
 
 **Registry selection.** The registry used is the first of these that is set: `--registry`, the
 manifest's `registry`, `$TULPA_REGISTRY`, then the public registry at
+`https://registry-production-7223d8f3.up.railway.app` (the hosted service, which takes publishes). The read-only static mirror is
 `https://tulpa-website.vercel.app/registry`. A registry URL is `https://…`, `http://…`
 (local development) or `file:///path`.
 

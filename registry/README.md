@@ -1,7 +1,8 @@
 # Tulpa community registry (static mirror)
 
 This directory is the public, read-only Tulpa package registry. The site build copies it to
-<https://tulpa-website.vercel.app/registry>, the default registry for `tulpa pkg`.
+<https://tulpa-website.vercel.app/registry> as a read-only mirror. The default registry for
+`tulpa pkg` is the hosted service at <https://registry-production-7223d8f3.up.railway.app> (see [deploy/registry](../deploy/registry/)).
 
 Packages land here through `tulpa pkg publish`, which signs every release with the
 publisher's Ed25519 key and runs the security scan:
