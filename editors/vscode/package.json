@@ -65,7 +65,12 @@
     "vscode-languageclient": "^9.0.1"
   },
   "devDependencies": {
-    "@vscode/vsce": "^3.2.0",
-    "esbuild": "^0.24.0"
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2"
+  },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "^11.0.12"
+    }
   }
 }

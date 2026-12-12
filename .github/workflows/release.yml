@@ -70,7 +70,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with: { node-version: 22 }
       - run: cd editors/vscode && npm install --no-audit --no-fund && npm run package
       - uses: actions/upload-artifact@v4
         with:
