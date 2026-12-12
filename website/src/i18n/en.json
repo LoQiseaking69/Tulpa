@@ -226,7 +226,7 @@
       "run_it_in_ci_too": "Run it in CI, too.",
       "everything_the_ide_runs_also": "Everything the IDE runs also runs headless: co-simulation, tests, RTL testbenches and board checks.",
       "headless_cli_amp_ci_project": "<a class=\"btn btn-primary\" href=\"docs/headless.html\">Headless CLI &amp; CI</a><a class=\"btn\" href=\"docs/projects.html\">Project configuration</a>",
-      "preinstalled_on_sephos": "Preinstalled on <a href=\"{{company.url}}/pages/sephos/\" target=\"_blank\" rel=\"noopener\">SephOS</a>, running Tulpa through its permission broker"
+      "preinstalled_on_sephos": "Preinstalled on <a href=\"{{company.url}}/pages/sephos/\" target=\"_blank\" rel=\"noopener\">SephOS</a>, running Tulpa through its permission broker, Packages view included"
     },
     "index": {
       "tulpa_five_products_one_language": "<span class=\"dot\"></span>Tulpa {{tulpa.version}} · five products, one language",
