@@ -475,7 +475,7 @@
       "run_it_in_ci_too": "شغّله في التكامل المستمر أيضًا.",
       "everything_the_ide_runs_also": "كل ما تشغّله بيئة التطوير يعمل أيضًا بلا واجهة: المحاكاة المشتركة والاختبارات ومنصات اختبار RTL وفحوص اللوحات.",
       "headless_cli_amp_ci_project": "<a class=\"btn btn-primary\" href=\"docs/headless.html\">واجهة سطر أوامر بلا واجهة والتكامل المستمر</a><a class=\"btn\" href=\"docs/projects.html\">إعداد المشروع</a>",
-      "preinstalled_on_sephos": "مثبّت مسبقًا على <a href=\"{{company.url}}/pages/sephos/\" target=\"_blank\" rel=\"noopener\">SephOS</a>، ويشغّل Tulpa عبر وسيط الأذونات فيه"
+      "preinstalled_on_sephos": "مثبّت مسبقًا على <a href=\"{{company.url}}/pages/sephos/\" target=\"_blank\" rel=\"noopener\">SephOS</a>، ويشغّل Tulpa عبر وسيط الأذونات فيه، بما في ذلك عرض Packages"
     },
     "android": {
       "tulpa_field_android_8_0": "<span class=\"dot\"></span>Tulpa Field {{android.version}} · Android 8.0+ · iOS 16+",

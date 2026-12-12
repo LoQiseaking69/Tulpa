@@ -475,7 +475,7 @@
       "run_it_in_ci_too": "也能在 CI 中运行。",
       "everything_the_ide_runs_also": "IDE 能运行的一切也能无界面运行：联合仿真、测试、RTL 测试平台和电路板检查。",
       "headless_cli_amp_ci_project": "<a class=\"btn btn-primary\" href=\"docs/headless.html\">无界面 CLI 与 CI</a><a class=\"btn\" href=\"docs/projects.html\">项目配置</a>",
-      "preinstalled_on_sephos": "预装于 <a href=\"{{company.url}}/pages/sephos/\" target=\"_blank\" rel=\"noopener\">SephOS</a>，通过其权限代理运行 Tulpa"
+      "preinstalled_on_sephos": "预装于 <a href=\"{{company.url}}/pages/sephos/\" target=\"_blank\" rel=\"noopener\">SephOS</a>，通过其权限代理运行 Tulpa，Packages 视图同样可用"
     },
     "android": {
       "tulpa_field_android_8_0": "<span class=\"dot\"></span>Tulpa Field {{android.version}} · Android 8.0+ · iOS 16+",

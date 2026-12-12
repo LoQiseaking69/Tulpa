@@ -475,7 +475,7 @@
       "run_it_in_ci_too": "Lancez-le aussi en CI.",
       "everything_the_ide_runs_also": "Tout ce que l’IDE exécute tourne aussi sans interface : co-simulation, tests, bancs de test RTL et vérifications de cartes.",
       "headless_cli_amp_ci_project": "<a class=\"btn btn-primary\" href=\"docs/headless.html\">CLI sans interface et CI</a><a class=\"btn\" href=\"docs/projects.html\">Configuration de projet</a>",
-      "preinstalled_on_sephos": "Préinstallé sur <a href=\"{{company.url}}/pages/sephos/\" target=\"_blank\" rel=\"noopener\">SephOS</a>, exécutant Tulpa via son gestionnaire d’autorisations"
+      "preinstalled_on_sephos": "Préinstallé sur <a href=\"{{company.url}}/pages/sephos/\" target=\"_blank\" rel=\"noopener\">SephOS</a>, exécutant Tulpa via son gestionnaire d’autorisations, vue Packages comprise"
     },
     "android": {
       "tulpa_field_android_8_0": "<span class=\"dot\"></span>Tulpa Field {{android.version}} · Android 8.0+ · iOS 16+",

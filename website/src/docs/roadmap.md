@@ -20,7 +20,7 @@
 
 | Release | Highlights |
 |---|---|
-| **.RAV IDE 2.7** | Tulpa 3.7: the Packages view (browse, install, update, pin and publish registry packages) and a registry setting. 2.7.1 fits the screen on launch: maximised on laptops and VM windows, with the editor kept as the main area. Preinstalled on SephOS. |
+| **.RAV IDE 2.7** | Tulpa 3.7: the Packages view (browse, install, update, pin and publish registry packages) and a registry setting. 2.7.1 fits the screen on launch: maximised on laptops and VM windows, with the editor kept as the main area. Preinstalled on SephOS, where the Packages view works through the SephOS permission broker from the r4 desktop image. |
 | **.RAV IDE 2.6** | A VS Code-style activity bar and side bar, and the Tulpa AI chat column, with the API key in the OS credential store. |
 | **.RAV IDE 2.5** | Tulpa 3.6: the Robotics panel and menu (model validation, controls, physics, record/replay, RL experiments), co-simulation protocol 2, and a headless co-simulation server over TLS 1.3 for remote programs. |
 | **.RAV IDE 2.4** | New identity and screenshots; the installer upgrades earlier installs in place and keeps existing projects and settings. The repository is now [dotRAV_IDE](https://github.com/LoQiseaking69/dotRAV_IDE). |
