@@ -29,6 +29,76 @@
       "source": "/:lang(es|fr|zh|ar)/docs/hermisim.html",
       "destination": "/:lang/docs/rav-ide.html",
       "permanent": true
+    },
+    {
+      "source": "/docs/",
+      "destination": "/docs/index.html",
+      "permanent": false
+    },
+    {
+      "source": "/docs",
+      "destination": "/docs/index.html",
+      "permanent": false
+    },
+    {
+      "source": "/:lang(zh|es|fr|ar)/docs/",
+      "destination": "/:lang/docs/index.html",
+      "permanent": false
+    },
+    {
+      "source": "/:lang(zh|es|fr|ar)/docs",
+      "destination": "/:lang/docs/index.html",
+      "permanent": false
+    },
+    {
+      "source": "/:lang(zh|es|fr|ar)/",
+      "destination": "/:lang/index.html",
+      "permanent": false
+    },
+    {
+      "source": "/:lang(zh|es|fr|ar)",
+      "destination": "/:lang/index.html",
+      "permanent": false
+    },
+    {
+      "source": "/:slug(android-build|android-phone|android-sim|autonomy|cli|contributing|cosimulation|depin|device-integration|drivers|ecosystem|editors|embedded|examples|fleet|headless|installation|language-guide|libraries|licensing|link|morty|packages|processes|projects|quickstart|rl|roadmap|robotics|safety|simulation|telemetry|terminal|windows-installer)\\.html",
+      "destination": "/docs/:slug.html",
+      "permanent": false
+    },
+    {
+      "source": "/:lang(zh|es|fr|ar)/:slug(android-build|android-phone|android-sim|autonomy|cli|contributing|cosimulation|depin|device-integration|drivers|ecosystem|editors|embedded|examples|fleet|headless|installation|language-guide|libraries|licensing|link|morty|packages|processes|projects|quickstart|rl|roadmap|robotics|safety|simulation|telemetry|terminal|windows-installer)\\.html",
+      "destination": "/:lang/docs/:slug.html",
+      "permanent": false
+    },
+    {
+      "source": "/:page(ai|android|download|rav-ide|tulpa|tutor)",
+      "destination": "/:page.html",
+      "permanent": false
+    },
+    {
+      "source": "/:lang(zh|es|fr|ar)/:page(ai|android|download|rav-ide|tulpa|tutor)",
+      "destination": "/:lang/:page.html",
+      "permanent": false
+    },
+    {
+      "source": "/docs/:slug(ai|android|android-build|android-phone|android-sim|autonomy|cli|contributing|cosimulation|depin|device-integration|drivers|ecosystem|editors|embedded|examples|fleet|headless|index|installation|language-guide|libraries|licensing|link|morty|packages|processes|projects|quickstart|rav-ide|rl|roadmap|robotics|safety|simulation|telemetry|terminal|tutor|windows-installer)",
+      "destination": "/docs/:slug.html",
+      "permanent": false
+    },
+    {
+      "source": "/:lang(zh|es|fr|ar)/docs/:slug(ai|android|android-build|android-phone|android-sim|autonomy|cli|contributing|cosimulation|depin|device-integration|drivers|ecosystem|editors|embedded|examples|fleet|headless|index|installation|language-guide|libraries|licensing|link|morty|packages|processes|projects|quickstart|rav-ide|rl|roadmap|robotics|safety|simulation|telemetry|terminal|tutor|windows-installer)",
+      "destination": "/:lang/docs/:slug.html",
+      "permanent": false
+    },
+    {
+      "source": "/registry",
+      "destination": "/docs/packages.html#running-a-registry",
+      "permanent": false
+    },
+    {
+      "source": "/registry/",
+      "destination": "/docs/packages.html#running-a-registry",
+      "permanent": false
     }
   ]
 }

@@ -191,7 +191,7 @@ function layout({ title, description, root, aroot = root, active, body, bodyClas
   const u = (k, en) => esc(t(lang, 'ui.' + k, en));
   // the same page in every language (page is relative to a language root, e.g. "docs/link.html")
   const siteRoot = config.url.replace(/\/?$/, '/');
-  const alts = page ? LANGS.map((l) => ({ l, href: siteRoot + langDir(l) + (page === 'index.html' ? '' : page) })) : [];
+  const alts = page ? LANGS.map((l) => ({ l, href: siteRoot + langDir(l) + page })) : [];
   const langMenu = alts.length ? `<details class="lang-menu"><summary aria-label="${u('language', 'Language')}">${ICON.globe}<span>${esc(LANG_LABEL[lang])}</span></summary><div class="lang-list">${alts.map((a) => `<a href="${a.href}" lang="${a.l}" hreflang="${a.l}"${a.l === lang ? ' aria-current="true"' : ''}>${esc(LANG_LABEL[a.l])}</a>`).join('')}</div></details>` : '';
   const strings = { copy: t(lang, 'ui.copy', 'Copy'), copied: t(lang, 'ui.copied', 'Copied'), loading: t(lang, 'ui.loading', 'Loading…'), noResults: t(lang, 'ui.no_results', 'No results for “{q}”') };
   return `<!DOCTYPE html>
