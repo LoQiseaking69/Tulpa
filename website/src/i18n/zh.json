@@ -649,7 +649,15 @@
       "apk": "<a class=\"btn btn-primary\" href=\"{{android.download}}\">APK</a>",
       "apk_2": "<a class=\"btn\" href=\"{{tutor.apk}}\">APK</a>",
       "ipa": "<a class=\"btn\" href=\"{{tutor.ipa}}\">IPA</a>",
-      "zip": "<a class=\"btn\" href=\"{{tutor.zip}}\">.zip</a>"
+      "zip": "<a class=\"btn\" href=\"{{tutor.zip}}\">.zip</a>",
+      "sephos": "SephOS",
+      "sephos_build": "桌面版 r4",
+      "about_sephos": "关于 SephOS →",
+      "pc_or_virtual_machine_x86_64": "PC 或虚拟机 · x86-64",
+      "sephos_desktop_iso_includes": "桌面 ISO，内含 Tulpa {{tulpa.version}}、.RAV IDE 与 Tulpa AI、Firefox 和 LoQi。早期构建按申请提供给测试者。",
+      "sephos_request_access": "<a class=\"btn btn-primary\" href=\"{{company.url}}/pages/contact/?topic=sephos\" target=\"_blank\" rel=\"noopener\">申请访问</a>",
+      "virtualbox_qemu": "VirtualBox · QEMU",
+      "sephos_vm_settings": "Linux、Ubuntu（64 位），4 GB 内存，2 个或更多 CPU，不加硬盘，把 ISO 挂到光驱。首次启动时设置管理员密码。虚拟机使用有线网络，Wi-Fi 需要真实硬件。"
     },
     "tutor": {
       "tulpatutor_web_android_ios": "<span class=\"dot\"></span>TulpaTutor {{tutor.version}} · 网页 · Android · iOS",

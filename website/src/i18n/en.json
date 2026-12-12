@@ -178,7 +178,15 @@
       "android_ios": "Android · iOS",
       "pre_release_builds_for_preview": "Pre-release builds for preview testers",
       "request_access": "<a class=\"btn\" href=\"ai.html#access\">Request access</a>",
-      "tulpa_rav_ide_tulpa_field": "Tulpa, .RAV IDE, Tulpa Field and TulpaTutor are source-available under the Business Source License 1.1. They're free for development, evaluation, education and research, and commercial production use needs a licence from HermiTech LLC. <a href=\"docs/licensing.html\">Licensing details</a>."
+      "tulpa_rav_ide_tulpa_field": "Tulpa, .RAV IDE, Tulpa Field and TulpaTutor are source-available under the Business Source License 1.1. They're free for development, evaluation, education and research, and commercial production use needs a licence from HermiTech LLC. <a href=\"docs/licensing.html\">Licensing details</a>.",
+      "sephos": "SephOS",
+      "sephos_build": "Desktop r4",
+      "about_sephos": "About SephOS →",
+      "pc_or_virtual_machine_x86_64": "PC or virtual machine · x86-64",
+      "sephos_desktop_iso_includes": "Desktop ISO with Tulpa {{tulpa.version}}, .RAV IDE and Tulpa AI, Firefox and LoQi. Early builds go to testers on request.",
+      "sephos_request_access": "<a class=\"btn btn-primary\" href=\"{{company.url}}/pages/contact/?topic=sephos\" target=\"_blank\" rel=\"noopener\">Request access</a>",
+      "virtualbox_qemu": "VirtualBox · QEMU",
+      "sephos_vm_settings": "Linux, Ubuntu (64-bit), 4 GB of memory, 2 or more CPUs, no hard disk, the ISO on the optical drive. Choose the admin password on first boot. Virtual machines use wired networking; Wi-Fi needs real hardware."
     },
     "hermisim": {
       "rav_ide_windows_linux_macos": "<span class=\"dot\"></span>.RAV IDE {{hermisim.version}} · Windows · Linux · macOS",

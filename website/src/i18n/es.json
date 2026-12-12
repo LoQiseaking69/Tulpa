@@ -649,7 +649,15 @@
       "apk": "<a class=\"btn btn-primary\" href=\"{{android.download}}\">APK</a>",
       "apk_2": "<a class=\"btn\" href=\"{{tutor.apk}}\">APK</a>",
       "ipa": "<a class=\"btn\" href=\"{{tutor.ipa}}\">IPA</a>",
-      "zip": "<a class=\"btn\" href=\"{{tutor.zip}}\">.zip</a>"
+      "zip": "<a class=\"btn\" href=\"{{tutor.zip}}\">.zip</a>",
+      "sephos": "SephOS",
+      "sephos_build": "Escritorio r4",
+      "about_sephos": "Acerca de SephOS →",
+      "pc_or_virtual_machine_x86_64": "PC o máquina virtual · x86-64",
+      "sephos_desktop_iso_includes": "ISO de escritorio con Tulpa {{tulpa.version}}, .RAV IDE y Tulpa AI, Firefox y LoQi. Las versiones tempranas se entregan a quienes las prueban, previa solicitud.",
+      "sephos_request_access": "<a class=\"btn btn-primary\" href=\"{{company.url}}/pages/contact/?topic=sephos\" target=\"_blank\" rel=\"noopener\">Solicitar acceso</a>",
+      "virtualbox_qemu": "VirtualBox · QEMU",
+      "sephos_vm_settings": "Linux, Ubuntu (64 bits), 4 GB de memoria, 2 o más CPU, sin disco duro, la ISO en la unidad óptica. Elige la contraseña de administrador en el primer arranque. Las máquinas virtuales usan red cableada; el Wi-Fi necesita hardware real."
     },
     "tutor": {
       "tulpatutor_web_android_ios": "<span class=\"dot\"></span>TulpaTutor {{tutor.version}} · Web · Android · iOS",
